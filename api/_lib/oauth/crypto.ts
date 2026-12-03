@@ -1,9 +1,11 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import type { ServerEnv } from '../env.js';
 import { filterValidMcpScopes, type McpScope } from './scopes.js';
 
 const PKCE_VERIFIER_RE = /^[A-Za-z0-9\-._~]{43,128}$/;
+const GRACE_KEY_DOMAIN = 'fp-mcp-refresh-grace-v1:';
+const GRACE_TOKEN_PREFIX = 'v1.';
 
 export interface McpTokenPayload {
   sub: string;
@@ -24,6 +26,52 @@ export function sha256Base64Url(input: string): string {
 
 export function generateOpaqueToken(bytes = 32): string {
   return randomBytes(bytes).toString('base64url');
+}
+
+function getGraceEncryptionKey(secret: string): Buffer {
+  return createHash('sha256').update(`${GRACE_KEY_DOMAIN}${secret}`, 'utf8').digest();
+}
+
+/**
+ * Encrypts a newly rotated refresh token for short-lived (<= 120s) concurrent replay
+ * tolerance using AES-256-GCM with domain-separated key derivation.
+ */
+export function encryptGraceRefreshToken(rawToken: string, secret: string): string {
+  const key = getGraceEncryptionKey(secret);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(rawToken, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${GRACE_TOKEN_PREFIX}${iv.toString('base64url')}.${tag.toString('base64url')}.${encrypted.toString('base64url')}`;
+}
+
+/**
+ * Decrypts a short-lived grace refresh token produced by `encryptGraceRefreshToken`.
+ * Returns null if missing, malformed, or tampered.
+ */
+export function decryptGraceRefreshToken(encoded: string | null | undefined, secret: string): string | null {
+  if (!encoded || !encoded.startsWith(GRACE_TOKEN_PREFIX)) {
+    return null;
+  }
+  const parts = encoded.slice(GRACE_TOKEN_PREFIX.length).split('.');
+  if (parts.length !== 3) {
+    return null;
+  }
+  try {
+    const [ivB64, tagB64, dataB64] = parts;
+    const iv = Buffer.from(ivB64, 'base64url');
+    const tag = Buffer.from(tagB64, 'base64url');
+    const data = Buffer.from(dataB64, 'base64url');
+    if (iv.length !== 12 || tag.length !== 16 || data.length === 0) {
+      return null;
+    }
+    const key = getGraceEncryptionKey(secret);
+    const decipher = createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
 }
 
 export function verifyPkceS256(codeVerifier: string, expectedChallenge: string): boolean {

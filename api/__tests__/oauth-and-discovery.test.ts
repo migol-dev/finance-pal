@@ -8,6 +8,8 @@ import {
   OAuthClientError,
 } from '../_lib/oauth/clients.js';
 import {
+  decryptGraceRefreshToken,
+  encryptGraceRefreshToken,
   sha256Base64Url,
   signMcpAccessToken,
   verifyMcpAccessToken,
@@ -30,9 +32,11 @@ interface MockDbState {
   grants: Array<Record<string, unknown>>;
   codes: Array<Record<string, unknown>>;
   refreshTokens: Array<Record<string, unknown>>;
+  auditLogs: Array<Record<string, unknown>>;
   userSettings: Array<{ user_id: string; mcp_enabled: boolean }>;
   verifiedUsers: Map<string, VerifiedSupabaseUser>;
   rateAllowed: boolean;
+  simulateMissingRotationRpc?: boolean;
 }
 
 function createInMemorySupabaseAdmin(state: MockDbState): SupabaseAdminClient {
@@ -86,7 +90,9 @@ function createInMemorySupabaseAdmin(state: MockDbState): SupabaseAdminClient {
         } else if (table === 'mcp_oauth_codes') {
           state.codes.push({ used_at: null, ...body });
         } else if (table === 'mcp_refresh_tokens') {
-          state.refreshTokens.push({ used_at: null, revoked_at: null, ...body });
+          state.refreshTokens.push({ used_at: null, revoked_at: null, rotated_next_token_enc: null, ...body });
+        } else if (table === 'mcp_audit_log') {
+          state.auditLogs.push(body);
         }
         return { data: [body] as T, error: null, status: 201 };
       }
@@ -103,7 +109,7 @@ function createInMemorySupabaseAdmin(state: MockDbState): SupabaseAdminClient {
       return { data: null, error: { message: 'Unsupported' }, status: 400 };
     },
 
-    async rpc<T>(fnName: string) {
+    async rpc<T>(fnName: string, params: Record<string, unknown> = {}) {
       if (fnName === 'mcp_check_rate_limit') {
         return {
           data: { allowed: state.rateAllowed, remaining: state.rateAllowed ? 9 : 0 } as T,
@@ -111,6 +117,161 @@ function createInMemorySupabaseAdmin(state: MockDbState): SupabaseAdminClient {
           status: 200,
         };
       }
+
+      if (fnName === 'mcp_rotate_refresh_token') {
+        if (state.simulateMissingRotationRpc) {
+          return {
+            data: null,
+            error: {
+              code: 'PGRST202',
+              message: 'Could not find the function public.mcp_rotate_refresh_token in the schema cache',
+            },
+            status: 404,
+          };
+        }
+
+        const nowMs = Date.now();
+        const nowIso = new Date(nowMs).toISOString();
+        const graceSeconds = Math.min(Math.max(Number(params.p_grace_seconds ?? 120), 0), 300);
+        const clientId = typeof params.p_client_id === 'string' ? params.p_client_id.trim() : '';
+        const existing = state.refreshTokens.find((t) => t.token_hash === params.p_token_hash);
+
+        if (!existing) {
+          return { data: { status: 'not_found' } as T, error: null, status: 200 };
+        }
+        if (clientId && existing.client_id !== clientId) {
+          return {
+            data: {
+              status: 'client_mismatch',
+              grant_id: existing.grant_id,
+              user_id: existing.user_id,
+              client_id: existing.client_id,
+            } as T,
+            error: null,
+            status: 200,
+          };
+        }
+
+        const revokeFamily = () => {
+          for (const row of state.refreshTokens) {
+            if (row.family_id === existing.family_id) {
+              if (!row.revoked_at) row.revoked_at = nowIso;
+              row.rotated_next_token_enc = null;
+            }
+          }
+          for (const g of state.grants) {
+            if (g.id === existing.grant_id && !g.revoked_at) {
+              g.revoked_at = nowIso;
+              g.updated_at = nowIso;
+            }
+          }
+        };
+
+        if (existing.revoked_at !== null && existing.revoked_at !== undefined) {
+          revokeFamily();
+          return {
+            data: {
+              status: 'reuse_revoked',
+              grant_id: existing.grant_id,
+              user_id: existing.user_id,
+              client_id: existing.client_id,
+            } as T,
+            error: null,
+            status: 200,
+          };
+        }
+
+        const grant = state.grants.find((g) => g.id === existing.grant_id);
+        const userSetting = state.userSettings.find((s) => s.user_id === existing.user_id);
+        const mcpEnabled = userSetting ? userSetting.mcp_enabled !== false : true;
+
+        if (existing.used_at !== null && existing.used_at !== undefined) {
+          const usedMs = new Date(String(existing.used_at)).getTime();
+          if (
+            graceSeconds > 0 &&
+            usedMs >= nowMs - graceSeconds * 1000 &&
+            existing.rotated_next_token_enc
+          ) {
+            if (!grant || grant.revoked_at || !mcpEnabled) {
+              return {
+                data: {
+                  status: 'grant_revoked_or_disabled',
+                  grant_id: existing.grant_id,
+                  user_id: existing.user_id,
+                  client_id: existing.client_id,
+                } as T,
+                error: null,
+                status: 200,
+              };
+            }
+            return {
+              data: {
+                status: 'grace_replay',
+                rotated_next_token_enc: existing.rotated_next_token_enc,
+                grant,
+              } as T,
+              error: null,
+              status: 200,
+            };
+          }
+
+          revokeFamily();
+          return {
+            data: {
+              status: 'reuse_revoked',
+              grant_id: existing.grant_id,
+              user_id: existing.user_id,
+              client_id: existing.client_id,
+            } as T,
+            error: null,
+            status: 200,
+          };
+        }
+
+        if (new Date(String(existing.expires_at)).getTime() <= nowMs) {
+          return {
+            data: {
+              status: 'expired',
+              grant_id: existing.grant_id,
+              user_id: existing.user_id,
+              client_id: existing.client_id,
+            } as T,
+            error: null,
+            status: 200,
+          };
+        }
+
+        if (!grant || grant.revoked_at || !mcpEnabled) {
+          return {
+            data: {
+              status: 'grant_revoked_or_disabled',
+              grant_id: existing.grant_id,
+              user_id: existing.user_id,
+              client_id: existing.client_id,
+            } as T,
+            error: null,
+            status: 200,
+          };
+        }
+
+        existing.used_at = nowIso;
+        existing.rotated_next_token_enc = params.p_next_token_enc;
+        state.refreshTokens.push({
+          token_hash: params.p_next_token_hash,
+          grant_id: grant.id,
+          user_id: grant.user_id,
+          client_id: grant.client_id,
+          family_id: existing.family_id,
+          parent_token_hash: params.p_token_hash,
+          expires_at: params.p_next_expires_at,
+          used_at: null,
+          revoked_at: null,
+          rotated_next_token_enc: null,
+        });
+
+        return { data: { status: 'rotated', grant } as T, error: null, status: 200 };
+      }
+
       return { data: null, error: null, status: 200 };
     },
 
@@ -138,6 +299,7 @@ describe('Phase 2: Discovery, Security Guards & OAuth 2.1 + PKCE + DCR/CIMD', ()
       grants: [],
       codes: [],
       refreshTokens: [],
+      auditLogs: [],
       userSettings: [],
       verifiedUsers: new Map([
         ['sb-jwt-aal2', { id: 'user-1', aal: 'aal2', hasVerifiedMfaFactor: true }],
@@ -173,6 +335,12 @@ describe('Phase 2: Discovery, Security Guards & OAuth 2.1 + PKCE + DCR/CIMD', ()
     expect(asJson.code_challenge_methods_supported).toEqual(['S256']);
     expect(asJson.client_id_metadata_document_supported).toBe(true);
     expect(asJson.authorization_response_iss_parameter_supported).toBe(true);
+    expect(asJson.service_documentation).toBe('https://finance-pal.app/ajustes');
+
+    const asHeadRes = await handleWellKnownRequest(
+      new Request('https://finance-pal.app/.well-known/oauth-authorization-server', { method: 'HEAD' }),
+    );
+    expect(asHeadRes.status).toBe(200);
   });
 
   it('enforces exact CORS Origin allowlist and SSRF DNS/IP protections', async () => {
@@ -414,7 +582,10 @@ describe('Phase 2: Discovery, Security Guards & OAuth 2.1 + PKCE + DCR/CIMD', ()
     );
     expect(replayCode.status).toBe(400);
 
-    // 5. Refresh rotation
+    // 5. Refresh rotation & 90-day sliding TTL
+    const initialRefreshExpiryMs = new Date(String(dbState.refreshTokens[0].expires_at)).getTime() - Date.now();
+    expect(initialRefreshExpiryMs).toBeGreaterThan(89 * 24 * 60 * 60 * 1000);
+
     const refresh1 = new URLSearchParams({
       grant_type: 'refresh_token',
       refresh_token: tokJson.refresh_token,
@@ -428,10 +599,25 @@ describe('Phase 2: Discovery, Security Guards & OAuth 2.1 + PKCE + DCR/CIMD', ()
       }),
     );
     expect(rotRes.status).toBe(200);
-    const rotJson = (await rotRes.json()) as { refresh_token: string };
+    const rotJson = (await rotRes.json()) as { access_token: string; refresh_token: string };
     expect(rotJson.refresh_token).not.toBe(tokJson.refresh_token);
 
-    // Reuse old refresh token -> detects theft & revokes entire family + grant!
+    // 5b. Concurrent replay within 120s grace window succeeds idempotently with same rotated refresh token
+    const graceRes = await handleOAuthRequest(
+      new Request('https://finance-pal.app/oauth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: refresh1.toString(),
+      }),
+    );
+    expect(graceRes.status).toBe(200);
+    const graceJson = (await graceRes.json()) as { access_token: string; refresh_token: string };
+    expect(graceJson.refresh_token).toBe(rotJson.refresh_token);
+    expect(dbState.grants[0].revoked_at).toBeNull();
+    expect(dbState.auditLogs.some((l) => l.tool_name === 'oauth:token_refresh_grace' && l.status === 'success')).toBe(true);
+
+    // 5c. Reuse outside grace window (>120s) detects theft & revokes entire family + grant
+    dbState.refreshTokens[0].used_at = new Date(Date.now() - 125_000).toISOString();
     const reuseRes = await handleOAuthRequest(
       new Request('https://finance-pal.app/oauth/token', {
         method: 'POST',
@@ -441,6 +627,84 @@ describe('Phase 2: Discovery, Security Guards & OAuth 2.1 + PKCE + DCR/CIMD', ()
     );
     expect(reuseRes.status).toBe(400);
     expect((dbState.grants[0].revoked_at as string | null)).not.toBeNull();
+    expect(dbState.refreshTokens.every((t) => t.rotated_next_token_enc === null)).toBe(true);
+    expect(dbState.auditLogs.some((l) => l.tool_name === 'oauth:token_reuse_revoked' && l.error_code === 'REFRESH_TOKEN_REUSE')).toBe(true);
+  });
+
+  it('encrypts/decrypts grace refresh tokens safely, supports Basic auth client_id, and falls back if RPC is absent', async () => {
+    const secret = 'super-secret-jwt-signing-key-32bytes!';
+    const encrypted = encryptGraceRefreshToken('rt_sample_secret_value', secret);
+    expect(encrypted).toMatch(/^v1\./);
+    expect(decryptGraceRefreshToken(encrypted, secret)).toBe('rt_sample_secret_value');
+    expect(decryptGraceRefreshToken(`${encrypted}tamper`, secret)).toBeNull();
+    expect(decryptGraceRefreshToken(encrypted, 'wrong-secret-key-at-least-32-bytes!')).toBeNull();
+
+    // Register & authorize a public client, then refresh using Basic Auth (no client_id in body) + PGRST202 fallback
+    const db = createInMemorySupabaseAdmin(dbState);
+    const client = await registerDynamicClient(
+      { client_name: 'Gemini Client', redirect_uris: ['https://gemini.google.com/callback'] },
+      '203.0.113.10',
+      db,
+    );
+    const verifier = 'z'.repeat(50);
+    const challenge = sha256Base64Url(verifier);
+
+    const consentRes = await handleOAuthRequest(
+      new Request('https://finance-pal.app/oauth/consent-decision', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://finance-pal.app',
+          Authorization: 'Bearer sb-jwt-no-mfa',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          decision: 'approve',
+          client_id: client.client_id,
+          redirect_uri: 'https://gemini.google.com/callback',
+          state: 'st-basic',
+          code_challenge: challenge,
+          code_challenge_method: 'S256',
+          read_only: true,
+          scopes: ['mcp:read:overview'],
+        }),
+      }),
+    );
+    const { redirectTo } = (await consentRes.json()) as { redirectTo: string };
+    const code = new URL(redirectTo).searchParams.get('code') ?? '';
+
+    const tokRes = await handleOAuthRequest(
+      new Request('https://finance-pal.app/oauth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: 'https://gemini.google.com/callback',
+          client_id: client.client_id,
+          code_verifier: verifier,
+        }).toString(),
+      }),
+    );
+    const tokJson = (await tokRes.json()) as { refresh_token: string };
+
+    dbState.simulateMissingRotationRpc = true;
+    const basicCreds = Buffer.from(`${encodeURIComponent(client.client_id)}:`, 'utf8').toString('base64');
+    const basicRefreshRes = await handleOAuthRequest(
+      new Request('https://finance-pal.app/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Authorization: `Basic ${basicCreds}`,
+        },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: tokJson.refresh_token,
+        }).toString(),
+      }),
+    );
+    expect(basicRefreshRes.status).toBe(200);
+    const basicJson = (await basicRefreshRes.json()) as { refresh_token: string };
+    expect(basicJson.refresh_token).not.toBe(tokJson.refresh_token);
   });
 
   it('enforces max 5 active connectors per user', async () => {

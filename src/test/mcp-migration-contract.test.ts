@@ -6,9 +6,15 @@ const MIGRATION_PATH = path.resolve(
   __dirname,
   '../../supabase/migrations/20261116000000_mcp_oauth_and_security.sql',
 );
+const GRACE_MIGRATION_PATH = path.resolve(
+  __dirname,
+  '../../supabase/migrations/20261203000000_mcp_refresh_grace_window.sql',
+);
 
 const sql = fs.readFileSync(MIGRATION_PATH, 'utf8');
 const sqlNoComments = sql.replace(/--.*$/gm, '');
+const graceSql = fs.readFileSync(GRACE_MIGRATION_PATH, 'utf8');
+const graceSqlNoComments = graceSql.replace(/--.*$/gm, '');
 
 describe('Phase 1 Migration Contract (20261116000000_mcp_oauth_and_security.sql)', () => {
   it('never uses SET ROLE or SET LOCAL ROLE inside SECURITY DEFINER functions (PG17 guard)', () => {
@@ -103,5 +109,26 @@ describe('Phase 1 Migration Contract (20261116000000_mcp_oauth_and_security.sql)
     for (const forbidden of ['clabe', 'bank', 'holder_name', 'external_payee', 'receipt_url', 'purchase_url']) {
       expect(readSection).not.toContain(forbidden);
     }
+  });
+});
+
+describe('Refresh Grace Window Migration Contract (20261203000000_mcp_refresh_grace_window.sql)', () => {
+  it('never uses SET ROLE or SET LOCAL ROLE inside SECURITY DEFINER functions (PG17 guard)', () => {
+    expect(graceSqlNoComments).not.toMatch(/SET\s+(LOCAL\s+)?ROLE\b/i);
+  });
+
+  it('adds rotated_next_token_enc, defines atomic FOR UPDATE rotation RPC locked to service_role, and clears expired grace tokens', () => {
+    expect(graceSql).toContain('ADD COLUMN IF NOT EXISTS rotated_next_token_enc TEXT;');
+    expect(graceSql).toContain('CREATE OR REPLACE FUNCTION public.mcp_rotate_refresh_token(');
+    expect(graceSql).toContain('FOR UPDATE;');
+    expect(graceSql).toContain("SET search_path = ''");
+    expect(graceSql).toContain("pg_catalog.set_config('statement_timeout', '3000ms', true)");
+    expect(graceSql).toMatch(
+      /REVOKE ALL ON FUNCTION public\.mcp_rotate_refresh_token\([^)]*\) FROM PUBLIC, anon, authenticated;/s,
+    );
+    expect(graceSql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.mcp_rotate_refresh_token\([^)]*\) TO service_role;/s,
+    );
+    expect(graceSql).toContain('SET rotated_next_token_enc = NULL');
   });
 });

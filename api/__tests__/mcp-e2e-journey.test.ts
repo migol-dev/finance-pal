@@ -118,6 +118,40 @@ function createE2ESupabaseAdmin(state: E2EDbState): SupabaseAdminClient {
         return { data: { allowed: true, remaining: 50 } as T, error: null, status: 200 };
       }
 
+      if (fnName === 'mcp_rotate_refresh_token') {
+        const nowIso = new Date().toISOString();
+        const existing = state.refreshTokens.find((t) => t.token_hash === params.p_token_hash);
+        if (!existing) return { data: { status: 'not_found' } as T, error: null, status: 200 };
+        const grantRow = state.grants.find((g) => g.id === existing.grant_id && !g.revoked_at);
+        if (!grantRow) return { data: { status: 'grant_revoked_or_disabled' } as T, error: null, status: 200 };
+        if (existing.used_at) {
+          return {
+            data: {
+              status: 'grace_replay',
+              rotated_next_token_enc: existing.rotated_next_token_enc,
+              grant: grantRow,
+            } as T,
+            error: null,
+            status: 200,
+          };
+        }
+        existing.used_at = nowIso;
+        existing.rotated_next_token_enc = params.p_next_token_enc;
+        state.refreshTokens.push({
+          token_hash: params.p_next_token_hash,
+          grant_id: grantRow.id,
+          user_id: grantRow.user_id,
+          client_id: grantRow.client_id,
+          family_id: existing.family_id,
+          parent_token_hash: params.p_token_hash,
+          expires_at: params.p_next_expires_at,
+          used_at: null,
+          revoked_at: null,
+          rotated_next_token_enc: null,
+        });
+        return { data: { status: 'rotated', grant: grantRow } as T, error: null, status: 200 };
+      }
+
       const grant = state.grants.find((g) => g.id === params.p_grant_id);
       const userId = grant ? String(grant.user_id) : 'user-missing';
 

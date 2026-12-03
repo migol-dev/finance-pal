@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getServerEnv, type ServerEnv } from './_lib/env.js';
+import { recordMcpAuditLog } from './_lib/mcp/audit.js';
 import {
   MAX_REDIRECT_URIS,
   OAuthClientError,
@@ -9,6 +10,8 @@ import {
   type OAuthClientRecord,
 } from './_lib/oauth/clients.js';
 import {
+  decryptGraceRefreshToken,
+  encryptGraceRefreshToken,
   generateOpaqueToken,
   sha256Hex,
   signMcpAccessToken,
@@ -35,9 +38,26 @@ import { getSupabaseAdmin, type SupabaseAdminClient } from './_lib/supabase-admi
 const MAX_ACTIVE_GRANTS_PER_USER = 5;
 const MAX_STATE_LENGTH = 4096;
 const AUTH_CODE_TTL_MS = 60_000;
-const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const REFRESH_TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const REFRESH_GRACE_WINDOW_SECONDS = 120;
 const OAUTH_BODY_LIMIT_BYTES = 16 * 1024;
 const PKCE_CHALLENGE_RE = /^[A-Za-z0-9\-_]{43,128}$/;
+
+interface RotateRefreshRpcResult {
+  status:
+    | 'rotated'
+    | 'grace_replay'
+    | 'reuse_revoked'
+    | 'not_found'
+    | 'client_mismatch'
+    | 'expired'
+    | 'grant_revoked_or_disabled';
+  rotated_next_token_enc?: string | null;
+  grant_id?: string;
+  user_id?: string;
+  client_id?: string;
+  grant?: OAuthGrantRow;
+}
 
 interface OAuthGrantRow {
   id: string;
@@ -104,6 +124,148 @@ function parseFormOrJsonBody(rawText: string, contentType: string | null): Recor
     throw new Error('INVALID_BODY');
   }
   return parsed as Record<string, unknown>;
+}
+
+function extractClientId(request: Request, body: Record<string, unknown>): string {
+  if (typeof body.client_id === 'string' && body.client_id.trim()) {
+    return body.client_id.trim();
+  }
+  const authHeader = request.headers.get('authorization');
+  const basicMatch = authHeader?.match(/^Basic\s+([^\s]+)$/i);
+  if (!basicMatch) return '';
+  try {
+    const decoded = Buffer.from(basicMatch[1], 'base64').toString('utf8');
+    const sepIdx = decoded.indexOf(':');
+    const rawId = sepIdx >= 0 ? decoded.slice(0, sepIdx) : decoded;
+    try {
+      return decodeURIComponent(rawId).trim();
+    } catch {
+      return rawId.trim();
+    }
+  } catch {
+    return '';
+  }
+}
+
+async function issueGrantTokenResponse(
+  grant: Pick<OAuthGrantRow, 'id' | 'user_id' | 'client_id' | 'scopes' | 'read_only' | 'resource' | 'aal2_verified_at'>,
+  refreshToken: string,
+  corsOrigin: string | null,
+  env: ServerEnv,
+): Promise<Response> {
+  const effectiveScopes = enforceReadOnlyScopes(filterValidMcpScopes(grant.scopes), grant.read_only);
+  const jwt = await signMcpAccessToken(
+    {
+      sub: grant.user_id,
+      grantId: grant.id,
+      clientId: grant.client_id,
+      scopes: effectiveScopes,
+      resource: grant.resource,
+      aal: grant.aal2_verified_at ? 'aal2' : 'aal1',
+    },
+    env,
+  );
+
+  return jsonResponse(
+    {
+      access_token: jwt.token,
+      token_type: 'Bearer',
+      expires_in: jwt.expiresIn,
+      refresh_token: refreshToken,
+      scope: effectiveScopes.join(' '),
+    },
+    200,
+    corsOrigin,
+  );
+}
+
+function isMissingRotationRpcError(error: { message?: string; code?: string } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === 'PGRST202') return true;
+  return /PGRST202|Could not find the function|schema cache/i.test(error.message ?? '');
+}
+
+async function legacyRotateRefreshToken(
+  db: SupabaseAdminClient,
+  tokenHash: string,
+  clientId: string,
+  nextTokenHash: string,
+  nextExpiresAt: string,
+): Promise<RotateRefreshRpcResult> {
+  const lookupRes = await db.rest<RefreshTokenRow[]>(`mcp_refresh_tokens?token_hash=eq.${tokenHash}&select=*`);
+  const existing = lookupRes.data?.[0];
+  if (!existing) return { status: 'not_found' };
+
+  if (clientId && existing.client_id !== clientId) {
+    return {
+      status: 'client_mismatch',
+      grant_id: existing.grant_id,
+      user_id: existing.user_id,
+      client_id: existing.client_id,
+    };
+  }
+
+  if (existing.used_at !== null || existing.revoked_at !== null) {
+    await revokeRefreshFamilyAndGrant(db, existing.family_id, existing.grant_id);
+    return {
+      status: 'reuse_revoked',
+      grant_id: existing.grant_id,
+      user_id: existing.user_id,
+      client_id: existing.client_id,
+    };
+  }
+
+  if (new Date(existing.expires_at).getTime() <= Date.now()) {
+    return {
+      status: 'expired',
+      grant_id: existing.grant_id,
+      user_id: existing.user_id,
+      client_id: existing.client_id,
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const markUsedRes = await db.rest<RefreshTokenRow[]>(
+    `mcp_refresh_tokens?token_hash=eq.${tokenHash}&used_at=is.null&revoked_at=is.null`,
+    { method: 'PATCH', prefer: 'return=representation', body: { used_at: nowIso } },
+  );
+  if (!markUsedRes.data || markUsedRes.data.length === 0) {
+    await revokeRefreshFamilyAndGrant(db, existing.family_id, existing.grant_id);
+    return {
+      status: 'reuse_revoked',
+      grant_id: existing.grant_id,
+      user_id: existing.user_id,
+      client_id: existing.client_id,
+    };
+  }
+
+  const grantRes = await db.rest<OAuthGrantRow[]>(
+    `mcp_oauth_grants?id=eq.${encodeURIComponent(existing.grant_id)}&revoked_at=is.null&select=*`,
+  );
+  const grant = grantRes.data?.[0];
+  if (!grant || !(await isUserMcpEnabled(db, grant.user_id))) {
+    return {
+      status: 'grant_revoked_or_disabled',
+      grant_id: existing.grant_id,
+      user_id: existing.user_id,
+      client_id: existing.client_id,
+    };
+  }
+
+  await db.rest('mcp_refresh_tokens', {
+    method: 'POST',
+    body: {
+      token_hash: nextTokenHash,
+      grant_id: grant.id,
+      user_id: grant.user_id,
+      client_id: grant.client_id,
+      family_id: existing.family_id,
+      parent_token_hash: tokenHash,
+      expires_at: nextExpiresAt,
+    },
+  });
+
+  return { status: 'rotated', grant };
 }
 
 function isRedirectUriAuthorized(client: OAuthClientRecord, redirectUri: string): boolean {
@@ -450,15 +612,16 @@ async function handleToken(
     return jsonResponse({ error: 'invalid_request', error_description: 'Malformed request body' }, 400, corsOrigin);
   }
 
+  const started = Date.now();
   const grantType = typeof body.grant_type === 'string' ? body.grant_type : '';
-  const clientId = typeof body.client_id === 'string' ? body.client_id : '';
+  const clientId = extractClientId(request, body);
   const resourceParam = typeof body.resource === 'string' ? body.resource : undefined;
 
-  if (!clientId) {
-    return jsonResponse({ error: 'invalid_request', error_description: 'client_id is required' }, 400, corsOrigin);
-  }
-
   if (grantType === 'authorization_code') {
+    if (!clientId) {
+      return jsonResponse({ error: 'invalid_request', error_description: 'client_id is required' }, 400, corsOrigin);
+    }
+
     const code = typeof body.code === 'string' ? body.code : '';
     const redirectUri = typeof body.redirect_uri === 'string' ? body.redirect_uri : '';
     const codeVerifier = typeof body.code_verifier === 'string' ? body.code_verifier : '';
@@ -502,7 +665,7 @@ async function handleToken(
 
     const familyId = randomUUID();
     const rawRefresh = generateOpaqueToken(32);
-    await db.rest('mcp_refresh_tokens', {
+    const insertRefreshRes = await db.rest('mcp_refresh_tokens', {
       method: 'POST',
       body: {
         token_hash: sha256Hex(rawRefresh),
@@ -513,31 +676,11 @@ async function handleToken(
         expires_at: new Date(Date.now() + REFRESH_TOKEN_TTL_MS).toISOString(),
       },
     });
+    if (insertRefreshRes.error) {
+      return jsonResponse({ error: 'server_error', error_description: 'Failed to persist refresh token' }, 500, corsOrigin);
+    }
 
-    const effectiveScopes = enforceReadOnlyScopes(filterValidMcpScopes(grant.scopes), grant.read_only);
-    const jwt = await signMcpAccessToken(
-      {
-        sub: grant.user_id,
-        grantId: grant.id,
-        clientId: grant.client_id,
-        scopes: effectiveScopes,
-        resource: grant.resource,
-        aal: grant.aal2_verified_at ? 'aal2' : 'aal1',
-      },
-      env,
-    );
-
-    return jsonResponse(
-      {
-        access_token: jwt.token,
-        token_type: 'Bearer',
-        expires_in: jwt.expiresIn,
-        refresh_token: rawRefresh,
-        scope: effectiveScopes.join(' '),
-      },
-      200,
-      corsOrigin,
-    );
+    return issueGrantTokenResponse(grant, rawRefresh, corsOrigin, env);
   }
 
   if (grantType === 'refresh_token') {
@@ -545,101 +688,110 @@ async function handleToken(
     if (!rawRefresh) {
       return jsonResponse({ error: 'invalid_request', error_description: 'refresh_token is required' }, 400, corsOrigin);
     }
+    if (!isResourceValid(resourceParam, env)) {
+      return jsonResponse({ error: 'invalid_target', error_description: 'Invalid target resource' }, 400, corsOrigin);
+    }
 
     const tokenHash = sha256Hex(rawRefresh);
-    const lookupRes = await db.rest<RefreshTokenRow[]>(
-      `mcp_refresh_tokens?token_hash=eq.${tokenHash}&select=*`,
-    );
-    const existing = lookupRes.data?.[0];
-    if (!existing) {
-      return jsonResponse({ error: 'invalid_grant', error_description: 'Unknown refresh token' }, 400, corsOrigin);
-    }
-
-    // Reuse detection: if token was already used or revoked, nuke entire family and grant!
-    if (existing.used_at !== null || existing.revoked_at !== null) {
-      await revokeRefreshFamilyAndGrant(db, existing.family_id, existing.grant_id);
-      return jsonResponse(
-        { error: 'invalid_grant', error_description: 'Refresh token reuse detected; connector revoked' },
-        400,
-        corsOrigin,
-      );
-    }
-
-    if (
-      existing.client_id !== clientId ||
-      new Date(existing.expires_at).getTime() <= Date.now()
-    ) {
-      return jsonResponse({ error: 'invalid_grant', error_description: 'Refresh token expired or client mismatch' }, 400, corsOrigin);
-    }
-
-    const nowIso = new Date().toISOString();
-    const markUsedRes = await db.rest<RefreshTokenRow[]>(
-      `mcp_refresh_tokens?token_hash=eq.${tokenHash}&used_at=is.null&revoked_at=is.null`,
-      {
-        method: 'PATCH',
-        prefer: 'return=representation',
-        body: { used_at: nowIso },
-      },
-    );
-    if (!markUsedRes.data || markUsedRes.data.length === 0) {
-      await revokeRefreshFamilyAndGrant(db, existing.family_id, existing.grant_id);
-      return jsonResponse(
-        { error: 'invalid_grant', error_description: 'Concurrent refresh token reuse detected' },
-        400,
-        corsOrigin,
-      );
-    }
-
-    const grantRes = await db.rest<OAuthGrantRow[]>(
-      `mcp_oauth_grants?id=eq.${encodeURIComponent(existing.grant_id)}&revoked_at=is.null&select=*`,
-    );
-    const grant = grantRes.data?.[0];
-    if (
-      !grant ||
-      (resourceParam && normalizeCanonicalResource(resourceParam, env.mcpResource) !== grant.resource) ||
-      !(await isUserMcpEnabled(db, grant.user_id))
-    ) {
-      return jsonResponse({ error: 'invalid_grant', error_description: 'Grant is revoked or disabled' }, 400, corsOrigin);
-    }
-
     const nextRefresh = generateOpaqueToken(32);
-    await db.rest('mcp_refresh_tokens', {
-      method: 'POST',
-      body: {
-        token_hash: sha256Hex(nextRefresh),
-        grant_id: grant.id,
-        user_id: grant.user_id,
-        client_id: grant.client_id,
-        family_id: existing.family_id,
-        parent_token_hash: tokenHash,
-        expires_at: new Date(Date.now() + REFRESH_TOKEN_TTL_MS).toISOString(),
-      },
+    const nextExpiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS).toISOString();
+    const nextRefreshEnc = encryptGraceRefreshToken(nextRefresh, env.mcpJwtSecret);
+
+    const rotationRes = await db.rpc<RotateRefreshRpcResult>('mcp_rotate_refresh_token', {
+      p_token_hash: tokenHash,
+      p_client_id: clientId,
+      p_next_token_hash: sha256Hex(nextRefresh),
+      p_next_token_enc: nextRefreshEnc,
+      p_next_expires_at: nextExpiresAt,
+      p_grace_seconds: REFRESH_GRACE_WINDOW_SECONDS,
     });
 
-    const effectiveScopes = enforceReadOnlyScopes(filterValidMcpScopes(grant.scopes), grant.read_only);
-    const jwt = await signMcpAccessToken(
-      {
-        sub: grant.user_id,
-        grantId: grant.id,
-        clientId: grant.client_id,
-        scopes: effectiveScopes,
-        resource: grant.resource,
-        aal: grant.aal2_verified_at ? 'aal2' : 'aal1',
-      },
-      env,
-    );
+    let resultData = rotationRes.data;
+    if (rotationRes.error) {
+      if (isMissingRotationRpcError(rotationRes.error)) {
+        resultData = await legacyRotateRefreshToken(
+          db,
+          tokenHash,
+          clientId,
+          sha256Hex(nextRefresh),
+          nextExpiresAt,
+        );
+      } else {
+        return jsonResponse({ error: 'server_error', error_description: 'Refresh token rotation failed' }, 500, corsOrigin);
+      }
+    }
 
-    return jsonResponse(
-      {
-        access_token: jwt.token,
-        token_type: 'Bearer',
-        expires_in: jwt.expiresIn,
-        refresh_token: nextRefresh,
-        scope: effectiveScopes.join(' '),
-      },
-      200,
-      corsOrigin,
-    );
+    if (!resultData) {
+      return jsonResponse({ error: 'server_error', error_description: 'Refresh token rotation failed' }, 500, corsOrigin);
+    }
+
+    const logLifecycle = (
+      toolName: string,
+      status: 'success' | 'error' | 'denied',
+      errorCode?: string,
+      summaryStatus?: string,
+    ) => {
+      const userId = resultData?.grant?.user_id ?? resultData?.user_id;
+      const grantId = resultData?.grant?.id ?? resultData?.grant_id;
+      const resolvedClientId = resultData?.grant?.client_id ?? resultData?.client_id ?? clientId;
+      if (!userId || !grantId) return Promise.resolve();
+      return recordMcpAuditLog({
+        userId,
+        grantId,
+        clientId: resolvedClientId,
+        toolName,
+        isWrite: false,
+        status,
+        errorCode: errorCode ?? null,
+        summary: summaryStatus ? { status: summaryStatus } : undefined,
+        durationMs: Date.now() - started,
+      });
+    };
+
+    switch (resultData.status) {
+      case 'not_found':
+        return jsonResponse({ error: 'invalid_grant', error_description: 'Unknown refresh token' }, 400, corsOrigin);
+      case 'client_mismatch':
+        await logLifecycle('oauth:token_refresh_error', 'denied', 'CLIENT_MISMATCH', 'client_mismatch');
+        return jsonResponse({ error: 'invalid_grant', error_description: 'Refresh token expired or client mismatch' }, 400, corsOrigin);
+      case 'expired':
+        await logLifecycle('oauth:token_refresh_error', 'denied', 'REFRESH_EXPIRED', 'expired');
+        return jsonResponse({ error: 'invalid_grant', error_description: 'Refresh token expired or client mismatch' }, 400, corsOrigin);
+      case 'grant_revoked_or_disabled':
+        await logLifecycle('oauth:token_refresh_error', 'denied', 'GRANT_REVOKED_OR_DISABLED', 'revoked');
+        return jsonResponse({ error: 'invalid_grant', error_description: 'Grant is revoked or disabled' }, 400, corsOrigin);
+      case 'reuse_revoked':
+        await logLifecycle('oauth:token_reuse_revoked', 'denied', 'REFRESH_TOKEN_REUSE', 'revoked');
+        return jsonResponse(
+          { error: 'invalid_grant', error_description: 'Refresh token reuse detected; connector revoked' },
+          400,
+          corsOrigin,
+        );
+      case 'grace_replay': {
+        if (!resultData.grant) {
+          return jsonResponse({ error: 'invalid_grant', error_description: 'Grant is revoked or disabled' }, 400, corsOrigin);
+        }
+        const replayedRefresh = decryptGraceRefreshToken(resultData.rotated_next_token_enc, env.mcpJwtSecret);
+        if (!replayedRefresh) {
+          await logLifecycle('oauth:token_refresh_error', 'error', 'GRACE_TOKEN_UNAVAILABLE', 'error');
+          return jsonResponse(
+            { error: 'invalid_grant', error_description: 'Refresh token reuse detected; connector revoked' },
+            400,
+            corsOrigin,
+          );
+        }
+        await logLifecycle('oauth:token_refresh_grace', 'success', undefined, 'grace_replay');
+        return issueGrantTokenResponse(resultData.grant, replayedRefresh, corsOrigin, env);
+      }
+      case 'rotated': {
+        if (!resultData.grant) {
+          return jsonResponse({ error: 'invalid_grant', error_description: 'Grant is revoked or disabled' }, 400, corsOrigin);
+        }
+        return issueGrantTokenResponse(resultData.grant, nextRefresh, corsOrigin, env);
+      }
+      default:
+        return jsonResponse({ error: 'server_error', error_description: 'Unexpected refresh status' }, 500, corsOrigin);
+    }
   }
 
   return jsonResponse({ error: 'unsupported_grant_type' }, 400, corsOrigin);
@@ -651,6 +803,7 @@ async function handleRevoke(
   env: ServerEnv,
   db: SupabaseAdminClient,
 ): Promise<Response> {
+  const started = Date.now();
   let rawText: string;
   try {
     rawText = await readTextBodyWithLimit(request, 8 * 1024);
@@ -672,11 +825,22 @@ async function handleRevoke(
   if (token) {
     const tokenHash = sha256Hex(token);
     const refreshRes = await db.rest<RefreshTokenRow[]>(
-      `mcp_refresh_tokens?token_hash=eq.${tokenHash}&select=grant_id,family_id`,
+      `mcp_refresh_tokens?token_hash=eq.${tokenHash}&select=grant_id,family_id,user_id,client_id`,
     );
     const refreshRow = refreshRes.data?.[0];
     if (refreshRow) {
       await revokeRefreshFamilyAndGrant(db, refreshRow.family_id, refreshRow.grant_id);
+      await recordMcpAuditLog({
+        userId: refreshRow.user_id,
+        grantId: refreshRow.grant_id,
+        clientId: refreshRow.client_id,
+        toolName: 'oauth:revoke',
+        isWrite: false,
+        status: 'denied',
+        errorCode: 'CLIENT_REVOKED',
+        summary: { status: 'revoked' },
+        durationMs: Date.now() - started,
+      });
     } else {
       try {
         const verified = await verifyMcpAccessToken(token, env);
@@ -685,6 +849,17 @@ async function handleRevoke(
           `mcp_oauth_grants?id=eq.${encodeURIComponent(verified.grantId)}&revoked_at=is.null`,
           { method: 'PATCH', body: { revoked_at: nowIso, updated_at: nowIso } },
         );
+        await recordMcpAuditLog({
+          userId: verified.sub,
+          grantId: verified.grantId,
+          clientId: verified.clientId,
+          toolName: 'oauth:revoke',
+          isWrite: false,
+          status: 'denied',
+          errorCode: 'CLIENT_REVOKED',
+          summary: { status: 'revoked' },
+          durationMs: Date.now() - started,
+        });
       } catch {
         // RFC 7009: invalid/unknown token still returns 200 OK
       }
