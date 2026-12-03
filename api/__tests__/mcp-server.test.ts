@@ -437,9 +437,27 @@ describe('Phase 3: Stateless Streamable HTTP MCP Server & Financial Tools', () =
     );
     expect(initRes.status).toBe(200);
     const initJson = (await initRes.json()) as {
-      result: { serverInfo: { name: string }; capabilities: Record<string, unknown> };
+      result: {
+        serverInfo: {
+          name: string;
+          title?: string;
+          version: string;
+          description?: string;
+          websiteUrl?: string;
+          icons?: Array<{ src: string; mimeType?: string; sizes?: string[] }>;
+        };
+        capabilities: Record<string, unknown>;
+      };
     };
     expect(initJson.result.serverInfo.name).toBe('finance-pal-mcp');
+    expect(initJson.result.serverInfo.title).toBe('Finance Pal');
+    expect(initJson.result.serverInfo.websiteUrl).toBe('https://finance-pal.app');
+    expect(initJson.result.serverInfo.description).toBeTruthy();
+    expect(initJson.result.serverInfo.icons).toEqual([
+      { src: 'https://finance-pal.app/icon-192.png', mimeType: 'image/png', sizes: ['192x192'] },
+      { src: 'https://finance-pal.app/icon-512.png', mimeType: 'image/png', sizes: ['512x512'] },
+      { src: 'https://finance-pal.app/favicon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
+    ]);
     expect(initJson.result.capabilities.tools).toBeDefined();
 
     const listRes = await postMcp({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, jwt);

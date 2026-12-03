@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { getServerEnv } from './_lib/env.js';
+import { getServerEnv, type ServerEnv } from './_lib/env.js';
 import { registerMcpResourcesAndPrompts } from './_lib/mcp/prompts-and-resources.js';
 import { registerReadTools } from './_lib/mcp/tools-read.js';
 import { MCP_WRITE_TOOL_NAMES, registerWriteTools } from './_lib/mcp/tools-write.js';
@@ -39,11 +39,32 @@ function containsWriteToolCall(parsedBody: unknown): boolean {
   return false;
 }
 
-function createConfiguredMcpServer(token: McpTokenPayload): McpServer {
+function createConfiguredMcpServer(token: McpTokenPayload, env: ServerEnv): McpServer {
   const server = new McpServer(
     {
       name: 'finance-pal-mcp',
-      version: '1.0.0',
+      title: 'Finance Pal',
+      version: '1.1.0',
+      description:
+        'Gestión patrimonial personal en Finance Pal: saldos, movimientos, presupuesto 60/20/20, gastos fijos, metas de ahorro y deudas.',
+      websiteUrl: env.mcpIssuer,
+      icons: [
+        {
+          src: `${env.mcpIssuer}/icon-192.png`,
+          mimeType: 'image/png',
+          sizes: ['192x192'],
+        },
+        {
+          src: `${env.mcpIssuer}/icon-512.png`,
+          mimeType: 'image/png',
+          sizes: ['512x512'],
+        },
+        {
+          src: `${env.mcpIssuer}/favicon.svg`,
+          mimeType: 'image/svg+xml',
+          sizes: ['any'],
+        },
+      ],
     },
     {
       capabilities: {
@@ -270,7 +291,7 @@ export async function handleMcpRequest(request: Request): Promise<Response> {
     headers: normalizedHeaders,
   });
 
-  const server = createConfiguredMcpServer(tokenPayload);
+  const server = createConfiguredMcpServer(tokenPayload, env);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
