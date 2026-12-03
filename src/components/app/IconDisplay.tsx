@@ -1,8 +1,9 @@
-import { forwardRef, memo } from "react";
+import { forwardRef, memo, useState } from "react";
 import { IconRef } from "@/lib/finance";
 import { resolveIconId } from "@/lib/icon-ids";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { cn } from "@/lib/utils";
+import { isSafeImageSource } from "@/lib/url-safety";
 
 interface Props {
   icon: IconRef;
@@ -19,14 +20,17 @@ const iconSizeMap: Record<NonNullable<Props["size"]>, string> = {
 };
 
 /**
- * Renders an SVG vector icon or cropped image thumbnail with consistent sizing
- * and theme-adaptive colors. Legacy emoji refs are resolved to AppIconId on the fly.
+ * Renders an SVG vector icon or image thumbnail with consistent sizing and
+ * theme-adaptive colors. Legacy emoji refs are resolved to AppIconId on the fly.
+ * External images are validated before rendering and fall back to a vector icon
+ * when the source is unsafe or fails to load.
  * forwardRef so it works inside framer-motion <AnimatePresence>.
  */
 export const IconDisplay = memo(forwardRef<HTMLDivElement, Props>(function IconDisplay(
   { icon, className, size = "md" },
   ref
 ) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const sizeMap = {
     xs: "size-6 text-xs",
     sm: "size-9 text-base",
@@ -39,14 +43,30 @@ export const IconDisplay = memo(forwardRef<HTMLDivElement, Props>(function IconD
       ? icon
       : { kind: "icon", value: "sparkles" };
 
-  if (safe.kind === "image") {
+  const imageSrc =
+    safe.kind === "image" && isSafeImageSource(safe.value) ? safe.value : null;
+
+  if (imageSrc && failedSrc !== imageSrc) {
     return (
       <div ref={ref} className={cn("rounded-2xl overflow-hidden bg-muted shrink-0", sizeMap[size], className)}>
-        <img src={safe.value} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
+        <img
+          src={imageSrc}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailedSrc(imageSrc)}
+          className="w-full h-full object-cover"
+        />
       </div>
     );
   }
-  const iconId = resolveIconId(safe.value, "sparkles");
+
+  const iconId =
+    safe.kind === "icon" || safe.kind === "emoji"
+      ? resolveIconId(safe.value, "sparkles")
+      : "sparkles";
+
   return (
     <div
       ref={ref}

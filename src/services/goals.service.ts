@@ -15,6 +15,7 @@ export interface GoalContributionRow {
 export interface GoalRow {
   id: string;
   name: string;
+  description: string | null;
   target: number;
   saved: number | null;
   emoji: string;
@@ -33,16 +34,17 @@ export interface GoalInsertPayload {
   id: string;
   user_id: string;
   name: string;
+  description: string | null;
   target: number;
   saved: number;
   emoji: string;
   color: string;
-  deadline: string | undefined;
-  icon: Goal['icon'] | undefined;
-  purchase_url: string | undefined;
+  deadline: string | null;
+  icon: Goal['icon'] | null;
+  purchase_url: string | null;
   contributions: GoalContributionRow[] | undefined;
   pinned: boolean | undefined;
-  folder_id: string | undefined;
+  folder_id: string | null;
 }
 
 export type GoalUpdatePayload = Partial<Omit<GoalInsertPayload, 'id' | 'user_id'>>;
@@ -55,13 +57,14 @@ export interface GoalContributionInput {
   txId?: string;
 }
 
-const GOAL_COLS =
-  'id, name, target, saved, emoji, color, deadline, icon, purchase_url, contributions, pinned, folder_id, created_at';
+export const GOAL_COLS =
+  'id, name, description, target, saved, emoji, color, deadline, icon, purchase_url, contributions, pinned, folder_id, created_at';
 
 export function mapGoalFromDb(row: GoalRow): Goal {
   return {
     id: row.id,
     name: row.name,
+    description: row.description ?? undefined,
     target: Number(row.target),
     saved: Number(row.saved ?? 0),
     emoji: row.emoji,
@@ -81,33 +84,35 @@ function toInsertPayload(userId: string, goal: Goal): GoalInsertPayload {
     id: goal.id,
     user_id: userId,
     name: goal.name,
+    description: goal.description ?? null,
     target: goal.target,
     saved: goal.saved,
     emoji: goal.emoji,
     color: goal.color,
-    deadline: goal.deadline,
-    icon: goal.icon,
-    purchase_url: goal.purchaseUrl,
+    deadline: goal.deadline ?? null,
+    icon: goal.icon ?? null,
+    purchase_url: goal.purchaseUrl ?? null,
     contributions: goal.contributions as GoalContributionRow[] | undefined,
     pinned: goal.pinned,
-    folder_id: goal.folderId,
+    folder_id: goal.folderId ?? null,
   };
 }
 
-function toUpdatePayload(patch: Partial<Goal>): GoalUpdatePayload {
+export function toUpdatePayload(patch: Partial<Goal>): GoalUpdatePayload {
   const payload: GoalUpdatePayload = {};
   if ('name' in patch) payload.name = patch.name;
+  if ('description' in patch) payload.description = patch.description ?? null;
   if ('target' in patch) payload.target = patch.target;
   if ('saved' in patch) payload.saved = patch.saved;
   if ('emoji' in patch) payload.emoji = patch.emoji;
   if ('color' in patch) payload.color = patch.color;
-  if ('deadline' in patch) payload.deadline = patch.deadline;
-  if ('icon' in patch) payload.icon = patch.icon;
-  if ('purchaseUrl' in patch) payload.purchase_url = patch.purchaseUrl;
+  if ('deadline' in patch) payload.deadline = patch.deadline ?? null;
+  if ('icon' in patch) payload.icon = patch.icon ?? null;
+  if ('purchaseUrl' in patch) payload.purchase_url = patch.purchaseUrl ?? null;
   if ('contributions' in patch)
     payload.contributions = patch.contributions as GoalContributionRow[] | undefined;
   if ('pinned' in patch) payload.pinned = patch.pinned;
-  if ('folderId' in patch) payload.folder_id = patch.folderId;
+  if ('folderId' in patch) payload.folder_id = patch.folderId ?? null;
   return payload;
 }
 

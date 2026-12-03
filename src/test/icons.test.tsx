@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import {
   APP_ICON_IDS,
   EMOJI_TO_ICON,
@@ -113,5 +113,31 @@ describe("SVG Icon System & Legacy Emoji Compatibility", () => {
     );
     expect(svgContainer.querySelector("svg")).not.toBeNull();
     expect(svgContainer.textContent).toBe("");
+  });
+
+  it("IconDisplay renderiza URLs HTTPS externas con no-referrer y fallback al fallar", () => {
+    const { container } = render(
+      <IconDisplay
+        icon={{ kind: "image", value: "https://images.example.com/goal.jpg" }}
+      />
+    );
+
+    const img = container.querySelector("img");
+    expect(img).not.toBeNull();
+    expect(img).toHaveAttribute("referrerpolicy", "no-referrer");
+    expect(img).toHaveAttribute("loading", "lazy");
+
+    fireEvent.error(img!);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
+  it("IconDisplay rechaza fuentes de imagen inseguras", () => {
+    const { container } = render(
+      <IconDisplay icon={{ kind: "image", value: "javascript:alert(1)" }} />
+    );
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
   });
 });

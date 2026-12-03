@@ -57,10 +57,10 @@ export interface Account {
   holderName?: string;  // Titular de la cuenta
 }
 
-/** Visual identity: typed SVG icon, legacy emoji, or cropped image (dataURL) */
+/** Visual identity: typed SVG icon, legacy emoji, or image (dataURL or HTTPS URL) */
 export interface IconRef {
   kind: "icon" | "emoji" | "image";
-  value: string; // AppIconId, legacy emoji char, or dataURL
+  value: string; // AppIconId, legacy emoji char, dataURL, or safe HTTPS URL
 }
 
 export interface FixedItem {
@@ -114,6 +114,7 @@ export interface GoalFolder {
 export interface Goal {
   id: string;
   name: string;
+  description?: string;
   target: number;
   saved: number;
   emoji: string;

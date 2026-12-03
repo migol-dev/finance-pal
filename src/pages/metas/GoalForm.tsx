@@ -4,9 +4,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { IconPicker } from "@/components/app/IconPicker";
 import { Goal, GoalFolder, IconRef } from "@/lib/finance";
+import { normalizeSafePurchaseUrl } from "@/lib/url-safety";
 import { PALETTES } from "./types";
 
 interface GoalFormProps {
@@ -18,6 +20,7 @@ interface GoalFormProps {
 
 export function GoalForm({ initial, defaultFolderId, folders, onSave }: GoalFormProps) {
   const [name, setName] = useState(initial?.name ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
   const [target, setTarget] = useState(initial?.target ? String(initial.target) : "");
   const [saved, setSaved] = useState(initial?.saved ? String(initial.saved) : "0");
   const [icon, setIcon] = useState<IconRef>(initial?.icon ?? { kind: "icon", value: "target" });
@@ -50,15 +53,24 @@ export function GoalForm({ initial, defaultFolderId, folders, onSave }: GoalForm
           toast.error("Completa nombre y monto");
           return;
         }
+        const cleanPurchaseUrl = purchaseUrl.trim();
+        const safePurchaseUrl = cleanPurchaseUrl
+          ? normalizeSafePurchaseUrl(cleanPurchaseUrl)
+          : undefined;
+        if (cleanPurchaseUrl && !safePurchaseUrl) {
+          toast.error("El link de compra debe ser una URL válida y pública (http o https)");
+          return;
+        }
         onSave({
           name: name.trim(),
+          description: description.trim() || undefined,
           target: t,
           saved: s,
           emoji: icon.kind === "emoji" ? icon.value : "target",
           color,
           deadline: deadline || undefined,
           icon,
-          purchaseUrl: purchaseUrl.trim() || undefined,
+          purchaseUrl: safePurchaseUrl,
           createdAt: initial?.createdAt,
           contributions: initial?.contributions,
           folderId: folderId === "uncategorized" ? undefined : folderId,
@@ -78,6 +90,20 @@ export function GoalForm({ initial, defaultFolderId, folders, onSave }: GoalForm
           placeholder="Ej. Vacaciones a Cancún"
           className="h-11 rounded-2xl"
         />
+      </div>
+      <div className="lg:col-span-2">
+        <Label className="text-xs">Descripción (opcional)</Label>
+        <Textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Detalles, motivación o notas de esta meta..."
+          maxLength={2000}
+          rows={3}
+          className="rounded-2xl resize-none"
+        />
+        <p className="text-[10px] text-muted-foreground mt-1 text-right tabular-nums">
+          {description.length}/2000
+        </p>
       </div>
       <div>
         <Label className="text-xs">Objetivo ($)</Label>
@@ -137,7 +163,8 @@ export function GoalForm({ initial, defaultFolderId, folders, onSave }: GoalForm
           <ExternalLink className="size-3" /> Link de compra (opcional)
         </Label>
         <Input
-          type="url"
+          type="text"
+          inputMode="url"
           value={purchaseUrl}
           onChange={(e) => setPurchaseUrl(e.target.value)}
           placeholder="https://..."

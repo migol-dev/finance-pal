@@ -4,18 +4,28 @@ import {
   ChangeAction, ChangeEntity, IconRef, Denomination,
   Currency, ThemeMode, NotificationRepeatFrequency, NotificationPreferences
 } from '@/lib/finance';
+import { isSafeExternalHttpsUrl, isSafeImageDataUrl, normalizeSafePurchaseUrl } from '@/lib/url-safety';
 
-const iconRefSchema: z.ZodType<IconRef> = z.object({
-  kind: z.enum(['icon', 'emoji', 'image']),
-  value: z.string().max(200000),
-}).refine(
-  (v) => {
-    if (v.kind === 'icon') return v.value.length >= 1 && v.value.length <= 40;
-    if (v.kind === 'emoji') return v.value.length <= 16;
-    return v.value.startsWith('data:image/');
-  },
-  { message: 'Invalid icon format' }
-);
+// Global icon schema: images may be local data URLs or safe external HTTPS URLs.
+// The per-kind limits are enforced in a discriminated union so an external URL
+// can never inherit the much larger data-URL budget.
+const iconRefSchema: z.ZodType<IconRef> = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('icon'),
+    value: z.string().min(1).max(40),
+  }).strict(),
+  z.object({
+    kind: z.literal('emoji'),
+    value: z.string().min(1).max(16),
+  }).strict(),
+  z.object({
+    kind: z.literal('image'),
+    value: z.string().refine(
+      (value) => isSafeImageDataUrl(value) || isSafeExternalHttpsUrl(value),
+      { message: 'Invalid image source' }
+    ),
+  }).strict(),
+]) as unknown as z.ZodType<IconRef>;
 
 const denominationSchema: z.ZodType<Denomination> = z.object({
   value: z.number().positive().finite(),
@@ -112,13 +122,17 @@ export const fixedItemSchema = z.object({
 export const goalSchema = z.object({
   id: z.string().uuid({ message: 'Invalid goal ID format' }),
   name: z.string().min(1, 'Name required').max(100, 'Name too long'),
+  description: z.string().max(2000, 'Description too long').optional(),
   target: z.number().positive().finite().max(1e12),
   saved: z.number().nonnegative().finite().max(1e12),
   emoji: z.string().max(8).default('🎯'),
   color: z.string().max(50).default('gradient-primary'),
   deadline: z.string().datetime({ offset: true, local: true }).or(z.string().date()).optional(),
   icon: iconRefSchema.optional(),
-  purchaseUrl: z.string().url('Invalid URL').max(2000).optional().or(z.literal('')),
+  purchaseUrl: z.string().max(2048).optional().refine(
+    (value) => value === undefined || value === '' || normalizeSafePurchaseUrl(value) !== undefined,
+    { message: 'Invalid URL' }
+  ),
   contributions: z.array(z.object({
     id: z.string().uuid(),
     date: z.string().datetime({ offset: true, local: true }).or(z.string().date()),

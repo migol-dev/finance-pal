@@ -44,6 +44,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { IconDisplay } from "@/components/app/IconDisplay";
+import { ExpandableText } from "@/components/app/ExpandableText";
 import { ElegantConfirm } from "@/components/app/ElegantConfirm";
 import { PALETTES, normalizeUrl, FolderNode } from "@/pages/metas/types";
 import { FolderTree } from "@/pages/metas/FolderTree";
@@ -206,10 +207,11 @@ export function MetasV2() {
         if (statusFilter === "active" && isCompleted) return false;
         if (statusFilter === "completed" && !isCompleted) return false;
 
-        // Búsqueda
+        // Búsqueda por nombre o descripción
         if (query.trim()) {
           const q = query.toLowerCase();
-          if (!g.name.toLowerCase().includes(q)) return false;
+          const haystack = `${g.name}\n${g.description ?? ""}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
         }
 
         return true;
@@ -878,6 +880,7 @@ function GoalInspectorContent({
   onContribute: (amount: number, date: string, accountId?: string) => Promise<void>;
 }) {
   const { pct, remaining, completed, pace, milestones } = getGoalProgress(goal);
+  const purchaseUrl = normalizeUrl(goal.purchaseUrl);
 
   // Formulario de Aportación Ágil (Quick Contribution)
   const [amount, setAmount] = useState("");
@@ -926,11 +929,11 @@ function GoalInspectorContent({
               icon={goal.icon ?? { kind: "icon", value: resolveIconId(goal.emoji, "target") }}
               size="md"
             />
-            {goal.purchaseUrl && (
+            {purchaseUrl && (
               <a
-                href={normalizeUrl(goal.purchaseUrl)}
+                href={purchaseUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline truncate"
               >
                 <ExternalLink className="size-3" /> Ver producto
@@ -968,6 +971,16 @@ function GoalInspectorContent({
           {goal.name}
         </h3>
       </div>
+
+      {goal.description?.trim() && (
+        <div className="pb-3 border-b border-[#E4E0D8] dark:border-white/10">
+          <ExpandableText
+            text={goal.description}
+            className="text-xs leading-relaxed text-muted-foreground"
+            buttonClassName="text-primary hover:underline"
+          />
+        </div>
+      )}
 
       {/* Métricas Principales */}
       <div className="p-4 rounded-xl bg-muted/40 border border-[#E4E0D8]/60 dark:border-white/5 space-y-2">

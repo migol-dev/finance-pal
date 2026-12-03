@@ -88,10 +88,12 @@ export function DataConflictDialog({ onUpload, onDownload }: Props) {
       });
 
       const mapGoal = (r: any) => ({
-        id: r.id, name: r.name, target: Number(r.target), saved: Number(r.saved ?? 0),
-        emoji: r.emoji, color: r.color, deadline: r.deadline, icon: r.icon,
-        purchaseUrl: r.purchase_url, contributions: r.contributions ?? [],
-        pinned: r.pinned, folderId: r.folder_id, createdAt: r.created_at,
+        id: r.id, name: r.name, description: r.description ?? undefined,
+        target: Number(r.target), saved: Number(r.saved ?? 0),
+        emoji: r.emoji, color: r.color, deadline: r.deadline ?? undefined,
+        icon: r.icon ?? undefined, purchaseUrl: r.purchase_url ?? undefined,
+        contributions: r.contributions ?? [], pinned: r.pinned ?? undefined,
+        folderId: r.folder_id ?? undefined, createdAt: r.created_at,
       });
 
       const mapFolder = (r: any) => ({

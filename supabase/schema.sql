@@ -65,6 +65,7 @@ CREATE TABLE goals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid REFERENCES auth.users(id) NOT NULL DEFAULT auth.uid(),
   name text NOT NULL,
+  description text CHECK (description IS NULL OR char_length(description) <= 2000),
   target numeric NOT NULL,
   saved numeric DEFAULT 0,
   emoji text,

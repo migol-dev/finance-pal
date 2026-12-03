@@ -21,4 +21,28 @@ describe("IconPicker", () => {
     fireEvent.click(btn);
     expect(screen.getByText("Elige un icono")).toBeInTheDocument();
   });
+
+  it("accepts a safe external HTTPS image URL", () => {
+    const onChange = vi.fn();
+    render(<IconPicker onChange={onChange} />);
+    fireEvent.click(screen.getByText("Cambiar icono"));
+    fireEvent.click(screen.getByRole("button", { name: /Enlace/ }));
+
+    const input = screen.getByPlaceholderText("https://ejemplo.com/imagen.jpg");
+    const useButton = screen.getByRole("button", { name: /Usar imagen/ });
+
+    fireEvent.change(input, { target: { value: "javascript:alert(1)" } });
+    expect(useButton).toBeDisabled();
+
+    fireEvent.change(input, {
+      target: { value: "https://images.example.com/goal.jpg" },
+    });
+    expect(useButton).not.toBeDisabled();
+
+    fireEvent.click(useButton);
+    expect(onChange).toHaveBeenCalledWith({
+      kind: "image",
+      value: "https://images.example.com/goal.jpg",
+    });
+  });
 });

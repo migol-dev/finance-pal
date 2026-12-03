@@ -6,6 +6,7 @@ import {
 } from "@/lib/finance";
 import { validationSchemas } from '@/lib/validators';
 import { CURRENT_SCHEMA_VERSION } from '@/lib/schema-migrations';
+import { isSafeImageSource, normalizeSafePurchaseUrl } from '@/lib/url-safety';
 
 export const SCHEMA_VERSION = CURRENT_SCHEMA_VERSION;
 
@@ -131,10 +132,19 @@ export function inSet<T extends string>(set: readonly T[], v: unknown): v is T {
 /* ─────────────────────────────  Sanitizadores de entidad  ───────────────────────────── */
 
 export function sanitizeIcon(v: unknown): IconRef | undefined {
-    if (!isObj(v)) return undefined;
-    const kind = v.kind === "image" ? "image" : v.kind === "icon" ? "icon" : v.kind === "emoji" ? "emoji" : null;
-    if (!kind || !isStr(v.value)) return undefined;
-    return { kind, value: v.value };
+    if (!isObj(v) || !isStr(v.value)) return undefined;
+    const value = v.value;
+
+    if (v.kind === "icon") {
+        return value.length >= 1 && value.length <= 40 ? { kind: "icon", value } : undefined;
+    }
+    if (v.kind === "emoji") {
+        return value.length >= 1 && value.length <= 16 ? { kind: "emoji", value } : undefined;
+    }
+    if (v.kind === "image") {
+        return isSafeImageSource(value) ? { kind: "image", value } : undefined;
+    }
+    return undefined;
 }
 
 export function sanitizeFixed(raw: unknown): FixedItem | null {
@@ -204,19 +214,22 @@ export function sanitizeGoal(raw: unknown): Goal | null {
                 amount: c.amount as number,
             }))
         : undefined;
+    const folderId = isStr(raw.folderId) ? raw.folderId : isStr(raw.folder_id) ? raw.folder_id : undefined;
     return {
         id: isStr(raw.id) && isValidUUID(raw.id) ? raw.id : generateSecureId(),
         name: raw.name,
+        description: isStr(raw.description) ? raw.description.slice(0, 2000) : undefined,
         target: raw.target,
         saved: isNum(raw.saved) ? raw.saved : 0,
         emoji: isStr(raw.emoji) ? raw.emoji : "🎯",
         color: isStr(raw.color) ? raw.color : "gradient-primary",
         deadline: isStr(raw.deadline) ? raw.deadline : undefined,
         icon: sanitizeIcon(raw.icon),
-        purchaseUrl: isStr(raw.purchaseUrl) ? raw.purchaseUrl : undefined,
+        purchaseUrl: isStr(raw.purchaseUrl) ? normalizeSafePurchaseUrl(raw.purchaseUrl) : undefined,
         contributions,
         createdAt: isStr(raw.createdAt) ? raw.createdAt : undefined,
         pinned: isBool(raw.pinned) ? raw.pinned : undefined,
+        folderId: folderId && isValidUUID(folderId) ? folderId : undefined,
     } as Goal;
 }
 

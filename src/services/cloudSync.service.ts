@@ -88,7 +88,7 @@ export async function downloadAllFromCloud(
     supabase.from('accounts').select('id, name, type, initial_balance, currency, denominations, clabe, bank, holder_name').eq('user_id', userId).order('created_at', { ascending: true }),
     supabase.from('transactions_safe').select('id, type, category, concept, amount, date, note, icon, payment_method, fixed_id, account_id, transfer_to_account_id, external_payee, receipt').eq('user_id', userId).order('date', { ascending: false }),
     supabase.from('fixed_items').select('id, type, category, concept, amount, frequency, active, note, start_date, end_date, priority, pay_day, pay_week_day, icon, payment_method, account_id').eq('user_id', userId).order('created_at', { ascending: false }),
-    supabase.from('goals').select('id, name, target, saved, emoji, color, deadline, icon, purchase_url, contributions, pinned, folder_id, created_at').eq('user_id', userId).order('created_at', { ascending: false }),
+    supabase.from('goals').select('id, name, description, target, saved, emoji, color, deadline, icon, purchase_url, contributions, pinned, folder_id, created_at').eq('user_id', userId).order('created_at', { ascending: false }),
     supabase.from('debts').select('id, person, concept, amount, date, due_date, note, icon, account_id, payments:debt_payments(id, amount, date, note, payment_method, account_id)').eq('user_id', userId).order('created_at', { ascending: false }),
     supabase.from('goal_folders').select('id, name, color, icon, parent_id, "order", created_at').eq('user_id', userId).order('"order"', { ascending: true }),
   ]);
@@ -167,11 +167,12 @@ export async function syncAllToCloud(
   // Goals
   for (const g of input.goals) {
     const { error } = await supabase.from('goals').upsert({
-      id: g.id, user_id: userId, name: g.name, target: g.target,
-      saved: g.saved, emoji: g.emoji, color: g.color, icon: g.icon,
-      deadline: g.deadline, purchase_url: g.purchaseUrl,
-      contributions: g.contributions, pinned: g.pinned,
-      folder_id: g.folderId,
+      id: g.id, user_id: userId, name: g.name, description: g.description ?? null,
+      target: g.target, saved: g.saved, emoji: g.emoji, color: g.color,
+      icon: g.icon ?? null, deadline: g.deadline ?? null,
+      purchase_url: g.purchaseUrl ?? null,
+      contributions: g.contributions ?? [], pinned: g.pinned ?? false,
+      folder_id: g.folderId ?? null,
     });
     if (error) errors.push({ entity: 'goals', message: error.message });
     else syncedCount++;

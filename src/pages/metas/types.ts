@@ -8,6 +8,7 @@ import {
   actualGoalAt,
   statusForGoal,
 } from "@/lib/finance";
+import { normalizeSafePurchaseUrl } from "@/lib/url-safety";
 
 export { startOfDay, daysBetween };
 
@@ -27,11 +28,7 @@ export function ymd(d: Date): string {
 }
 
 export function normalizeUrl(u?: string): string | undefined {
-  if (!u) return undefined;
-  const t = u.trim();
-  if (!t) return undefined;
-  if (/^https?:\/\//i.test(t)) return t;
-  return `https://${t}`;
+  return normalizeSafePurchaseUrl(u);
 }
 
 export const paceFor = paceForGoal;

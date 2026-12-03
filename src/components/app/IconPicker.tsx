@@ -13,9 +13,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { ImagePlus, Sparkles, Check, X, Search } from "lucide-react";
+import { ImagePlus, Sparkles, Check, X, Search, Link2 } from "lucide-react";
 import { IconDisplay } from "./IconDisplay";
 import { cn } from "@/lib/utils";
+import { isSafeExternalHttpsUrl } from "@/lib/url-safety";
 
 interface Props {
   value?: IconRef;
@@ -24,9 +25,11 @@ interface Props {
 
 export function IconPicker({ value, onChange }: Props) {
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"icon" | "image">("icon");
+  const [tab, setTab] = useState<"icon" | "image" | "url">("icon");
   const [search, setSearch] = useState("");
   const [imgSrc, setImgSrc] = useState<string | null>(null);
+  const [url, setUrl] = useState("");
+  const [urlError, setUrlError] = useState<string | null>(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [area, setArea] = useState<Area | null>(null);
@@ -55,6 +58,18 @@ export function IconPicker({ value, onChange }: Props) {
     } catch (e) {
       console.error(e);
     }
+  };
+
+  const saveUrl = () => {
+    const trimmed = url.trim();
+    if (!isSafeExternalHttpsUrl(trimmed)) {
+      setUrlError("Introduce una URL HTTPS pública válida.");
+      return;
+    }
+    onChange({ kind: "image", value: trimmed });
+    setOpen(false);
+    setUrl("");
+    setUrlError(null);
   };
 
   const filteredGroups = useMemo(() => {
@@ -96,7 +111,7 @@ export function IconPicker({ value, onChange }: Props) {
             Selecciona un icono vectorial adaptable al tema o sube una imagen
           </DialogDescription>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={() => setTab("icon")}
@@ -123,6 +138,21 @@ export function IconPicker({ value, onChange }: Props) {
               )}
             >
               <ImagePlus className="size-4" strokeWidth={1.75} /> Foto
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("url");
+                setUrlError(null);
+              }}
+              className={cn(
+                "h-11 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition",
+                tab === "url"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "bg-muted text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Link2 className="size-4" strokeWidth={1.75} /> Enlace
             </button>
           </div>
 
@@ -191,6 +221,57 @@ export function IconPicker({ value, onChange }: Props) {
                   ))
                 )}
               </div>
+            </div>
+          )}
+
+          {tab === "url" && (
+            <div className="space-y-3">
+              <div>
+                <Label className="text-xs">Enlace de la imagen</Label>
+                <Input
+                  type="url"
+                  value={url}
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    if (urlError) setUrlError(null);
+                  }}
+                  placeholder="https://ejemplo.com/imagen.jpg"
+                  className="h-10 rounded-2xl text-sm"
+                  autoFocus
+                />
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  Solo HTTPS público. La imagen se carga desde el sitio externo.
+                </p>
+              </div>
+
+              {url.trim() && isSafeExternalHttpsUrl(url.trim()) && (
+                <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/30 p-3">
+                  <IconDisplay
+                    icon={{ kind: "image", value: url.trim() }}
+                    size="lg"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">Vista previa</p>
+                    <p className="text-[10px] text-muted-foreground truncate">{url.trim()}</p>
+                  </div>
+                </div>
+              )}
+
+              {urlError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {urlError}
+                </p>
+              )}
+
+              <Button
+                type="button"
+                onClick={saveUrl}
+                disabled={!isSafeExternalHttpsUrl(url.trim())}
+                className="w-full h-11 rounded-2xl bg-primary text-primary-foreground font-bold"
+              >
+                <Check className="size-4 mr-1" />
+                Usar imagen
+              </Button>
             </div>
           )}
 

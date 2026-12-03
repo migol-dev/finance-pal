@@ -15,6 +15,7 @@ import {
 import { motion, AnimatePresence } from "@/lib/framer";
 import { toast } from "sonner";
 import { IconDisplay } from "@/components/app/IconDisplay";
+import { ExpandableText } from "@/components/app/ExpandableText";
 import { ElegantConfirm } from "@/components/app/ElegantConfirm";
 import { PillTabs } from "@/components/app/PillTabs";
 import { Calendar } from "@/components/ui/calendar";
@@ -137,6 +138,16 @@ export function GoalDetailContent({
             <StatusBanner status={status} />
           </div>
         </div>
+
+        {goal.description?.trim() && (
+          <div className="mb-4 border-t border-white/15 pt-3">
+            <ExpandableText
+              text={goal.description}
+              className="text-sm leading-relaxed text-white/85"
+              buttonClassName="text-white/90 hover:text-white"
+            />
+          </div>
+        )}
 
         {/* Action Buttons Grid */}
         <div className="grid grid-cols-4 gap-2 mb-4">
