@@ -132,3 +132,233 @@ describe('Refresh Grace Window Migration Contract (20261203000000_mcp_refresh_gr
     expect(graceSql).toContain('SET rotated_next_token_enc = NULL');
   });
 });
+
+const PHASE2_MIGRATION_PATH = path.resolve(
+  __dirname,
+  '../../supabase/migrations/20261204000000_mcp_full_domain_control.sql',
+);
+
+const phase2Sql = fs.readFileSync(PHASE2_MIGRATION_PATH, 'utf8');
+const phase2SqlNoComments = phase2Sql.replace(/--.*$/gm, '');
+
+function phase2Function(name: string): string {
+  const start = phase2Sql.indexOf(`CREATE OR REPLACE FUNCTION public.${name}(`);
+  expect(start, `missing function ${name}`).toBeGreaterThan(-1);
+  const end = phase2Sql.indexOf('$$;', start);
+  expect(end, `unterminated function ${name}`).toBeGreaterThan(start);
+  return phase2Sql.slice(start, end + 3);
+}
+
+describe('Phase 2 Full Domain Migration Contract (20261204000000_mcp_full_domain_control.sql)', () => {
+  it('is PG17 safe and never uses SET ROLE or SET LOCAL ROLE', () => {
+    expect(fs.existsSync(PHASE2_MIGRATION_PATH)).toBe(true);
+    expect(phase2SqlNoComments).not.toMatch(/SET\s+(LOCAL\s+)?ROLE\b/i);
+  });
+
+  it('adds goals.description with its length check and the four partial indexes', () => {
+    expect(phase2Sql).toContain('ADD COLUMN IF NOT EXISTS description TEXT;');
+    expect(phase2Sql).toContain('goals_description_length_check');
+    expect(phase2Sql).toMatch(
+      /CHECK \(description IS NULL OR char_length\(description\) <= 2000\)/,
+    );
+
+    for (const index of [
+      'idx_accounts_user_active',
+      'idx_transactions_user_date_active',
+      'idx_goals_user_folder_active',
+      'idx_goal_folders_user_order_active',
+    ]) {
+      expect(phase2Sql).toContain(`CREATE INDEX IF NOT EXISTS ${index}`);
+      expect(phase2Sql).toMatch(
+        new RegExp(`CREATE INDEX IF NOT EXISTS ${index}[\\s\\S]*?WHERE deleted_at IS NULL;`),
+      );
+    }
+  });
+
+  it('supports goal_folder in the unified 30-day trash across MCP and human RPCs', () => {
+    expect(phase2Sql).toContain(
+      "CHECK (entity_type IN ('transaction', 'fixed_item', 'goal', 'goal_folder', 'debt', 'debt_payment'))",
+    );
+
+    for (const fn of ['mcp_prepare_soft_delete', 'mcp_confirm_soft_delete', 'mcp_restore_trash_item']) {
+      expect(phase2Function(fn)).toContain("'goal_folder'");
+    }
+    for (const fn of ['list_soft_deleted_items', 'restore_soft_deleted_item', 'purge_soft_deleted_item']) {
+      expect(phase2Function(fn)).toContain("'goal_folder'");
+    }
+  });
+
+  const scopedRpcs: Array<{ name: string; scope: string; write: boolean }> = [
+    { name: 'mcp_list_accounts', scope: 'mcp:read:accounts', write: false },
+    { name: 'mcp_list_transactions', scope: 'mcp:read:transactions', write: false },
+    { name: 'mcp_list_fixed_items', scope: 'mcp:read:fixed_items', write: false },
+    { name: 'mcp_list_goals', scope: 'mcp:read:goals', write: false },
+    { name: 'mcp_list_goal_folders', scope: 'mcp:read:goals', write: false },
+    { name: 'mcp_list_debts', scope: 'mcp:read:debts', write: false },
+    { name: 'mcp_list_trash', scope: 'mcp:delete:soft', write: false },
+    { name: 'mcp_create_account', scope: 'mcp:write:accounts', write: true },
+    { name: 'mcp_update_account', scope: 'mcp:write:accounts', write: true },
+    { name: 'mcp_create_transaction', scope: 'mcp:write:transactions', write: true },
+    { name: 'mcp_update_transaction', scope: 'mcp:write:transactions', write: true },
+    { name: 'mcp_create_fixed_item', scope: 'mcp:write:fixed_items', write: true },
+    { name: 'mcp_update_fixed_item', scope: 'mcp:write:fixed_items', write: true },
+    { name: 'mcp_create_goal', scope: 'mcp:write:goals', write: true },
+    { name: 'mcp_update_goal', scope: 'mcp:write:goals', write: true },
+    { name: 'mcp_contribute_goal', scope: 'mcp:write:goals', write: true },
+    { name: 'mcp_create_goal_folder', scope: 'mcp:write:goals', write: true },
+    { name: 'mcp_update_goal_folder', scope: 'mcp:write:goals', write: true },
+    { name: 'mcp_create_debt', scope: 'mcp:write:debts', write: true },
+    { name: 'mcp_update_debt', scope: 'mcp:write:debts', write: true },
+    { name: 'mcp_record_debt_payment', scope: 'mcp:write:debts', write: true },
+    { name: 'mcp_update_debt_payment', scope: 'mcp:write:debts', write: true },
+    { name: 'mcp_prepare_soft_delete', scope: 'mcp:delete:soft', write: true },
+    { name: 'mcp_confirm_soft_delete', scope: 'mcp:delete:soft', write: true },
+    { name: 'mcp_restore_trash_item', scope: 'mcp:delete:soft', write: true },
+  ];
+
+  it('locks every Phase 2 RPC to service_role with SECURITY DEFINER, empty search_path and timeout', () => {
+    for (const { name, scope, write } of scopedRpcs) {
+      const block = phase2Function(name);
+      expect(block, name).toContain('SECURITY DEFINER');
+      expect(block, name).toContain("SET search_path = ''");
+      expect(block, name).toContain("statement_timeout', '3000ms'");
+      expect(block, name).toMatch(
+        new RegExp(`mcp_assert_grant_context\\(p_grant_id, '${scope}', ${write}\\)`),
+      );
+      expect(phase2Sql).toMatch(
+        new RegExp(`REVOKE ALL ON FUNCTION public\\.${name}\\([^)]*\\) FROM PUBLIC, anon, authenticated;`, 's'),
+      );
+      expect(phase2Sql).toMatch(
+        new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${name}\\([^)]*\\) TO service_role;`, 's'),
+      );
+    }
+  });
+
+  it('keeps sensitive or destructive surfaces out of the MCP tools', () => {
+    for (const { name } of scopedRpcs) {
+      const block = phase2Function(name);
+      expect(block, name).not.toMatch(/\breceipt(_url)?\b/i);
+      expect(block, name).not.toContain('purge_soft_deleted_item');
+    }
+
+    expect(phase2SqlNoComments).not.toMatch(/\bemail\b/i);
+    expect(phase2SqlNoComments).not.toMatch(/user_sessions|push_subscriptions/i);
+    expect(phase2SqlNoComments).not.toMatch(/DELETE\s+FROM\s+public\.accounts/i);
+    expect(phase2Sql).toContain('ACCOUNT_SOFT_DELETE_NOT_ALLOWED');
+  });
+
+  it('defines the SQL validators: safe URL, icon, payee, CLABE, denominations and folder cycles', () => {
+    const safeUrl = phase2Function('mcp_validate_safe_url');
+    expect(safeUrl).toContain('INVALID_URL');
+    expect(safeUrl).toContain('URL_MUST_BE_HTTPS');
+    expect(safeUrl).toContain('localhost');
+    expect(safeUrl).toContain('v_a = 169 AND v_b = 254');
+    expect(safeUrl).toContain('[[:cntrl:]]');
+
+    const icon = phase2Function('mcp_validate_icon');
+    expect(icon).toContain("'icon'");
+    expect(icon).toContain("'emoji'");
+    expect(icon).toContain("'image'");
+    expect(icon).toContain('INVALID_ICON');
+    expect(icon).toContain('data:image/(png|jpe?g|webp|gif|avif);base64');
+
+    const payee = phase2Function('mcp_validate_external_payee');
+    expect(payee).toContain('INVALID_EXTERNAL_PAYEE');
+    expect(payee).toContain('EXTERNAL_PAYEE_REQUIRES_TRANSFER');
+    expect(payee).toContain('INVALID_CLABE');
+    expect(payee).toContain('^([0-9]{4}|[0-9]{18})$');
+
+    const denominations = phase2Function('mcp_validate_denominations');
+    expect(denominations).toContain('DENOMINATIONS_REQUIRE_CASH_ACCOUNT');
+    expect(denominations).toContain('INVALID_DENOMINATIONS');
+    expect(denominations).toContain('DENOMINATIONS_TOTAL_MISMATCH');
+
+    const folder = phase2Function('mcp_validate_goal_folder_parent');
+    expect(folder).toContain('WITH RECURSIVE');
+    expect(folder).toContain('GOAL_FOLDER_CYCLE');
+    expect(folder).toContain('GOAL_FOLDER_DEPTH_EXCEEDED');
+    expect(folder).toContain('a.depth < 21');
+    expect(folder).toContain('v_depth >= 20');
+  });
+
+  it('supports full updates with explicit p_clear_* flags', () => {
+    const clearable: Array<{ name: string; flags: string[] }> = [
+      {
+        name: 'mcp_update_account',
+        flags: ['p_clear_bank', 'p_clear_clabe', 'p_clear_holder_name', 'p_clear_denominations'],
+      },
+      {
+        name: 'mcp_update_transaction',
+        flags: ['p_clear_note', 'p_clear_external_payee', 'p_clear_icon'],
+      },
+      {
+        name: 'mcp_update_fixed_item',
+        flags: [
+          'p_clear_pay_day',
+          'p_clear_pay_week_day',
+          'p_clear_note',
+          'p_clear_icon',
+          'p_clear_account',
+        ],
+      },
+      {
+        name: 'mcp_update_goal',
+        flags: [
+          'p_clear_deadline',
+          'p_clear_description',
+          'p_clear_purchase_url',
+          'p_clear_folder_id',
+          'p_clear_icon',
+        ],
+      },
+      {
+        name: 'mcp_update_goal_folder',
+        flags: ['p_clear_parent', 'p_clear_icon'],
+      },
+      {
+        name: 'mcp_update_debt',
+        flags: ['p_clear_due_date', 'p_clear_account', 'p_clear_note', 'p_clear_icon'],
+      },
+      {
+        name: 'mcp_update_debt_payment',
+        flags: ['p_clear_note', 'p_clear_external_payee', 'p_clear_transfer_target'],
+      },
+    ];
+
+    for (const { name, flags } of clearable) {
+      const block = phase2Function(name);
+      for (const flag of flags) {
+        expect(block, `${name}.${flag}`).toContain(flag);
+        expect(block, `${name}.${flag} wins over new values`).toMatch(
+          new RegExp(`(?:CASE WHEN|IF) COALESCE\\(${flag}, false\\) THEN(?: NULL)?`),
+        );
+      }
+    }
+  });
+
+  it('restricts internal validators to service_role and human trash RPCs to authenticated + service_role', () => {
+    for (const fn of [
+      'mcp_validate_safe_url',
+      'mcp_validate_icon',
+      'mcp_validate_external_payee',
+      'mcp_validate_denominations',
+      'mcp_validate_goal_folder_parent',
+    ]) {
+      const block = phase2Function(fn);
+      expect(block).toContain('SECURITY DEFINER');
+      expect(block).toContain("SET search_path = ''");
+      expect(phase2Sql).toMatch(
+        new RegExp(`REVOKE ALL ON FUNCTION public\\.${fn}\\([^)]*\\) FROM PUBLIC, anon, authenticated;`, 's'),
+      );
+      expect(phase2Sql).toMatch(
+        new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${fn}\\([^)]*\\) TO service_role;`, 's'),
+      );
+    }
+
+    for (const fn of ['list_soft_deleted_items', 'restore_soft_deleted_item', 'purge_soft_deleted_item']) {
+      expect(phase2Sql).toMatch(
+        new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${fn}\\([^)]*\\) TO authenticated, service_role;`, 's'),
+      );
+    }
+  });
+});
