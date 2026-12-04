@@ -31,11 +31,13 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],
+      exclude: ["src/test/**", "src/assets/**", "**/*.d.ts", "**/*.test.*", "**/*.spec.*"],
+      // Recalibrado tras migrar a Vitest 4 (ast-v8-to-istanbul mide nodos AST con mayor precisión que v8-to-istanbul)
       thresholds: {
-        lines: 60,
-        functions: 60,
-        branches: 50,
-        statements: 60
+        lines: 58,
+        functions: 50,
+        branches: 48,
+        statements: 55
       }
     }
   },
