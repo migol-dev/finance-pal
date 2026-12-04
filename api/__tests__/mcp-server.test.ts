@@ -678,6 +678,29 @@ describe('Phase 3: Stateless Streamable HTTP MCP Server & Financial Tools', () =
       expect(tool.inputSchema?.type).toBe('object');
     }
 
+    const expectedProps: Record<string, string[]> = {
+      create_account: ['name', 'type', 'bank', 'clabe', 'holder_name', 'denominations'],
+      update_account: ['account_id', 'name', 'type', 'bank', 'clabe', 'holder_name', 'denominations'],
+      create_transaction: ['type', 'category', 'concept', 'amount', 'external_payee'],
+      update_transaction: ['transaction_id', 'type', 'category', 'concept', 'amount', 'external_payee'],
+      record_debt_payment: ['debt_id', 'amount', 'payment_method', 'external_payee'],
+      update_debt_payment: ['payment_id', 'amount', 'payment_method', 'external_payee'],
+      create_goal: ['name', 'target', 'description', 'image_url', 'purchase_url', 'folder_id'],
+    };
+    for (const [toolName, keys] of Object.entries(expectedProps)) {
+      const toolDef = listJson.result.tools.find((t) => t.name === toolName);
+      const props = (toolDef?.inputSchema?.properties ?? {}) as Record<string, unknown>;
+      for (const k of keys) {
+        expect(props[k], `${toolName}.properties.${k}`).toBeDefined();
+      }
+      if (toolName === 'create_transaction') {
+        const payeeJson = JSON.stringify(props.external_payee);
+        expect(payeeJson).toContain('"name"');
+        expect(payeeJson).toContain('"bank"');
+        expect(payeeJson).toContain('"clabe"');
+      }
+    }
+
     const overviewTool = listJson.result.tools.find((t) => t.name === 'get_financial_overview');
     const prepareDelTool = listJson.result.tools.find((t) => t.name === 'prepare_soft_delete');
     expect(overviewTool?.annotations?.readOnlyHint).toBe(true);

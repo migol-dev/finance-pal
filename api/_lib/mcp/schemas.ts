@@ -625,3 +625,18 @@ export const restoreTrashItemSchema = z
     entity_id: uuidString.describe('UUID del registro enviado a papelera.'),
   })
   .strict();
+
+/**
+ * Unwraps outer ZodEffects (.refine / .superRefine) so MCP SDK `tools/list` emits
+ * full JSON Schema properties and required fields instead of an empty object.
+ */
+export function unwrapZodObjectSchema<T extends z.ZodTypeAny>(schema: T): z.AnyZodObject {
+  let current: z.ZodTypeAny = schema;
+  while (current instanceof z.ZodEffects) {
+    current = current._def.schema as z.ZodTypeAny;
+  }
+  if (!(current instanceof z.ZodObject)) {
+    throw new Error('Expected underlying ZodObject schema');
+  }
+  return current;
+}

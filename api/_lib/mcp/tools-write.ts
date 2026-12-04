@@ -1,4 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ErrorCode, McpError, type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { z } from 'zod';
 import { generateOpaqueToken, sha256Hex, type McpTokenPayload } from '../oauth/crypto.js';
 import { normalizeSafePurchaseUrl } from '../url-safety.js';
 import { executeRpcTool } from './audit.js';
@@ -15,6 +17,7 @@ import {
   recordDebtPaymentSchema,
   restoreTrashItemSchema,
   toggleFixedItemSchema,
+  unwrapZodObjectSchema,
   updateAccountSchema,
   updateDebtPaymentSchema,
   updateDebtSchema,
@@ -120,14 +123,61 @@ function goalIconParams(icon: unknown, imageUrl: unknown): RpcParams {
   return {};
 }
 
-export function registerWriteTools(server: McpServer, token: McpTokenPayload): void {
+type WriteToolAnnotations =
+  | typeof WRITE_ANNOTATIONS
+  | typeof DESTRUCTIVE_PREPARE_ANNOTATIONS
+  | typeof DESTRUCTIVE_CONFIRM_ANNOTATIONS
+  | typeof RESTORE_ANNOTATIONS;
+
+/**
+ * Registers a write tool with an unwrapped ZodObject for `tools/list` JSON Schema
+ * generation while enforcing the full Zod schema (including `.superRefine()`) at call time.
+ */
+function registerValidatedWriteTool<S extends z.ZodTypeAny>(
+  server: McpServer,
+  name: string,
+  meta: {
+    title: string;
+    description: string;
+    schema: S;
+    annotations: WriteToolAnnotations;
+  },
+  handler: (args: z.infer<S>) => Promise<CallToolResult>,
+): void {
+  const objectSchema = unwrapZodObjectSchema(meta.schema);
   server.registerTool(
+    name,
+    {
+      title: meta.title,
+      description: meta.description,
+      inputSchema: objectSchema,
+      annotations: meta.annotations,
+    },
+    async (rawArgs: unknown) => {
+      const parsed = meta.schema.safeParse(rawArgs);
+      if (!parsed.success) {
+        const msg = parsed.error.issues
+          .map((issue) => `${issue.message}${issue.path.length > 0 ? ` at ${issue.path.join('.')}` : ''}`)
+          .join('\n');
+        throw new McpError(
+          ErrorCode.InvalidParams,
+          `Input validation error: Invalid arguments for tool ${name}: ${msg}`,
+        );
+      }
+      return handler(parsed.data);
+    },
+  );
+}
+
+export function registerWriteTools(server: McpServer, token: McpTokenPayload): void {
+  registerValidatedWriteTool(
+    server,
     'create_account',
     {
       title: 'Crear Cuenta Financiera',
       description:
         'Crea una cuenta bancaria, de efectivo u otra. Las cuentas type="bank" aceptan bank, clabe (18 dígitos) y holder_name; las cuentas cash aceptan denominations coherentes con initial_balance.',
-      inputSchema: createAccountSchema,
+      schema: createAccountSchema,
       annotations: WRITE_ANNOTATIONS,
     },
     async (args) =>
@@ -153,13 +203,14 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
       }),
   );
 
-  server.registerTool(
+  registerValidatedWriteTool(
+    server,
     'update_account',
     {
       title: 'Editar Cuenta Financiera',
       description:
         'Actualiza una cuenta existente. Envía null en bank, clabe, holder_name o denominations para limpiarlos. No permite eliminar cuentas.',
-      inputSchema: updateAccountSchema,
+      schema: updateAccountSchema,
       annotations: WRITE_ANNOTATIONS,
     },
     async (args) =>
@@ -186,13 +237,14 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
       }),
   );
 
-  server.registerTool(
+  registerValidatedWriteTool(
+    server,
     'create_transaction',
     {
       title: 'Crear Movimiento',
       description:
         'Registra un ingreso, gasto, ahorro o transferencia con icono y, para pagos externos, external_payee (solo payment_method="transfer"). Efectivo solo acepta "cash"; banco "card" o "transfer".',
-      inputSchema: createTransactionSchema,
+      schema: createTransactionSchema,
       annotations: WRITE_ANNOTATIONS,
     },
     async (args) =>
@@ -221,13 +273,14 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
       }),
   );
 
-  server.registerTool(
+  registerValidatedWriteTool(
+    server,
     'update_transaction',
     {
       title: 'Editar Movimiento',
       description:
         'Actualiza cualquier campo editable de un movimiento manual: tipo, categoría, concepto, monto, fecha, nota, icono, método, cuentas y external_payee. Envía null para limpiar nota, icono o external_payee. Los movimientos programados son inmutables.',
-      inputSchema: updateTransactionSchema,
+      schema: updateTransactionSchema,
       annotations: WRITE_ANNOTATIONS,
     },
     async (args) =>
@@ -395,13 +448,14 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
       }),
   );
 
-  server.registerTool(
+  registerValidatedWriteTool(
+    server,
     'record_debt_payment',
     {
       title: 'Registrar Abono de Deuda',
       description:
         'Registra un pago o cobro parcial/total ligado a una deuda, con método, cuenta interna destino o external_payee para transferencias externas.',
-      inputSchema: recordDebtPaymentSchema,
+      schema: recordDebtPaymentSchema,
       annotations: WRITE_ANNOTATIONS,
     },
     async (args) =>
@@ -427,13 +481,14 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
       }),
   );
 
-  server.registerTool(
+  registerValidatedWriteTool(
+    server,
     'update_debt_payment',
     {
       title: 'Editar Abono de Deuda',
       description:
         'Edita un abono existente (monto, fecha, cuenta, método, nota, transferencia interna o external_payee). Envía null para limpiar note, external_payee o transfer_to_account_id.',
-      inputSchema: updateDebtPaymentSchema,
+      schema: updateDebtPaymentSchema,
       annotations: WRITE_ANNOTATIONS,
     },
     async (args) =>

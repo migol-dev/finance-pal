@@ -363,6 +363,8 @@ describe('Phase 2 Full Domain Migration Contract (20261204000000_mcp_full_domain
     }
 
     expect(phase2Function('mcp_get_spending_by_category')).toContain("INTERVAL '365 days'");
+    expect(phase2Sql).toContain('ALTER TABLE public.goal_folders');
+    expect(phase2Sql).toContain('ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ');
     const softDelBlock = phase2Function('mcp_confirm_soft_delete');
     expect(softDelBlock).toContain('SET folder_id = NULL');
     expect(softDelBlock).toContain('SET parent_id = NULL');
