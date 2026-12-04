@@ -353,7 +353,7 @@ async function handleAuthorize(url: URL, corsOrigin: string | null, env: ServerE
   const resourceParam = url.searchParams.get('resource');
   const scopeParam = url.searchParams.get('scope') ?? '';
 
-  let client: OAuthClientRecord | null = null;
+  let client: OAuthClientRecord | null;
   try {
     client = await resolveOAuthClient(clientId, db);
   } catch (error) {
