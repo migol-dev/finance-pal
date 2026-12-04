@@ -269,7 +269,7 @@ function AuthGuard() {
     } catch {
       // Ignore storage errors in private contexts.
     }
-  }, [isSupabaseEnabled, session, mfaRequired, navigate]);
+  }, [session, mfaRequired, navigate]);
 
   if (isSupabaseEnabled) {
     if (loading) {

@@ -44,7 +44,7 @@ Para mantener la arquitectura sin reescrituras de alto riesgo innecesarias:
 ## 4. Verificación Final Ejecutada
 
 - `npm run typecheck`: **0 errores** (`app`, `node`, `api`)
-- `npm run lint` (ESLint `10.16.0`): **0 errores** (`2` warnings preexistentes en `src/App.tsx` y `src/lib/framer.tsx`)
+- `npm run lint` (ESLint `10.16.0`): **0 errores, 0 warnings** (eliminadas las advertencias previas en `src/App.tsx` y `src/lib/framer.tsx`)
 - `npx vitest run --coverage` (Vitest `5.1.2`): **67/67 archivos** y **472/472 tests** aprobados (`34.94s`); cobertura `55.37%` Statements / `48.17%` Branch / `51.51%` Functions / `58.51%` Lines
 - `npm run build` (Vite `8.4.1`): **OK** (`19.29s`)
 - `npx cap sync android` (Capacitor CLI `9.0.0`): **OK** (`0.732s`, 7 plugins sincronizados)
