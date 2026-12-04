@@ -4,6 +4,7 @@ export type SoftDeleteEntityType =
   | 'transaction'
   | 'fixed_item'
   | 'goal'
+  | 'goal_folder'
   | 'debt'
   | 'debt_payment';
 

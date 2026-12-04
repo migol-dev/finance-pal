@@ -9,16 +9,11 @@ import {
   statusForGoal,
 } from "@/lib/finance";
 import { normalizeSafePurchaseUrl } from "@/lib/url-safety";
+import { GOAL_PALETTES } from "../../../shared/catalogs";
 
 export { startOfDay, daysBetween };
 
-export const PALETTES = [
-  "gradient-sunset",
-  "gradient-ocean",
-  "gradient-secondary",
-  "gradient-success",
-  "gradient-primary",
-];
+export const PALETTES = [...GOAL_PALETTES];
 
 export type FolderNode = GoalFolder & { children: FolderNode[] };
 

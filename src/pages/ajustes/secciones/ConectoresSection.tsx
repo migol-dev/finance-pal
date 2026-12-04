@@ -44,6 +44,7 @@ import type { SectionProps } from '../types';
 type GuidePlatform = 'claude' | 'chatgpt' | 'gemini';
 
 const WRITE_SCOPE_IDS = [
+  'mcp:write:accounts',
   'mcp:write:transactions',
   'mcp:write:fixed_items',
   'mcp:write:goals',
@@ -54,6 +55,7 @@ const ENTITY_LABELS: Record<SoftDeleteEntityType, string> = {
   transaction: 'Movimiento',
   fixed_item: 'Fijo',
   goal: 'Meta',
+  goal_folder: 'Carpeta',
   debt: 'Deuda',
   debt_payment: 'Abono',
 };

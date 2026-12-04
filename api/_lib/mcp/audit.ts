@@ -2,7 +2,19 @@ import type { McpTokenPayload } from '../oauth/crypto.js';
 import type { McpScope } from '../oauth/scopes.js';
 import { getSupabaseAdmin } from '../supabase-admin.js';
 
-const UNTRUSTED_KEYS = new Set(['concept', 'note', 'person', 'subtitle']);
+const UNTRUSTED_KEYS = new Set([
+  'name',
+  'description',
+  'purchase_url',
+  'image_url',
+  'concept',
+  'note',
+  'person',
+  'subtitle',
+  'category',
+  'bank',
+  'holder_name',
+]);
 const DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024;
 const ANOMALY_WINDOW_MS = 60_000;
 const ANOMALY_ERROR_THRESHOLD = 15;
@@ -243,14 +255,122 @@ const RPC_ERROR_MAP: Array<{ pattern: RegExp; code: string; message: string; sta
   {
     pattern: /INVALID_DATE_RANGE/,
     code: 'INVALID_DATE_RANGE',
-    message: 'Rango de fechas inválido. La consulta de movimientos permite un máximo de 90 días por llamada.',
+    message: 'Rango de fechas inválido. La consulta de movimientos permite un máximo de 365 días por llamada.',
     status: 'error',
   },
   {
     pattern: /PGRST202|Could not find the function|schema cache/i,
     code: 'MCP_SCHEMA_OUT_OF_DATE',
     message:
-      'La base de datos no tiene aplicada la migración MCP más reciente (faltan RPCs). Ejecuta supabase/migrations/20261116000001_mcp_soft_delete_rpc_hotfix.sql en el SQL Editor de Supabase.',
+      'La base de datos no tiene aplicada la migración MCP v2 completa (faltan RPCs o columnas). Ejecuta supabase/migrations/20261204000000_mcp_full_domain_control.sql en el SQL Editor de Supabase.',
+    status: 'error',
+  },
+  {
+    pattern: /INVALID_URL|URL_MUST_BE_HTTPS/,
+    code: 'INVALID_URL',
+    message: 'La URL no es segura: solo se permiten enlaces HTTPS públicos sin credenciales ni hosts locales/privados.',
+    status: 'error',
+  },
+  {
+    pattern: /INVALID_ICON/,
+    code: 'INVALID_ICON',
+    message: 'El icono no es válido. Usa un AppIconId, un emoji o una imagen raster/HTTPS segura.',
+    status: 'error',
+  },
+  {
+    pattern: /INVALID_EXTERNAL_PAYEE|EXTERNAL_PAYEE_NOT_ALLOWED/,
+    code: 'INVALID_EXTERNAL_PAYEE',
+    message: 'Los datos del destinatario externo no son válidos. Solo se permiten name, bank y clabe (4 u 18 dígitos).',
+    status: 'error',
+  },
+  {
+    pattern: /EXTERNAL_PAYEE_REQUIRES_TRANSFER/,
+    code: 'EXTERNAL_PAYEE_REQUIRES_TRANSFER',
+    message: 'El destinatario externo solo se puede registrar cuando payment_method="transfer".',
+    status: 'error',
+  },
+  {
+    pattern: /INVALID_CLABE/,
+    code: 'INVALID_CLABE',
+    message: 'La CLABE no es válida: la cuenta requiere 18 dígitos y el destinatario externo 4 u 18 dígitos.',
+    status: 'error',
+  },
+  {
+    pattern: /INVALID_DENOMINATIONS|DENOMINATIONS_REQUIRE_CASH_ACCOUNT|DENOMINATIONS_TOTAL_MISMATCH/,
+    code: 'INVALID_DENOMINATIONS',
+    message: 'El desglose de denominaciones no es válido o no coincide con el saldo inicial de la cuenta de efectivo.',
+    status: 'error',
+  },
+  {
+    pattern: /BANK_METADATA_REQUIRES_BANK_ACCOUNT/,
+    code: 'BANK_METADATA_REQUIRES_BANK_ACCOUNT',
+    message: 'bank, clabe y holder_name solo se permiten en cuentas type="bank".',
+    status: 'error',
+  },
+  {
+    pattern: /CASH_ACCOUNT_ALREADY_EXISTS/,
+    code: 'CASH_ACCOUNT_ALREADY_EXISTS',
+    message: 'Ya existe una cuenta de efectivo activa. Actualiza la existente en lugar de crear otra.',
+    status: 'error',
+  },
+  {
+    pattern: /GOAL_FOLDER_CYCLE/,
+    code: 'GOAL_FOLDER_CYCLE',
+    message: 'La jerarquía de carpetas no puede contener ciclos: una carpeta no puede ser padre de sí misma ni de sus ancestros.',
+    status: 'error',
+  },
+  {
+    pattern: /GOAL_FOLDER_DEPTH_EXCEEDED/,
+    code: 'GOAL_FOLDER_DEPTH_EXCEEDED',
+    message: 'La jerarquía de carpetas de metas admite un máximo de 20 niveles.',
+    status: 'error',
+  },
+  {
+    pattern: /GOAL_FOLDER_NOT_FOUND/,
+    code: 'GOAL_FOLDER_NOT_FOUND',
+    message: 'No se encontró la carpeta de metas especificada en el perfil del usuario.',
+    status: 'error',
+  },
+  {
+    pattern: /TRANSACTION_NOT_FOUND/,
+    code: 'TRANSACTION_NOT_FOUND',
+    message: 'No se encontró el movimiento especificado o ya fue enviado a la papelera.',
+    status: 'error',
+  },
+  {
+    pattern: /FIXED_ITEM_NOT_FOUND/,
+    code: 'FIXED_ITEM_NOT_FOUND',
+    message: 'No se encontró el gasto o ingreso fijo especificado.',
+    status: 'error',
+  },
+  {
+    pattern: /GOAL_NOT_FOUND/,
+    code: 'GOAL_NOT_FOUND',
+    message: 'No se encontró la meta de ahorro especificada.',
+    status: 'error',
+  },
+  {
+    pattern: /DEBT_NOT_FOUND|DEBT_PAYMENT_NOT_FOUND/,
+    code: 'DEBT_NOT_FOUND',
+    message: 'No se encontró la deuda o el abono especificado.',
+    status: 'error',
+  },
+  {
+    pattern: /INSUFFICIENT_GOAL_SAVED/,
+    code: 'INSUFFICIENT_GOAL_SAVED',
+    message: 'El retiro solicitado supera el monto actualmente ahorrado en la meta.',
+    status: 'error',
+  },
+  {
+    pattern: /INVALID_SAVED_AMOUNT/,
+    code: 'INVALID_SAVED_AMOUNT',
+    message: 'El monto ahorrado debe ser mayor o igual a cero.',
+    status: 'error',
+  },
+  {
+    pattern: /AMOUNT_MUST_BE_NONZERO/,
+    code: 'AMOUNT_MUST_BE_NONZERO',
+    message: 'El monto de la aportación o retiro debe ser distinto de cero.',
     status: 'error',
   },
   {
@@ -269,6 +389,18 @@ const RPC_ERROR_MAP: Array<{ pattern: RegExp; code: string; message: string; sta
 
 export function mapRpcError(error: unknown): RpcMappedError {
   const raw = error instanceof Error ? error.message : String(error ?? 'UNKNOWN_ERROR');
+
+  if (/PGRST202|Could not find the function|schema cache/i.test(raw)) {
+    const missing = raw.match(/(?:public\.)?(mcp_[a-z0-9_]+)/i)?.[1];
+    return {
+      code: 'MCP_SCHEMA_OUT_OF_DATE',
+      message: missing
+        ? `La base de datos no tiene aplicada la migración MCP v2: falta la función ${missing}. Ejecuta supabase/migrations/20261204000000_mcp_full_domain_control.sql en el SQL Editor de Supabase.`
+        : 'La base de datos no tiene aplicada la migración MCP v2 completa (faltan RPCs o columnas). Ejecuta supabase/migrations/20261204000000_mcp_full_domain_control.sql en el SQL Editor de Supabase.',
+      status: 'error',
+    };
+  }
+
   for (const entry of RPC_ERROR_MAP) {
     if (entry.pattern.test(raw)) {
       return {

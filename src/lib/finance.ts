@@ -1,4 +1,10 @@
 import { type AppIconId, isAppIconId, resolveIconId } from "./icon-ids";
+import {
+  COMMON_EMOJIS as SHARED_COMMON_EMOJIS,
+  DEFAULT_CATEGORY_EMOJI,
+  DEFAULT_CATEGORY_ICON,
+  type SUPPORTED_CURRENCIES,
+} from "../../shared/catalogs";
 
 export type ItemType = "income_fixed" | "expense_fixed" | "expense_variable" | "saving_fixed";
 export type Frequency =
@@ -587,41 +593,7 @@ export interface CustomCategory {
 }
 
 /** Categorías generales y cotidianas por defecto */
-export const DEFAULT_CATEGORY_EMOJI: Record<string, string> = {
-  Alimentación: "🛒",
-  Transporte: "🚗",
-  Vivienda: "🏠",
-  Servicios: "💡",
-  Salud: "💊",
-  Educación: "📚",
-  Entretenimiento: "🎬",
-  Compras: "🛍️",
-  "Familia y Mascotas": "🐾",
-  "Trabajo / Sueldo": "💼",
-  "Negocio / Ventas": "📈",
-  "Ahorro e Inversión": "🏦",
-  Deudas: "🤝",
-  Regalos: "🎁",
-  Otros: "✨",
-};
-
-export const DEFAULT_CATEGORY_ICON: Record<string, AppIconId> = {
-  Alimentación: "cart",
-  Transporte: "car",
-  Vivienda: "home",
-  Servicios: "bulb",
-  Salud: "pill",
-  Educación: "book",
-  Entretenimiento: "movie",
-  Compras: "bag",
-  "Familia y Mascotas": "paw",
-  "Trabajo / Sueldo": "briefcase",
-  "Negocio / Ventas": "trend_up",
-  "Ahorro e Inversión": "bank",
-  Deudas: "handshake",
-  Regalos: "gift",
-  Otros: "sparkles",
-};
+export { DEFAULT_CATEGORY_EMOJI, DEFAULT_CATEGORY_ICON };
 
 /** Categorías legadas para retrocompatibilidad de transacciones históricas */
 export const LEGACY_CATEGORY_EMOJI: Record<string, string> = {
@@ -668,20 +640,11 @@ export const CATEGORY_ICON: Record<string, AppIconId> = {
   ...LEGACY_CATEGORY_ICON,
 };
 
-export const COMMON_EMOJIS = [
-  "💼","💰","💵","💸","🪙","🏦","💳","🧾","📈","📉",
-  "🏠","🏡","🛋️","🛏️","🚿","💡","🔌","🔥","💧","🧹",
-  "🛒","🍎","🍞","🥩","🥗","🍕","🍔","🍣","☕","🍻",
-  "⛽","🚗","🚙","🏍️","🛵","🚲","🚌","🚕","✈️","🚆",
-  "📱","💻","🖥️","🎧","📺","🎮","📷","🖨️","📡","💿",
-  "💪","🏥","💊","🩺","🦷","🧴","💄","✂️","👕","👟",
-  "🎉","🎂","🎁","🎵","🎬","🎟️","🎨","📚","✏️","🎓",
-  "🐾","🐶","🐱","🌱","🌳","🌸","🛟","🧳","🏖️","⛰️",
-];
+export const COMMON_EMOJIS: string[] = [...SHARED_COMMON_EMOJIS];
 
 export type ThemeMode = "light" | "dark" | "system";
 export type AccentColor = "blue" | "violet" | "emerald" | "rose" | "amber";
-export type Currency = "MXN" | "USD" | "EUR" | "COP" | "ARS" | "CLP" | "PEN" | "BRL";
+export type Currency = (typeof SUPPORTED_CURRENCIES)[number];
 
 export interface UserProfile {
   name: string;

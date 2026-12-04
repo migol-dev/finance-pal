@@ -8,6 +8,7 @@ export const MCP_READ_SCOPES = [
 ] as const;
 
 export const MCP_WRITE_SCOPES = [
+  'mcp:write:accounts',
   'mcp:write:transactions',
   'mcp:write:fixed_items',
   'mcp:write:goals',

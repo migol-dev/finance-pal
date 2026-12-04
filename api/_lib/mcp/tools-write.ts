@@ -1,16 +1,26 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { generateOpaqueToken, sha256Hex, type McpTokenPayload } from '../oauth/crypto.js';
+import { normalizeSafePurchaseUrl } from '../url-safety.js';
 import { executeRpcTool } from './audit.js';
 import {
   confirmSoftDeleteSchema,
   contributeGoalSchema,
+  createAccountSchema,
   createDebtSchema,
   createFixedItemSchema,
+  createGoalFolderSchema,
   createGoalSchema,
   createTransactionSchema,
   prepareSoftDeleteSchema,
   recordDebtPaymentSchema,
+  restoreTrashItemSchema,
   toggleFixedItemSchema,
+  updateAccountSchema,
+  updateDebtPaymentSchema,
+  updateDebtSchema,
+  updateFixedItemSchema,
+  updateGoalFolderSchema,
+  updateGoalSchema,
   updateTransactionSchema,
 } from './schemas.js';
 
@@ -35,26 +45,153 @@ const DESTRUCTIVE_CONFIRM_ANNOTATIONS = {
   openWorldHint: false,
 } as const;
 
+const RESTORE_ANNOTATIONS = {
+  readOnlyHint: false,
+  idempotentHint: true,
+  destructiveHint: false,
+  openWorldHint: false,
+} as const;
+
 export const MCP_WRITE_TOOL_NAMES = new Set([
+  'create_account',
+  'update_account',
   'create_transaction',
   'update_transaction',
   'toggle_fixed_item',
   'create_fixed_item',
+  'update_fixed_item',
   'contribute_goal',
   'record_debt_payment',
+  'update_debt_payment',
   'create_goal',
+  'update_goal',
+  'create_goal_folder',
+  'update_goal_folder',
   'create_debt',
+  'update_debt',
   'prepare_soft_delete',
   'confirm_soft_delete',
+  'restore_trash_item',
 ]);
 
+type RpcParams = Record<string, unknown>;
+
+function clearable(value: unknown, param: string, clearParam: string): RpcParams {
+  if (value === undefined) return {};
+  if (value === null) return { [clearParam]: true };
+  return { [param]: value };
+}
+
+function optional(value: unknown, param: string): RpcParams {
+  if (value === undefined || value === null) return {};
+  return { [param]: value };
+}
+
+function compactDigits(value: string | null | undefined): string | null | undefined {
+  if (typeof value !== 'string') return value;
+  return value.replace(/[\s-]+/g, '').trim();
+}
+
+function normalizeExternalPayeeInput(
+  payee: { name?: string; bank?: string; clabe?: string } | null | undefined,
+): { name?: string; bank?: string; clabe?: string } | null | undefined {
+  if (!payee) return payee;
+  return {
+    ...payee,
+    ...(payee.clabe !== undefined ? { clabe: compactDigits(payee.clabe) ?? undefined } : {}),
+  };
+}
+
+function normalizePurchaseUrlInput(url: string | null | undefined): string | null | undefined {
+  if (typeof url !== 'string') return url;
+  return normalizeSafePurchaseUrl(url) ?? url;
+}
+
+function goalIconParams(icon: unknown, imageUrl: unknown): RpcParams {
+  if (imageUrl !== undefined && imageUrl !== null) {
+    return { p_image_url: imageUrl };
+  }
+  if (icon !== undefined && icon !== null) {
+    return { p_icon: icon };
+  }
+  if (imageUrl === null || icon === null) {
+    return { p_clear_icon: true };
+  }
+  return {};
+}
+
 export function registerWriteTools(server: McpServer, token: McpTokenPayload): void {
+  server.registerTool(
+    'create_account',
+    {
+      title: 'Crear Cuenta Financiera',
+      description:
+        'Crea una cuenta bancaria, de efectivo u otra. Las cuentas type="bank" aceptan bank, clabe (18 dígitos) y holder_name; las cuentas cash aceptan denominations coherentes con initial_balance.',
+      inputSchema: createAccountSchema,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async (args) =>
+      executeRpcTool({
+        token,
+        toolName: 'create_account',
+        requiredScope: 'mcp:write:accounts',
+        isWrite: true,
+        rpcName: 'mcp_create_account',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          p_idempotency_key: args.idempotency_key ?? null,
+          p_name: args.name,
+          p_type: args.type,
+          ...(args.currency !== undefined ? { p_currency: args.currency } : {}),
+          ...(args.initial_balance !== undefined ? { p_initial_balance: args.initial_balance } : {}),
+          ...(args.bank !== undefined ? { p_bank: args.bank } : {}),
+          ...(args.clabe !== undefined ? { p_clabe: compactDigits(args.clabe) } : {}),
+          ...(args.holder_name !== undefined ? { p_holder_name: args.holder_name } : {}),
+          ...(args.denominations !== undefined ? { p_denominations: args.denominations } : {}),
+        },
+        summarize: (res) => ({ entity_type: 'account', entity_id: res.id }),
+      }),
+  );
+
+  server.registerTool(
+    'update_account',
+    {
+      title: 'Editar Cuenta Financiera',
+      description:
+        'Actualiza una cuenta existente. Envía null en bank, clabe, holder_name o denominations para limpiarlos. No permite eliminar cuentas.',
+      inputSchema: updateAccountSchema,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async (args) =>
+      executeRpcTool({
+        token,
+        toolName: 'update_account',
+        requiredScope: 'mcp:write:accounts',
+        isWrite: true,
+        rpcName: 'mcp_update_account',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          p_idempotency_key: args.idempotency_key ?? null,
+          p_account_id: args.account_id,
+          ...optional(args.name, 'p_name'),
+          ...optional(args.type, 'p_type'),
+          ...optional(args.currency, 'p_currency'),
+          ...optional(args.initial_balance, 'p_initial_balance'),
+          ...clearable(args.bank, 'p_bank', 'p_clear_bank'),
+          ...clearable(compactDigits(args.clabe), 'p_clabe', 'p_clear_clabe'),
+          ...clearable(args.holder_name, 'p_holder_name', 'p_clear_holder_name'),
+          ...clearable(args.denominations, 'p_denominations', 'p_clear_denominations'),
+        },
+        summarize: () => ({ entity_type: 'account', entity_id: args.account_id }),
+      }),
+  );
+
   server.registerTool(
     'create_transaction',
     {
       title: 'Crear Movimiento',
       description:
-        'Registra un ingreso, gasto, ahorro o transferencia. Efectivo solo acepta payment_method="cash"; banco solo "card" o "transfer".',
+        'Registra un ingreso, gasto, ahorro o transferencia con icono y, para pagos externos, external_payee (solo payment_method="transfer"). Efectivo solo acepta "cash"; banco "card" o "transfer".',
       inputSchema: createTransactionSchema,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -72,13 +209,13 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           p_category: args.category,
           p_concept: args.concept,
           p_amount: args.amount,
-          ...(args.date !== undefined ? { p_date: args.date } : {}),
-          ...(args.account_id !== undefined ? { p_account_id: args.account_id } : {}),
-          ...(args.transfer_to_account_id !== undefined
-            ? { p_transfer_to_account_id: args.transfer_to_account_id }
-            : {}),
-          ...(args.payment_method !== undefined ? { p_payment_method: args.payment_method } : {}),
-          ...(args.note !== undefined ? { p_note: args.note } : {}),
+          ...optional(args.date, 'p_date'),
+          ...optional(args.account_id, 'p_account_id'),
+          ...optional(args.transfer_to_account_id, 'p_transfer_to_account_id'),
+          ...optional(args.payment_method, 'p_payment_method'),
+          ...optional(args.note, 'p_note'),
+          ...optional(args.icon, 'p_icon'),
+          ...optional(normalizeExternalPayeeInput(args.external_payee), 'p_external_payee'),
         },
         summarize: (res) => ({ entity_type: 'transaction', entity_id: res.id, amount: args.amount }),
       }),
@@ -89,7 +226,7 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
     {
       title: 'Editar Movimiento',
       description:
-        'Actualiza campos de un movimiento existente. Los movimientos programados generados por elementos fijos son inmutables.',
+        'Actualiza cualquier campo editable de un movimiento manual: tipo, categoría, concepto, monto, fecha, nota, icono, método, cuentas y external_payee. Envía null para limpiar nota, icono o external_payee. Los movimientos programados son inmutables.',
       inputSchema: updateTransactionSchema,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -104,12 +241,17 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           p_grant_id: token.grantId,
           p_idempotency_key: args.idempotency_key ?? null,
           p_transaction_id: args.transaction_id,
-          ...(args.category !== undefined ? { p_category: args.category } : {}),
-          ...(args.concept !== undefined ? { p_concept: args.concept } : {}),
-          ...(args.amount !== undefined ? { p_amount: args.amount } : {}),
-          ...(args.date !== undefined ? { p_date: args.date } : {}),
-          ...(args.note !== undefined ? { p_note: args.note } : {}),
-          ...(args.payment_method !== undefined ? { p_payment_method: args.payment_method } : {}),
+          ...optional(args.type, 'p_type'),
+          ...optional(args.category, 'p_category'),
+          ...optional(args.concept, 'p_concept'),
+          ...optional(args.amount, 'p_amount'),
+          ...optional(args.date, 'p_date'),
+          ...clearable(args.note, 'p_note', 'p_clear_note'),
+          ...optional(args.payment_method, 'p_payment_method'),
+          ...optional(args.account_id, 'p_account_id'),
+          ...optional(args.transfer_to_account_id, 'p_transfer_to_account_id'),
+          ...clearable(normalizeExternalPayeeInput(args.external_payee), 'p_external_payee', 'p_clear_external_payee'),
+          ...clearable(args.icon, 'p_icon', 'p_clear_icon'),
         },
         summarize: () => ({ entity_type: 'transaction', entity_id: args.transaction_id }),
       }),
@@ -144,7 +286,8 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
     'create_fixed_item',
     {
       title: 'Crear Gasto o Ingreso Fijo',
-      description: 'Crea un compromiso recurrente (mensual, quincenal, semanal, anual, etc.).',
+      description:
+        'Crea un compromiso recurrente (mensual, quincenal, semanal, anual, etc.) con prioridad, día de pago, cuenta, nota, icono y estado activo.',
       inputSchema: createFixedItemSchema,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -163,14 +306,16 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           p_concept: args.concept,
           p_amount: args.amount,
           p_frequency: args.frequency,
-          ...(args.priority !== undefined ? { p_priority: args.priority } : {}),
-          ...(args.start_date !== undefined ? { p_start_date: args.start_date } : {}),
-          ...(args.end_date !== undefined ? { p_end_date: args.end_date } : {}),
-          ...(args.pay_day !== undefined ? { p_pay_day: args.pay_day } : {}),
-          ...(args.pay_week_day !== undefined ? { p_pay_week_day: args.pay_week_day } : {}),
-          ...(args.payment_method !== undefined ? { p_payment_method: args.payment_method } : {}),
-          ...(args.account_id !== undefined ? { p_account_id: args.account_id } : {}),
-          ...(args.note !== undefined ? { p_note: args.note } : {}),
+          ...optional(args.priority, 'p_priority'),
+          ...optional(args.start_date, 'p_start_date'),
+          ...optional(args.end_date, 'p_end_date'),
+          ...optional(args.pay_day, 'p_pay_day'),
+          ...optional(args.pay_week_day, 'p_pay_week_day'),
+          ...optional(args.payment_method, 'p_payment_method'),
+          ...optional(args.account_id, 'p_account_id'),
+          ...optional(args.note, 'p_note'),
+          ...optional(args.icon, 'p_icon'),
+          ...(args.active !== undefined ? { p_active: args.active } : {}),
         },
         summarize: (res) => ({
           entity_type: 'fixed_item',
@@ -182,10 +327,51 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
   );
 
   server.registerTool(
+    'update_fixed_item',
+    {
+      title: 'Editar Gasto o Ingreso Fijo',
+      description:
+        'Edita todos los campos de un fijo, revalidando pay_day/pay_week_day según la frecuencia. Envía null para limpiar pay_day, pay_week_day, note, icon o account_id.',
+      inputSchema: updateFixedItemSchema,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async (args) =>
+      executeRpcTool({
+        token,
+        toolName: 'update_fixed_item',
+        requiredScope: 'mcp:write:fixed_items',
+        isWrite: true,
+        rpcName: 'mcp_update_fixed_item',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          p_idempotency_key: args.idempotency_key ?? null,
+          p_fixed_item_id: args.fixed_item_id,
+          ...optional(args.type, 'p_type'),
+          ...optional(args.category, 'p_category'),
+          ...optional(args.concept, 'p_concept'),
+          ...optional(args.amount, 'p_amount'),
+          ...optional(args.frequency, 'p_frequency'),
+          ...optional(args.priority, 'p_priority'),
+          ...optional(args.start_date, 'p_start_date'),
+          ...optional(args.end_date, 'p_end_date'),
+          ...clearable(args.pay_day, 'p_pay_day', 'p_clear_pay_day'),
+          ...clearable(args.pay_week_day, 'p_pay_week_day', 'p_clear_pay_week_day'),
+          ...optional(args.payment_method, 'p_payment_method'),
+          ...clearable(args.account_id, 'p_account_id', 'p_clear_account'),
+          ...clearable(args.note, 'p_note', 'p_clear_note'),
+          ...clearable(args.icon, 'p_icon', 'p_clear_icon'),
+          ...(args.active !== undefined ? { p_active: args.active } : {}),
+        },
+        summarize: () => ({ entity_type: 'fixed_item', entity_id: args.fixed_item_id }),
+      }),
+  );
+
+  server.registerTool(
     'contribute_goal',
     {
-      title: 'Aportar a Meta de Ahorro',
-      description: 'Registra atómicamente una aportación a una meta y su movimiento asociado.',
+      title: 'Aportar o Retirar de Meta de Ahorro',
+      description:
+        'Registra atómicamente una aportación (monto positivo) o un retiro parcial (monto negativo) en una meta y su movimiento asociado.',
       inputSchema: contributeGoalSchema,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -201,8 +387,9 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           p_idempotency_key: args.idempotency_key ?? null,
           p_goal_id: args.goal_id,
           p_amount: args.amount,
-          ...(args.date !== undefined ? { p_date: args.date } : {}),
-          ...(args.account_id !== undefined ? { p_account_id: args.account_id } : {}),
+          ...optional(args.date, 'p_date'),
+          ...optional(args.account_id, 'p_account_id'),
+          ...optional(args.note, 'p_note'),
         },
         summarize: () => ({ entity_type: 'goal', entity_id: args.goal_id, amount: args.amount }),
       }),
@@ -212,7 +399,8 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
     'record_debt_payment',
     {
       title: 'Registrar Abono de Deuda',
-      description: 'Registra un pago o cobro parcial/total en `debt_payments` ligado a una deuda existente.',
+      description:
+        'Registra un pago o cobro parcial/total ligado a una deuda, con método, cuenta interna destino o external_payee para transferencias externas.',
       inputSchema: recordDebtPaymentSchema,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -228,12 +416,46 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           p_idempotency_key: args.idempotency_key ?? null,
           p_debt_id: args.debt_id,
           p_amount: args.amount,
-          ...(args.date !== undefined ? { p_date: args.date } : {}),
-          ...(args.account_id !== undefined ? { p_account_id: args.account_id } : {}),
-          ...(args.payment_method !== undefined ? { p_payment_method: args.payment_method } : {}),
-          ...(args.note !== undefined ? { p_note: args.note } : {}),
+          ...optional(args.date, 'p_date'),
+          ...optional(args.account_id, 'p_account_id'),
+          ...optional(args.payment_method, 'p_payment_method'),
+          ...optional(args.note, 'p_note'),
+          ...optional(args.transfer_to_account_id, 'p_transfer_to_account_id'),
+          ...optional(normalizeExternalPayeeInput(args.external_payee), 'p_external_payee'),
         },
         summarize: () => ({ entity_type: 'debt_payment', entity_id: args.debt_id, amount: args.amount }),
+      }),
+  );
+
+  server.registerTool(
+    'update_debt_payment',
+    {
+      title: 'Editar Abono de Deuda',
+      description:
+        'Edita un abono existente (monto, fecha, cuenta, método, nota, transferencia interna o external_payee). Envía null para limpiar note, external_payee o transfer_to_account_id.',
+      inputSchema: updateDebtPaymentSchema,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async (args) =>
+      executeRpcTool({
+        token,
+        toolName: 'update_debt_payment',
+        requiredScope: 'mcp:write:debts',
+        isWrite: true,
+        rpcName: 'mcp_update_debt_payment',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          p_idempotency_key: args.idempotency_key ?? null,
+          p_payment_id: args.payment_id,
+          ...optional(args.amount, 'p_amount'),
+          ...optional(args.date, 'p_date'),
+          ...optional(args.account_id, 'p_account_id'),
+          ...optional(args.payment_method, 'p_payment_method'),
+          ...clearable(args.note, 'p_note', 'p_clear_note'),
+          ...clearable(normalizeExternalPayeeInput(args.external_payee), 'p_external_payee', 'p_clear_external_payee'),
+          ...clearable(args.transfer_to_account_id, 'p_transfer_to_account_id', 'p_clear_transfer_target'),
+        },
+        summarize: () => ({ entity_type: 'debt_payment', entity_id: args.payment_id }),
       }),
   );
 
@@ -241,7 +463,8 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
     'create_goal',
     {
       title: 'Crear Meta de Ahorro',
-      description: 'Crea una nueva meta de ahorro con objetivo monetario y fecha opcional.',
+      description:
+        'Crea una meta con descripción, objetivo, fecha opcional, emoji, icono o image_url HTTPS, enlace de compra, carpeta y ahorro inicial.',
       inputSchema: createGoalSchema,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -256,13 +479,115 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           p_grant_id: token.grantId,
           p_idempotency_key: args.idempotency_key ?? null,
           p_name: args.name,
+          ...optional(args.description, 'p_description'),
           p_target: args.target,
           ...(args.saved !== undefined ? { p_saved: args.saved } : {}),
-          ...(args.deadline !== undefined ? { p_deadline: args.deadline } : {}),
+          ...optional(args.deadline, 'p_deadline'),
           ...(args.pinned !== undefined ? { p_pinned: args.pinned } : {}),
-          ...(args.color !== undefined ? { p_color: args.color } : {}),
+          ...optional(args.color, 'p_color'),
+          ...optional(args.emoji, 'p_emoji'),
+          ...optional(args.icon, 'p_icon'),
+          ...optional(args.image_url, 'p_image_url'),
+          ...optional(normalizePurchaseUrlInput(args.purchase_url), 'p_purchase_url'),
+          ...optional(args.folder_id, 'p_folder_id'),
+          ...optional(args.account_id, 'p_account_id'),
         },
         summarize: (res) => ({ entity_type: 'goal', entity_id: res.id, amount: args.target }),
+      }),
+  );
+
+  server.registerTool(
+    'update_goal',
+    {
+      title: 'Editar Meta de Ahorro',
+      description:
+        'Edita todos los campos de una meta y desfija automáticamente las demás si pinned=true. Envía null para limpiar deadline, description, purchase_url, folder_id o icon/image_url.',
+      inputSchema: updateGoalSchema,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async (args) =>
+      executeRpcTool({
+        token,
+        toolName: 'update_goal',
+        requiredScope: 'mcp:write:goals',
+        isWrite: true,
+        rpcName: 'mcp_update_goal',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          p_idempotency_key: args.idempotency_key ?? null,
+          p_goal_id: args.goal_id,
+          ...optional(args.name, 'p_name'),
+          ...clearable(args.description, 'p_description', 'p_clear_description'),
+          ...optional(args.target, 'p_target'),
+          ...optional(args.saved, 'p_saved'),
+          ...clearable(args.deadline, 'p_deadline', 'p_clear_deadline'),
+          ...(args.pinned !== undefined ? { p_pinned: args.pinned } : {}),
+          ...optional(args.color, 'p_color'),
+          ...optional(args.emoji, 'p_emoji'),
+          ...goalIconParams(args.icon, args.image_url),
+          ...clearable(normalizePurchaseUrlInput(args.purchase_url), 'p_purchase_url', 'p_clear_purchase_url'),
+          ...clearable(args.folder_id, 'p_folder_id', 'p_clear_folder_id'),
+        },
+        summarize: () => ({ entity_type: 'goal', entity_id: args.goal_id }),
+      }),
+  );
+
+  server.registerTool(
+    'create_goal_folder',
+    {
+      title: 'Crear Carpeta de Metas',
+      description:
+        'Crea una carpeta de metas con color, icono, carpeta padre y orden. La jerarquía admite hasta 20 niveles y no permite ciclos.',
+      inputSchema: createGoalFolderSchema,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async (args) =>
+      executeRpcTool({
+        token,
+        toolName: 'create_goal_folder',
+        requiredScope: 'mcp:write:goals',
+        isWrite: true,
+        rpcName: 'mcp_create_goal_folder',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          p_idempotency_key: args.idempotency_key ?? null,
+          p_name: args.name,
+          ...optional(args.color, 'p_color'),
+          ...optional(args.icon, 'p_icon'),
+          ...optional(args.parent_id, 'p_parent_id'),
+          ...(args.order !== undefined ? { p_order: args.order } : {}),
+        },
+        summarize: (res) => ({ entity_type: 'goal_folder', entity_id: res.id }),
+      }),
+  );
+
+  server.registerTool(
+    'update_goal_folder',
+    {
+      title: 'Editar Carpeta de Metas',
+      description:
+        'Edita nombre, color, icono, parent_id u orden. Envía parent_id=null para mover a la raíz o icon=null para limpiar el icono. Rechaza ciclos y profundidad > 20.',
+      inputSchema: updateGoalFolderSchema,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async (args) =>
+      executeRpcTool({
+        token,
+        toolName: 'update_goal_folder',
+        requiredScope: 'mcp:write:goals',
+        isWrite: true,
+        rpcName: 'mcp_update_goal_folder',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          p_idempotency_key: args.idempotency_key ?? null,
+          p_folder_id: args.folder_id,
+          ...optional(args.name, 'p_name'),
+          ...optional(args.color, 'p_color'),
+          ...clearable(args.icon, 'p_icon', 'p_clear_icon'),
+          ...clearable(args.parent_id, 'p_parent_id', 'p_clear_parent'),
+          ...(args.order !== undefined ? { p_order: args.order } : {}),
+        },
+        summarize: () => ({ entity_type: 'goal_folder', entity_id: args.folder_id }),
       }),
   );
 
@@ -270,7 +595,8 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
     'create_debt',
     {
       title: 'Crear Deuda o Préstamo',
-      description: 'Crea una deuda nueva. Usa direction="i_owe" cuando el usuario debe dinero (etiqueta [yo_debo]).',
+      description:
+        'Crea una deuda nueva con dirección, fecha, vencimiento, cuenta, nota e icono. Usa direction="i_owe" cuando el usuario debe dinero (etiqueta [yo_debo]).',
       inputSchema: createDebtSchema,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -287,11 +613,12 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           p_person: args.person,
           p_concept: args.concept,
           p_amount: args.amount,
-          ...(args.direction !== undefined ? { p_direction: args.direction } : {}),
-          ...(args.date !== undefined ? { p_date: args.date } : {}),
-          ...(args.due_date !== undefined ? { p_due_date: args.due_date } : {}),
-          ...(args.account_id !== undefined ? { p_account_id: args.account_id } : {}),
-          ...(args.note !== undefined ? { p_note: args.note } : {}),
+          ...optional(args.direction, 'p_direction'),
+          ...optional(args.date, 'p_date'),
+          ...optional(args.due_date, 'p_due_date'),
+          ...optional(args.account_id, 'p_account_id'),
+          ...optional(args.note, 'p_note'),
+          ...optional(args.icon, 'p_icon'),
         },
         summarize: (res) => ({
           entity_type: 'debt',
@@ -303,11 +630,45 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
   );
 
   server.registerTool(
+    'update_debt',
+    {
+      title: 'Editar Deuda o Préstamo',
+      description:
+        'Edita una deuda existente. Envía null para limpiar due_date, account_id, note o icon. Cambiar direction recalcula la etiqueta interna [yo_debo].',
+      inputSchema: updateDebtSchema,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async (args) =>
+      executeRpcTool({
+        token,
+        toolName: 'update_debt',
+        requiredScope: 'mcp:write:debts',
+        isWrite: true,
+        rpcName: 'mcp_update_debt',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          p_idempotency_key: args.idempotency_key ?? null,
+          p_debt_id: args.debt_id,
+          ...optional(args.person, 'p_person'),
+          ...optional(args.concept, 'p_concept'),
+          ...optional(args.amount, 'p_amount'),
+          ...optional(args.direction, 'p_direction'),
+          ...optional(args.date, 'p_date'),
+          ...clearable(args.due_date, 'p_due_date', 'p_clear_due_date'),
+          ...clearable(args.account_id, 'p_account_id', 'p_clear_account'),
+          ...clearable(args.note, 'p_note', 'p_clear_note'),
+          ...clearable(args.icon, 'p_icon', 'p_clear_icon'),
+        },
+        summarize: () => ({ entity_type: 'debt', entity_id: args.debt_id }),
+      }),
+  );
+
+  server.registerTool(
     'prepare_soft_delete',
     {
       title: 'Preparar Envío a Papelera (Paso 1/2)',
       description:
-        'Paso 1 de 2 para enviar un registro a la papelera recuperable por 30 días. Genera un token de confirmación válido 120s. Muestra la vista previa al usuario y obtén su confirmación antes de llamar confirm_soft_delete. Las cuentas y movimientos programados están bloqueados.',
+        'Paso 1 de 2 para enviar un registro (movimiento, fijo, meta, carpeta, deuda o abono) a la papelera recuperable por 30 días. Genera un token válido 120s. Muestra la vista previa y obtén confirmación antes de confirm_soft_delete. Las cuentas y movimientos programados están bloqueados.',
       inputSchema: prepareSoftDeleteSchema,
       annotations: DESTRUCTIVE_PREPARE_ANNOTATIONS,
     },
@@ -367,5 +728,31 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
         }),
       });
     },
+  );
+
+  server.registerTool(
+    'restore_trash_item',
+    {
+      title: 'Restaurar desde Papelera',
+      description:
+        'Restaura íntegramente un registro enviado a la papelera en los últimos 30 días. No permite purgas permanentes ni eliminación de cuentas.',
+      inputSchema: restoreTrashItemSchema,
+      annotations: RESTORE_ANNOTATIONS,
+    },
+    async (args) =>
+      executeRpcTool({
+        token,
+        toolName: 'restore_trash_item',
+        requiredScope: 'mcp:delete:soft',
+        isWrite: true,
+        rpcName: 'mcp_restore_trash_item',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          p_idempotency_key: args.idempotency_key ?? null,
+          p_entity_type: args.entity_type,
+          p_entity_id: args.entity_id,
+        },
+        summarize: () => ({ entity_type: args.entity_type, entity_id: args.entity_id, status: 'restored' }),
+      }),
   );
 }

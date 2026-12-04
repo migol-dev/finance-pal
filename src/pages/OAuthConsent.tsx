@@ -37,13 +37,14 @@ const SCOPE_CATALOG: ScopeMeta[] = [
   {
     id: 'mcp:read:accounts',
     label: 'Cuentas y saldos',
-    description: 'Nombres de cuentas, tipo (efectivo/banco) y balance calculado vigente.',
+    description:
+      'Nombres, tipo (efectivo/banco), moneda, saldo, desglose de efectivo y datos bancarios de referencia (banco, CLABE y titular).',
     kind: 'read',
   },
   {
     id: 'mcp:read:transactions',
     label: 'Movimientos y gastos por categoría',
-    description: 'Historial reciente de movimientos (máximo 90 días y 50 filas por consulta).',
+    description: 'Historial de hasta 365 días (50 filas por consulta), iconos y detalles de transferencia.',
     kind: 'read',
   },
   {
@@ -54,38 +55,46 @@ const SCOPE_CATALOG: ScopeMeta[] = [
   },
   {
     id: 'mcp:read:goals',
-    label: 'Metas de ahorro',
-    description: 'Progreso, montos ahorrados y fechas objetivo.',
+    label: 'Metas y carpetas de ahorro',
+    description: 'Progreso, descripción, fechas, imágenes, enlaces de compra y jerarquía de carpetas.',
     kind: 'read',
   },
   {
     id: 'mcp:read:debts',
     label: 'Deudas y abonos',
-    description: 'Préstamos por cobrar y deudas por pagar sin información de contacto externo.',
+    description: 'Préstamos por cobrar y deudas por pagar, abonos y detalles de transferencia, sin datos de contacto externos.',
     kind: 'read',
+  },
+  {
+    id: 'mcp:write:accounts',
+    label: 'Crear y editar cuentas',
+    description:
+      'Crear o editar cuentas con sus datos bancarios de referencia (banco, CLABE, titular) y desglose de efectivo. Nunca permite eliminar cuentas.',
+    kind: 'write',
   },
   {
     id: 'mcp:write:transactions',
     label: 'Registrar y editar movimientos',
-    description: 'Crear o corregir movimientos manuales (excluye movimientos fijos automáticos).',
+    description:
+      'Crear o corregir movimientos manuales, iconos y destinatarios de transferencia externa (excluye movimientos fijos automáticos).',
     kind: 'write',
   },
   {
     id: 'mcp:write:fixed_items',
-    label: 'Crear y pausar gastos fijos',
-    description: 'Añadir gastos o ingresos recurrentes y cambiar su estado activo.',
+    label: 'Crear y editar gastos fijos',
+    description: 'Añadir, editar, pausar o reactivar gastos e ingresos recurrentes.',
     kind: 'write',
   },
   {
     id: 'mcp:write:goals',
-    label: 'Crear metas y registrar aportaciones',
-    description: 'Crear metas nuevas y abonar desde tus cuentas.',
+    label: 'Crear metas, carpetas y aportaciones',
+    description: 'Crear o editar metas y carpetas jerárquicas, aportar o retirar ahorro desde tus cuentas.',
     kind: 'write',
   },
   {
     id: 'mcp:write:debts',
-    label: 'Crear deudas y registrar abonos',
-    description: 'Dar de alta deudas y registrar pagos o cobros.',
+    label: 'Crear deudas y editar abonos',
+    description: 'Dar de alta o editar deudas y registrar o corregir pagos y cobros.',
     kind: 'write',
   },
   {
@@ -401,7 +410,7 @@ export default function OAuthConsent() {
               </div>
               <p className="text-xs text-[#6E6A63] dark:text-[#8E8D8A] max-w-[60ch] leading-relaxed">
                 {readOnly
-                  ? 'Activo: la IA únicamente puede consultar resúmenes, saldos, movimientos, metas y deudas. No puede crear, modificar ni enviar registros a la papelera.'
+                  ? 'Activo: la IA únicamente puede consultar resúmenes, saldos, movimientos, metas, carpetas, deudas y papelera. No puede crear, modificar ni enviar registros a la papelera.'
                   : 'Desactivado: habilitaste permisos de escritura granular. Siempre puedes volver a Solo Lectura al instante en Ajustes.'}
               </p>
             </div>
@@ -513,8 +522,10 @@ export default function OAuthConsent() {
         <div className="flex items-start gap-3 text-xs text-[#6E6A63] dark:text-[#8E8D8A] leading-relaxed">
           <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" strokeWidth={1.5} />
           <p>
-            Privacidad LFPDPPP / GDPR: tu correo, credenciales bancarias, tokens de sesión y recibos
-            adjuntos nunca se exponen vía MCP.
+            Privacidad LFPDPPP / GDPR: tu correo, contraseña, 2FA, tokens de sesión, comprobantes
+            adjuntos y archivos privados nunca se exponen vía MCP. Los datos bancarios de referencia
+            (banco, CLABE y titular) solo se comparten si otorgas permisos de cuentas, y ninguna
+            herramienta puede eliminar cuentas ni purgar la papelera.
           </p>
         </div>
 

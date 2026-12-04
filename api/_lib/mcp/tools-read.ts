@@ -1,15 +1,19 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { McpTokenPayload } from '../oauth/crypto.js';
-import { executeRpcTool } from './audit.js';
+import { executeRpcTool, recordMcpAuditLog } from './audit.js';
+import { FINANCE_CATALOGS } from './catalogs.js';
 import {
   getBudget602020StatusSchema,
+  getCatalogsSchema,
   getFinancialOverviewSchema,
   getSpendingByCategorySchema,
   listAccountsSchema,
   listDebtsSchema,
   listFixedItemsSchema,
+  listGoalFoldersSchema,
   listGoalsSchema,
   listTransactionsSchema,
+  listTrashSchema,
 } from './schemas.js';
 
 const READ_ANNOTATIONS = {
@@ -46,10 +50,65 @@ export function registerReadTools(server: McpServer, token: McpTokenPayload): vo
   );
 
   server.registerTool(
+    'get_financial_summary',
+    {
+      title: 'Resumen Financiero (Alias)',
+      description:
+        'Alias compatible de get_financial_overview: totales del mes, tasa de ahorro y cumplimiento 60/20/20 sin PII.',
+      inputSchema: getFinancialOverviewSchema,
+      annotations: READ_ANNOTATIONS,
+    },
+    async ({ year, month }) =>
+      executeRpcTool({
+        token,
+        toolName: 'get_financial_summary',
+        requiredScope: 'mcp:read:overview',
+        isWrite: false,
+        rpcName: 'mcp_get_financial_overview',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          ...(year !== undefined ? { p_year: year } : {}),
+          ...(month !== undefined ? { p_month: month } : {}),
+        },
+        summarize: (res) => ({ status: 'ok', count: typeof res.transaction_count === 'number' ? res.transaction_count : 0 }),
+      }),
+  );
+
+  server.registerTool(
+    'get_catalogs',
+    {
+      title: 'Catálogos de Referencia',
+      description:
+        'Devuelve catálogos estáticos: iconos válidos, emojis, paletas, categorías, monedas, frecuencias, tipos, reglas de pago y límites del dominio.',
+      inputSchema: getCatalogsSchema,
+      annotations: READ_ANNOTATIONS,
+    },
+    async () => {
+      const started = Date.now();
+      const payload = FINANCE_CATALOGS as unknown as Record<string, unknown>;
+      await recordMcpAuditLog({
+        userId: token.sub,
+        grantId: token.grantId,
+        clientId: token.clientId,
+        toolName: 'get_catalogs',
+        isWrite: false,
+        status: 'success',
+        summary: { count: FINANCE_CATALOGS.icons.length },
+        durationMs: Date.now() - started,
+      });
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload) }],
+        structuredContent: payload,
+      };
+    },
+  );
+
+  server.registerTool(
     'list_accounts',
     {
       title: 'Listar Cuentas y Saldos',
-      description: 'Lista todas las cuentas activas del usuario con su tipo (cash/bank/other) y saldo vigente calculado.',
+      description:
+        'Lista todas las cuentas activas con tipo (cash/bank/other), saldo vigente, moneda, denominaciones y metadatos bancarios de referencia (bank, clabe, holder_name).',
       inputSchema: listAccountsSchema,
       annotations: READ_ANNOTATIONS,
     },
@@ -70,11 +129,21 @@ export function registerReadTools(server: McpServer, token: McpTokenPayload): vo
     {
       title: 'Listar Movimientos',
       description:
-        'Consulta movimientos recientes (máximo 90 días por ventana y 50 filas por página). El texto libre del usuario viene envuelto en <untrusted_user_note>.',
+        'Consulta movimientos de hasta 365 días (máximo 50 filas por página) con icono, external_payee y fixed_id. El texto libre viene envuelto en <untrusted_user_note>.',
       inputSchema: listTransactionsSchema,
       annotations: READ_ANNOTATIONS,
     },
-    async ({ start_date, end_date, type, category, account_id, search, limit, offset }) =>
+    async ({
+      start_date,
+      end_date,
+      type,
+      category,
+      account_id,
+      search,
+      payment_method,
+      limit,
+      offset,
+    }) =>
       executeRpcTool({
         token,
         toolName: 'list_transactions',
@@ -89,6 +158,7 @@ export function registerReadTools(server: McpServer, token: McpTokenPayload): vo
           ...(category !== undefined ? { p_category: category } : {}),
           ...(account_id !== undefined ? { p_account_id: account_id } : {}),
           ...(search !== undefined ? { p_search: search } : {}),
+          ...(payment_method !== undefined ? { p_payment_method: payment_method } : {}),
           ...(limit !== undefined ? { p_limit: limit } : {}),
           ...(offset !== undefined ? { p_offset: offset } : {}),
         },
@@ -100,7 +170,7 @@ export function registerReadTools(server: McpServer, token: McpTokenPayload): vo
     'get_spending_by_category',
     {
       title: 'Gasto por Categoría',
-      description: 'Agrupa los egresos del período solicitado (máximo 90 días) por categoría de menor a mayor impacto.',
+      description: 'Agrupa los egresos del período solicitado (máximo 365 días) por categoría de menor a mayor impacto.',
       inputSchema: getSpendingByCategorySchema,
       annotations: READ_ANNOTATIONS,
     },
@@ -123,7 +193,8 @@ export function registerReadTools(server: McpServer, token: McpTokenPayload): vo
     'list_fixed_items',
     {
       title: 'Listar Gastos e Ingresos Fijos',
-      description: 'Lista compromisos fijos y recurrentes con su frecuencia, prorrateo mensual equivalente y estado.',
+      description:
+        'Lista compromisos fijos y recurrentes con frecuencia, prorrateo mensual, estado activo, icono y cuenta asociada.',
       inputSchema: listFixedItemsSchema,
       annotations: READ_ANNOTATIONS,
     },
@@ -146,7 +217,8 @@ export function registerReadTools(server: McpServer, token: McpTokenPayload): vo
     'list_goals',
     {
       title: 'Listar Metas de Ahorro',
-      description: 'Devuelve las metas de ahorro activas con monto ahorrado, objetivo, porcentaje de avance y fecha límite.',
+      description:
+        'Devuelve las metas activas con descripción, ahorro, objetivo, progreso, fecha límite, icono/imagen, enlace de compra, carpeta y aportaciones.',
       inputSchema: listGoalsSchema,
       annotations: READ_ANNOTATIONS,
     },
@@ -163,10 +235,31 @@ export function registerReadTools(server: McpServer, token: McpTokenPayload): vo
   );
 
   server.registerTool(
+    'list_goal_folders',
+    {
+      title: 'Listar Carpetas de Metas',
+      description: 'Devuelve la jerarquía de carpetas de metas con color, icono, parent_id y orden.',
+      inputSchema: listGoalFoldersSchema,
+      annotations: READ_ANNOTATIONS,
+    },
+    async () =>
+      executeRpcTool({
+        token,
+        toolName: 'list_goal_folders',
+        requiredScope: 'mcp:read:goals',
+        isWrite: false,
+        rpcName: 'mcp_list_goal_folders',
+        rpcParams: { p_grant_id: token.grantId },
+        summarize: (res) => ({ count: typeof res.count === 'number' ? res.count : 0 }),
+      }),
+  );
+
+  server.registerTool(
     'list_debts',
     {
       title: 'Listar Deudas Activas',
-      description: 'Devuelve préstamos por cobrar (owed_to_me) y deudas por pagar (i_owe) con saldo abonado y restante.',
+      description:
+        'Devuelve préstamos por cobrar (owed_to_me) y deudas por pagar (i_owe) con abonos, saldo restante, icono y detalles de transferencia.',
       inputSchema: listDebtsSchema,
       annotations: READ_ANNOTATIONS,
     },
@@ -177,6 +270,27 @@ export function registerReadTools(server: McpServer, token: McpTokenPayload): vo
         requiredScope: 'mcp:read:debts',
         isWrite: false,
         rpcName: 'mcp_list_debts',
+        rpcParams: { p_grant_id: token.grantId },
+        summarize: (res) => ({ count: typeof res.count === 'number' ? res.count : 0 }),
+      }),
+  );
+
+  server.registerTool(
+    'list_trash',
+    {
+      title: 'Listar Papelera de 30 Días',
+      description:
+        'Lista los registros recuperables de los últimos 30 días (movimientos, fijos, metas, carpetas, deudas y abonos) con deleted_at, purge_at y días restantes.',
+      inputSchema: listTrashSchema,
+      annotations: READ_ANNOTATIONS,
+    },
+    async () =>
+      executeRpcTool({
+        token,
+        toolName: 'list_trash',
+        requiredScope: 'mcp:delete:soft',
+        isWrite: false,
+        rpcName: 'mcp_list_trash',
         rpcParams: { p_grant_id: token.grantId },
         summarize: (res) => ({ count: typeof res.count === 'number' ? res.count : 0 }),
       }),
