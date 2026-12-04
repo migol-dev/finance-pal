@@ -426,7 +426,7 @@ const consentDecisionSchema = z.object({
   code_challenge_method: z.literal('S256'),
   resource: z.string().optional(),
   read_only: z.boolean().default(true),
-  scopes: z.array(z.string()).default([]),
+  scopes: z.array(z.string().max(128)).max(64).default([]),
 });
 
 async function handleConsentDecision(

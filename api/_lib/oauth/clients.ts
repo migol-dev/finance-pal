@@ -68,12 +68,12 @@ function optionalHttpOrHttpsUrl(raw: unknown): string | null {
 
 const dcrRequestSchema = z.object({
   client_name: z.string().trim().min(1, 'client_name is required').max(120),
-  redirect_uris: z.array(z.string().trim().min(1)).min(1).max(MAX_REDIRECT_URIS),
-  client_uri: z.string().optional(),
-  logo_uri: z.string().optional(),
-  grant_types: z.array(z.string()).optional(),
-  response_types: z.array(z.string()).optional(),
-  token_endpoint_auth_method: z.string().optional(),
+  redirect_uris: z.array(z.string().trim().min(1).max(2048)).min(1).max(MAX_REDIRECT_URIS),
+  client_uri: z.string().max(2048).optional(),
+  logo_uri: z.string().max(2048).optional(),
+  grant_types: z.array(z.string().max(64)).max(16).optional(),
+  response_types: z.array(z.string().max(64)).max(16).optional(),
+  token_endpoint_auth_method: z.string().max(64).optional(),
 });
 
 export class OAuthClientError extends Error {

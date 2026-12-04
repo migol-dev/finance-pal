@@ -33,8 +33,8 @@ const denominationSchema: z.ZodType<Denomination> = z.object({
   kind: z.enum(['bill', 'coin']).optional(),
 });
 
-const paymentMethodSchema = z.enum(['cash', 'transfer', 'card', 'other']) satisfies z.ZodEnum<[PaymentMethod, ...PaymentMethod[]]>;
-const itemTypeSchema = z.enum(['income_fixed', 'expense_fixed', 'expense_variable', 'saving_fixed']) satisfies z.ZodEnum<[ItemType, ...ItemType[]]>;
+const paymentMethodSchema = z.enum(['cash', 'transfer', 'card', 'other']) satisfies z.ZodEnum<{ [K in PaymentMethod]: K }>;
+const itemTypeSchema = z.enum(['income_fixed', 'expense_fixed', 'expense_variable', 'saving_fixed']) satisfies z.ZodEnum<{ [K in ItemType]: K }>;
 export const frequencySchema = z.enum([
   'monthly',
   'biweekly',
@@ -45,14 +45,14 @@ export const frequencySchema = z.enum([
   'quarterly',
   'fourmonthly',
   'biannual',
-]) satisfies z.ZodEnum<[Frequency, ...Frequency[]]>;
-const prioritySchema = z.enum(['low', 'medium', 'high']) satisfies z.ZodEnum<[Priority, ...Priority[]]>;
-const accountTypeSchema = z.enum(['bank', 'cash', 'other']) satisfies z.ZodEnum<[AccountType, ...AccountType[]]>;
+]) satisfies z.ZodEnum<{ [K in Frequency]: K }>;
+const prioritySchema = z.enum(['low', 'medium', 'high']) satisfies z.ZodEnum<{ [K in Priority]: K }>;
+const accountTypeSchema = z.enum(['bank', 'cash', 'other']) satisfies z.ZodEnum<{ [K in AccountType]: K }>;
 const transactionTypeSchema = z.enum(['income', 'expense', 'saving', 'transfer']);
-const changeActionSchema = z.enum(['create', 'update', 'delete']) satisfies z.ZodEnum<[ChangeAction, ...ChangeAction[]]>;
-const changeEntitySchema = z.enum(['transaction', 'fixed', 'goal', 'debt']) satisfies z.ZodEnum<[ChangeEntity, ...ChangeEntity[]]>;
-const currencySchema = z.enum(['MXN', 'USD', 'EUR', 'COP', 'ARS', 'CLP', 'PEN', 'BRL']) satisfies z.ZodEnum<[Currency, ...Currency[]]>;
-const themeModeSchema = z.enum(['light', 'dark', 'system']) satisfies z.ZodEnum<[ThemeMode, ...ThemeMode[]]>;
+const changeActionSchema = z.enum(['create', 'update', 'delete']) satisfies z.ZodEnum<{ [K in ChangeAction]: K }>;
+const changeEntitySchema = z.enum(['transaction', 'fixed', 'goal', 'debt']) satisfies z.ZodEnum<{ [K in ChangeEntity]: K }>;
+const currencySchema = z.enum(['MXN', 'USD', 'EUR', 'COP', 'ARS', 'CLP', 'PEN', 'BRL']) satisfies z.ZodEnum<{ [K in Currency]: K }>;
+const themeModeSchema = z.enum(['light', 'dark', 'system']) satisfies z.ZodEnum<{ [K in ThemeMode]: K }>;
 
 export const accountSchema = z.object({
   id: z.string().uuid({ message: 'Invalid account ID format' }),
@@ -221,7 +221,7 @@ export const notificationRepeatFrequencySchema = z.enum([
   'every_3_days',
   'weekly',
   'once',
-]) satisfies z.ZodEnum<[NotificationRepeatFrequency, ...NotificationRepeatFrequency[]]>;
+]) satisfies z.ZodEnum<{ [K in NotificationRepeatFrequency]: K }>;
 
 export const notificationPreferencesSchema: z.ZodType<NotificationPreferences> = z.object({
   enabled: z.boolean(),

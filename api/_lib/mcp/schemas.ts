@@ -146,7 +146,7 @@ function assertExternalPayeeRequiresTransfer(
 ): void {
   if (data.external_payee !== undefined && data.external_payee !== null && data.payment_method !== 'transfer') {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       message: 'external_payee solo se permite cuando payment_method="transfer".',
       path: ['external_payee'],
     });
@@ -165,21 +165,21 @@ function assertCashMetadata(
   if (data.type && data.type !== 'bank') {
     if (data.bank !== undefined && data.bank !== null) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'bank solo se permite en cuentas type="bank".',
         path: ['bank'],
       });
     }
     if (data.clabe !== undefined && data.clabe !== null) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'clabe solo se permite en cuentas type="bank".',
         path: ['clabe'],
       });
     }
     if (data.holder_name !== undefined && data.holder_name !== null) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'holder_name solo se permite en cuentas type="bank".',
         path: ['holder_name'],
       });
@@ -274,7 +274,7 @@ export const createAccountSchema = z
     assertCashMetadata(data, ctx);
     if (data.type !== 'cash' && data.denominations !== undefined) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'denominations solo se permite en cuentas type="cash".',
         path: ['denominations'],
       });
@@ -320,7 +320,7 @@ export const createTransactionSchema = z
   .superRefine((data, ctx) => {
     if (data.type === 'transfer' && data.external_payee) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Las transferencias internas no aceptan external_payee; usa transfer_to_account_id.',
         path: ['external_payee'],
       });
@@ -348,7 +348,7 @@ export const updateTransactionSchema = z
   .superRefine((data, ctx) => {
     if (data.type === 'transfer' && data.external_payee) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Las transferencias internas no aceptan external_payee; usa transfer_to_account_id.',
         path: ['external_payee'],
       });
@@ -360,7 +360,7 @@ export const updateTransactionSchema = z
       data.payment_method !== 'transfer'
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'external_payee solo se permite cuando payment_method="transfer".',
         path: ['external_payee'],
       });
@@ -455,7 +455,7 @@ export const recordDebtPaymentSchema = z
   .superRefine((data, ctx) => {
     if (data.external_payee && data.transfer_to_account_id) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Usa external_payee o transfer_to_account_id, no ambos.',
         path: ['external_payee'],
       });
@@ -479,7 +479,7 @@ export const updateDebtPaymentSchema = z
   .superRefine((data, ctx) => {
     if (data.external_payee && data.transfer_to_account_id) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Usa external_payee o transfer_to_account_id, no ambos.',
         path: ['external_payee'],
       });
@@ -491,7 +491,7 @@ export const updateDebtPaymentSchema = z
       data.payment_method !== 'transfer'
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'external_payee solo se permite cuando payment_method="transfer".',
         path: ['external_payee'],
       });
@@ -627,16 +627,13 @@ export const restoreTrashItemSchema = z
   .strict();
 
 /**
- * Unwraps outer ZodEffects (.refine / .superRefine) so MCP SDK `tools/list` emits
- * full JSON Schema properties and required fields instead of an empty object.
+ * Validates and returns the underlying ZodObject so MCP SDK `tools/list` emits
+ * full JSON Schema properties and required fields.
+ * (In Zod 4, `.refine()` / `.superRefine()` stay on ZodObject directly.)
  */
-export function unwrapZodObjectSchema<T extends z.ZodTypeAny>(schema: T): z.AnyZodObject {
-  let current: z.ZodTypeAny = schema;
-  while (current instanceof z.ZodEffects) {
-    current = current._def.schema as z.ZodTypeAny;
-  }
-  if (!(current instanceof z.ZodObject)) {
+export function unwrapZodObjectSchema<T extends z.ZodTypeAny>(schema: T): z.ZodObject {
+  if (!(schema instanceof z.ZodObject)) {
     throw new Error('Expected underlying ZodObject schema');
   }
-  return current;
+  return schema;
 }
