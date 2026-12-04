@@ -13,8 +13,8 @@
 | Línea base (`main`) | Completado | 26 | 3 | 5 | 18 | `d3f8eb4` |
 | **Fase 1:** Parches de bajo riesgo + override CSS | ✅ Completado | **11** | 2 | 3 | 6 | `1abb652`, `ee08c92` |
 | **Fase 2:** Vitest 4 (`4.1.12`) | ✅ Completado | **4** | **0** | 3 | 1 | `39dae16` |
-| **Fase 3:** Cambios mayores (`react-router-dom`, `zod`, `tar`) | ⏳ En progreso | — | — | — | — | — |
-| **Fase 4:** Cierre y auditoría final | ⏳ Pendiente | — | — | — | — | — |
+| **Fase 3:** Cambios mayores (`react-router-dom`, `zod`, `tar`) | ✅ Completado | **0** | **0** | **0** | **0** | `7bd0343`, `6b6f3a2`, `c75fb65` |
+| **Fase 4:** Cierre y auditoría final | ⏳ En progreso | — | — | — | — | — |
 
 ---
 
@@ -66,4 +66,33 @@ Se actualizaron dentro de sus rangos semver compatibles:
 - `npm run build`: ✅ Build completado en 11.97s.
 - `npm run android:copy`: ✅ `npx cap copy android` completado correctamente.
 - `npm audit`: bajó de **11** a **4** entradas (0 críticas, 3 altas: `react-router`, `tar`, `zod`; 1 moderada derivada de `react-router-dom`).
+
+---
+
+## Checkpoint Fase 3 — Actualizaciones mayores de runtime y override de `tar`
+
+### Micro-victoria 3.1 (`7bd0343`) — `react-router-dom@7.18.7`
+- Se actualizó `react-router-dom` de `^6.30.6` a `^7.18.7` (actualizando `react-router` a `7.18.7`), cerrando los 4 avisos de React Router (`GHSA-wrjc-x8rr-h8h6`, `GHSA-337j-9hxr-rhxg`, `GHSA-7m2v-44vx-v55w`, `GHSA-x8j4-g9rr-8j87`).
+- Se actualizaron los 2 snapshots en `src/test/integration/__snapshots__/snapshots.test.tsx.snap` por el nuevo atributo `data-discover="true"` que emite React Router 7 en `<Link>` y `<NavLink>`.
+- Se añadió `src/test/react-router-v7-navigation.test.tsx` (3 pruebas) cubriendo `NavLink` (`activeClassName`, `end`), `Link`, `useNavigate`, `useSearchParams`, `BottomNavV2`, rutas con trailing slash y fallback `NotFound`.
+
+### Micro-victoria 3.2 (`6b6f3a2`) — `zod@4.6.7` y límites defensivos en OAuth
+- Se actualizó `zod` de `^3.25.76` a `^4.6.7`, cerrando la alerta alta `GHSA-mrhx-c7xc-m3w5` (`@modelcontextprotocol/sdk@1.32.2` usa automáticamente su rama nativa `zod/v4-mini` `toJSONSchema`).
+- **`src/lib/validators.ts`:** Se actualizaron las restricciones `satisfies z.ZodEnum<[T, ...T[]]>` a `satisfies z.ZodEnum<{ [K in T]: K }>` (sintaxis Zod 4 para `z.enum`).
+- **`api/_lib/mcp/schemas.ts`:** Se simplificó `unwrapZodObjectSchema` a validación directa de `z.ZodObject` (en Zod 4 `.refine()` y `.superRefine()` conservan `ZodObject` sin envolver en `ZodEffects`) y se reemplazó `z.ZodIssueCode.custom` por `'custom'`.
+- **`api/oauth.ts` y `api/_lib/oauth/clients.ts`:** Se añadieron límites defensivos `.max()` a arreglos en esquemas OAuth (`scopes` max 64 elementos de 128 chars, `grant_types` y `response_types` max 16 elementos de 64 chars, `redirect_uris` elementos max 2048 chars).
+- Se añadió `api/__tests__/mcp-zod4-schemas.test.ts` (4 pruebas) validando `unwrapZodObjectSchema`, `tools/list` de las 31 herramientas MCP (propiedades, `required`, `additionalProperties: false`, `maxItems: 50`), `.superRefine()` / `.refine()` y rechazos de arreglos sobredimensionados en OAuth.
+
+### Micro-victoria 3.3 (`c75fb65`) — Override `tar@8.1.2` para `@capacitor/cli`
+- Se añadió `"@capacitor/cli": { "tar": "8.1.2" }` en `overrides` de `package.json`, cerrando los 20 avisos de `node-tar` (`<=8.0.1`).
+- Verificado que `require('tar').extract` sigue expuesto y que `npx cap copy android` y `npx cap sync android` (7 plugins Android) finalizan sin errores ni cambios en archivos versionados de `android/`.
+
+### Verificación Checkpoint Fase 3
+- `npm run typecheck`: ✅ 0 errores.
+- `npm run lint`: ✅ Exit 0.
+- `npx vitest run --coverage`: ✅ **67 archivos de test, 472 tests aprobados** (`55.37%` stmts, `48.16%` branch, `51.46%` funcs, `58.52%` lines).
+- `npm run build`: ✅ Build completado en 12.47s.
+- `npm run android:copy` y `npx cap sync android`: ✅ Completados correctamente.
+- `npm audit` y `npm audit --audit-level=high`: ✅ **`found 0 vulnerabilities` (Exit 0)**.
+
 
