@@ -14,7 +14,7 @@
 | **Fase 1:** Parches de bajo riesgo + override CSS | ✅ Completado | **11** | 2 | 3 | 6 | `1abb652`, `ee08c92` |
 | **Fase 2:** Vitest 4 (`4.1.12`) | ✅ Completado | **4** | **0** | 3 | 1 | `39dae16` |
 | **Fase 3:** Cambios mayores (`react-router-dom`, `zod`, `tar`) | ✅ Completado | **0** | **0** | **0** | **0** | `7bd0343`, `6b6f3a2`, `c75fb65` |
-| **Fase 4:** Cierre y auditoría final | ⏳ En progreso | — | — | — | — | — |
+| **Fase 4:** Cierre y auditoría final | ✅ Completado | **0** | **0** | **0** | **0** | Final en rama |
 
 ---
 
@@ -94,5 +94,33 @@ Se actualizaron dentro de sus rangos semver compatibles:
 - `npm run build`: ✅ Build completado en 12.47s.
 - `npm run android:copy` y `npx cap sync android`: ✅ Completados correctamente.
 - `npm audit` y `npm audit --audit-level=high`: ✅ **`found 0 vulnerabilities` (Exit 0)**.
+
+---
+
+## Checkpoint Fase 4 — Cierre y Comparativa Final (`npm audit`)
+
+### Comparativa Antes vs. Después
+
+| Métrica | Línea base (`main` / `d3f8eb4`) | Estado final (`fix/security-dependencies-remediation`) |
+| --- | --- | --- |
+| Total de entradas `npm audit` | **26** (3 críticas, 5 altas, 18 moderadas) | **0** (0 críticas, 0 altas, 0 moderadas, 0 bajas) |
+| Dependencias totales en lockfile | 925 | 823 |
+| `cross-spawn` (crítica en `@modelcontextprotocol/sdk`) | `7.0.6` | `7.1.2` |
+| `tinypool` (2 críticas en `vitest`) | `1.1.1` | Eliminada (`vitest@4.1.12`) |
+| `vitest` / `@vitest/mocker` / `@vitest/coverage-v8` | `3.2.7` | `4.1.12` |
+| `vite` (anidado en `vitest` / directo) | `7.3.6` / `8.3.4` | Eliminado el anidado / `8.4.1` directo |
+| `undici` (en `jsdom`) | `7.30.0` | `7.30.3` |
+| `terser` | `5.51.2` | `5.51.4` |
+| `@capacitor/cli` / `uuid` (vía `xcode`) | `8.5.3` / `uuid@7.0.3` | `8.6.3` / `uuid@7` eliminado (`xcode@4.0.0`) |
+| `tar` (vía `@capacitor/cli`) | `7.5.22` | `8.1.2` (override) |
+| `typescript-eslint` / `minimatch` / `glob` | `8.71.2` / `10.2.x` / `13.0.6` & `10.5.0` | `8.74.0` / `11.0.10` (ruta `ts-eslint` y `rimraf`) / `14.0.7` (`test-exclude` eliminado) |
+| `postcss-selector-parser` (`tailwindcss` / `@tailwindcss/typography`) | `6.1.2` y `6.0.10` | `6.1.6` (directo y override) |
+| `react-router-dom` / `react-router` | `6.30.6` | `7.18.7` |
+| `zod` | `3.25.76` | `4.6.7` |
+
+### Cierre de Alertas en GitHub Dependabot
+- No quedan vulnerabilidades residuales reportadas por `npm audit` ni en producción ni en desarrollo (`found 0 vulnerabilities`), por lo que **no es necesario descartar avisos como riesgo aceptado**.
+- Una vez fusionada la rama `fix/security-dependencies-remediation` en `main` mediante Pull Request, GitHub cerrará automáticamente las **30 alertas abiertas de Dependabot** al detectar el nuevo `package.json` y `package-lock.json` en la rama por defecto.
+
 
 
