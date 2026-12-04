@@ -191,6 +191,7 @@ describe('Phase 2 Full Domain Migration Contract (20261204000000_mcp_full_domain
   const scopedRpcs: Array<{ name: string; scope: string; write: boolean }> = [
     { name: 'mcp_list_accounts', scope: 'mcp:read:accounts', write: false },
     { name: 'mcp_list_transactions', scope: 'mcp:read:transactions', write: false },
+    { name: 'mcp_get_spending_by_category', scope: 'mcp:read:transactions', write: false },
     { name: 'mcp_list_fixed_items', scope: 'mcp:read:fixed_items', write: false },
     { name: 'mcp_list_goals', scope: 'mcp:read:goals', write: false },
     { name: 'mcp_list_goal_folders', scope: 'mcp:read:goals', write: false },
@@ -360,5 +361,11 @@ describe('Phase 2 Full Domain Migration Contract (20261204000000_mcp_full_domain
         new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${fn}\\([^)]*\\) TO authenticated, service_role;`, 's'),
       );
     }
+
+    expect(phase2Function('mcp_get_spending_by_category')).toContain("INTERVAL '365 days'");
+    const softDelBlock = phase2Function('mcp_confirm_soft_delete');
+    expect(softDelBlock).toContain('SET folder_id = NULL');
+    expect(softDelBlock).toContain('SET parent_id = NULL');
+    expect(phase2Sql.match(/(?:\bAS|DO)\s+\$\$/g)?.length).toBe(phase2Sql.match(/\$\$;/g)?.length);
   });
 });

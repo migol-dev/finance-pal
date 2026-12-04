@@ -283,7 +283,7 @@ BEGIN
 
   v_name := NULLIF(pg_catalog.btrim(COALESCE(p_payee ->> 'name', '')), '');
   v_bank := NULLIF(pg_catalog.btrim(COALESCE(p_payee ->> 'bank', '')), '');
-  v_clabe := NULLIF(pg_catalog.btrim(COALESCE(p_payee ->> 'clabe', '')), '');
+  v_clabe := NULLIF(pg_catalog.regexp_replace(pg_catalog.btrim(COALESCE(p_payee ->> 'clabe', '')), '[\s-]+', '', 'g'), '');
 
   IF v_name IS NOT NULL AND pg_catalog.char_length(v_name) > 100 THEN
     RAISE EXCEPTION 'INVALID_EXTERNAL_PAYEE';
@@ -459,6 +459,7 @@ GRANT EXECUTE ON FUNCTION public.mcp_validate_goal_folder_parent(UUID, UUID, UUI
 -- Semántica de limpieza explícita: p_clear_* = true gana sobre un valor nuevo.
 -- Se eliminan las firmas antiguas antes de recrear RPCs con parámetros nuevos.
 DROP FUNCTION IF EXISTS public.mcp_list_transactions(UUID, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, UUID, TEXT, INTEGER, INTEGER);
+DROP FUNCTION IF EXISTS public.mcp_get_spending_by_category(UUID, TIMESTAMPTZ, TIMESTAMPTZ);
 DROP FUNCTION IF EXISTS public.mcp_create_transaction(UUID, TEXT, TEXT, TEXT, TEXT, NUMERIC, TIMESTAMPTZ, UUID, UUID, TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.mcp_update_transaction(UUID, TEXT, UUID, TEXT, TEXT, NUMERIC, TIMESTAMPTZ, TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.mcp_create_fixed_item(UUID, TEXT, TEXT, TEXT, TEXT, NUMERIC, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, INTEGER, INTEGER, TEXT, UUID, TEXT);
@@ -643,6 +644,76 @@ $$;
 
 REVOKE ALL ON FUNCTION public.mcp_list_transactions(UUID, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, UUID, TEXT, TEXT, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mcp_list_transactions(UUID, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, UUID, TEXT, TEXT, INTEGER, INTEGER) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.mcp_get_spending_by_category(
+  p_grant_id UUID,
+  p_start_date TIMESTAMPTZ DEFAULT NULL,
+  p_end_date TIMESTAMPTZ DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id UUID;
+  v_start TIMESTAMPTZ;
+  v_end TIMESTAMPTZ;
+  v_categories JSONB;
+  v_total NUMERIC := 0;
+BEGIN
+  PERFORM pg_catalog.set_config('statement_timeout', '3000ms', true);
+  v_user_id := public.mcp_assert_grant_context(p_grant_id, 'mcp:read:transactions', false);
+  v_end := COALESCE(p_end_date, pg_catalog.now());
+  v_start := COALESCE(p_start_date, v_end - INTERVAL '30 days');
+
+  IF v_start > v_end OR (v_end - v_start) > INTERVAL '365 days' THEN
+    RAISE EXCEPTION 'INVALID_DATE_RANGE';
+  END IF;
+
+  SELECT COALESCE(SUM(ABS(t.amount)), 0)
+  INTO v_total
+  FROM public.transactions t
+  WHERE t.user_id = v_user_id
+    AND t.deleted_at IS NULL
+    AND t.type = 'expense'
+    AND t.date >= v_start
+    AND t.date <= v_end;
+
+  SELECT COALESCE(
+    pg_catalog.jsonb_agg(
+      pg_catalog.jsonb_build_object(
+        'category', c.category,
+        'total', pg_catalog.round(c.total, 2),
+        'count', c.cnt,
+        'percentage', CASE WHEN v_total > 0 THEN pg_catalog.round((c.total / v_total) * 100.0, 2) ELSE 0 END
+      )
+      ORDER BY c.total DESC
+    ),
+    '[]'::jsonb
+  )
+  INTO v_categories
+  FROM (
+    SELECT t.category, SUM(ABS(t.amount)) AS total, COUNT(*)::int AS cnt
+    FROM public.transactions t
+    WHERE t.user_id = v_user_id
+      AND t.deleted_at IS NULL
+      AND t.type = 'expense'
+      AND t.date >= v_start
+      AND t.date <= v_end
+    GROUP BY t.category
+  ) c;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'window', pg_catalog.jsonb_build_object('start_date', v_start, 'end_date', v_end),
+    'total_expense', pg_catalog.round(v_total, 2),
+    'categories', v_categories
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.mcp_get_spending_by_category(UUID, TIMESTAMPTZ, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mcp_get_spending_by_category(UUID, TIMESTAMPTZ, TIMESTAMPTZ) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.mcp_list_fixed_items(
   p_grant_id UUID,
@@ -1055,7 +1126,7 @@ BEGIN
   END IF;
 
   v_bank := NULLIF(pg_catalog.btrim(p_bank), '');
-  v_clabe := NULLIF(pg_catalog.btrim(p_clabe), '');
+  v_clabe := NULLIF(pg_catalog.regexp_replace(pg_catalog.btrim(COALESCE(p_clabe, '')), '[\s-]+', '', 'g'), '');
   v_holder_name := NULLIF(pg_catalog.btrim(p_holder_name), '');
 
   IF p_type <> 'bank' AND (v_bank IS NOT NULL OR v_clabe IS NOT NULL OR v_holder_name IS NOT NULL) THEN
@@ -1196,7 +1267,10 @@ BEGIN
     v_bank := CASE WHEN COALESCE(p_clear_bank, false) THEN NULL
                    ELSE COALESCE(NULLIF(pg_catalog.btrim(p_bank), ''), v_acc.bank) END;
     v_clabe := CASE WHEN COALESCE(p_clear_clabe, false) THEN NULL
-                    ELSE COALESCE(NULLIF(pg_catalog.btrim(p_clabe), ''), v_acc.clabe) END;
+                    ELSE COALESCE(
+                      NULLIF(pg_catalog.regexp_replace(pg_catalog.btrim(COALESCE(p_clabe, '')), '[\s-]+', '', 'g'), ''),
+                      v_acc.clabe
+                    ) END;
     v_holder_name := CASE WHEN COALESCE(p_clear_holder_name, false) THEN NULL
                           ELSE COALESCE(NULLIF(pg_catalog.btrim(p_holder_name), ''), v_acc.holder_name) END;
 
@@ -1231,7 +1305,9 @@ BEGIN
     ELSIF p_denominations IS NOT NULL THEN
       v_denoms := public.mcp_validate_denominations(p_denominations, v_type, v_balance);
     ELSE
-      v_denoms := v_acc.denominations;
+      v_denoms := CASE WHEN v_acc.denominations IS NOT NULL AND pg_catalog.jsonb_typeof(v_acc.denominations) = 'array' AND pg_catalog.jsonb_array_length(v_acc.denominations) > 0
+                       THEN public.mcp_validate_denominations(v_acc.denominations, v_type, v_balance)
+                       ELSE v_acc.denominations END;
     END IF;
   ELSE
     IF NOT COALESCE(p_clear_denominations, false) AND p_denominations IS NOT NULL THEN
@@ -2669,7 +2745,7 @@ BEGIN
   END IF;
 
   IF p_direction IS NOT NULL AND v_note IS NOT NULL THEN
-    v_note := NULLIF(pg_catalog.btrim(pg_catalog.regexp_replace(v_note, '^\[yo_debo\]\s*', '', 'i')), '');
+    v_note := NULLIF(pg_catalog.btrim(pg_catalog.regexp_replace(v_note, '\s*\[yo_debo\]\s*', ' ', 'gi')), '');
   END IF;
 
   IF v_direction = 'i_owe' THEN
@@ -2679,7 +2755,7 @@ BEGIN
       v_note := '[yo_debo] ' || v_note;
     END IF;
   ELSE
-    v_note := NULLIF(pg_catalog.btrim(pg_catalog.regexp_replace(COALESCE(v_note, ''), '^\[yo_debo\]\s*', '', 'i')), '');
+    v_note := NULLIF(pg_catalog.btrim(pg_catalog.regexp_replace(COALESCE(v_note, ''), '\s*\[yo_debo\]\s*', ' ', 'gi')), '');
   END IF;
 
   IF COALESCE(p_clear_due_date, false) THEN
@@ -3199,6 +3275,16 @@ BEGIN
     SET deleted_at = v_now, updated_at = v_now
     WHERE id = v_conf.entity_id AND user_id = v_user_id AND deleted_at IS NULL;
     GET DIAGNOSTICS v_affected = ROW_COUNT;
+
+    IF v_affected > 0 THEN
+      UPDATE public.goals
+      SET folder_id = NULL, updated_at = v_now
+      WHERE folder_id = v_conf.entity_id AND user_id = v_user_id AND deleted_at IS NULL;
+
+      UPDATE public.goal_folders
+      SET parent_id = NULL, updated_at = v_now
+      WHERE parent_id = v_conf.entity_id AND user_id = v_user_id AND deleted_at IS NULL;
+    END IF;
 
   ELSIF v_conf.entity_type = 'debt' THEN
     UPDATE public.debts
