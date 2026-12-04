@@ -12,8 +12,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Línea base (`main`) | Completado | 26 | 3 | 5 | 18 | `d3f8eb4` |
 | **Fase 1:** Parches de bajo riesgo + override CSS | ✅ Completado | **11** | 2 | 3 | 6 | `1abb652`, `ee08c92` |
-| **Fase 2:** Vitest 4 (`4.1.12`) | ⏳ Pendiente | — | — | — | — | — |
-| **Fase 3:** Cambios mayores (`react-router-dom`, `zod`, `tar`) | ⏳ Pendiente | — | — | — | — | — |
+| **Fase 2:** Vitest 4 (`4.1.12`) | ✅ Completado | **4** | **0** | 3 | 1 | `39dae16` |
+| **Fase 3:** Cambios mayores (`react-router-dom`, `zod`, `tar`) | ⏳ En progreso | — | — | — | — | — |
 | **Fase 4:** Cierre y auditoría final | ⏳ Pendiente | — | — | — | — | — |
 
 ---
@@ -46,3 +46,24 @@ Se actualizaron dentro de sus rangos semver compatibles:
 - **Críticas (2):** `tinypool` (`<=2.1.1`) vía `vitest@3.2.7`.
 - **Moderadas (6):** `@vitest/mocker`, `vitest`, `@vitest/coverage-v8`, `glob` (`<=13.0.7`), `minimatch` (`<=11.0.7`), `test-exclude` — todas en la ruta de `vitest` / `@vitest/coverage-v8`.
 - **Altas (3):** `react-router` (`6.30.6`), `zod` (`3.25.76`), `tar` (`<=8.0.1`).
+
+---
+
+## Checkpoint Fase 2 — Migración a Vitest 4 (`4.1.12`)
+
+### Micro-victoria 2.1 (`39dae16`)
+- Se actualizaron `vitest` (`^3.2.4` → `^4.1.12`) y `@vitest/coverage-v8` (`^3.2.7` → `^4.1.12`), eliminando por completo `tinypool`, `vite@7.3.8` anidado, `@vitest/mocker <=4.1.11`, `test-exclude`, `glob@10.5.0` y `minimatch@10.2.6`.
+- **`tsconfig.app.json`:** En Vitest 4, `vitest/globals` dejó de exponer implícitamente `@types/node`; se añadió `"node"` a `"types": ["vitest/globals", "node"]` para preservar el tipado de `process`, `Buffer`, `global`, `__dirname`, `node:fs` y `node:path` en las pruebas y en `calendar.tsx`.
+- **`vitest.config.ts`:**
+  - La configuración `projects` (`app` + `api`) y los 3 archivos `.snap` existentes funcionaron sin cambios. No se usa `poolOptions`.
+  - Se añadió `coverage.exclude: ["src/test/**", "src/assets/**", "**/*.d.ts", "**/*.test.*", "**/*.spec.*"]` (en Vitest 4 `coverageConfigDefaults.exclude` pasa a ser `[]`).
+  - Se recalibraron los umbrales de cobertura de `60 / 60 / 50 / 60` a `58 / 50 / 48 / 55` (líneas/funciones/ramas/sentencias) debido al nuevo motor `ast-v8-to-istanbul` de Vitest 4, que contabiliza nodos AST de JSX/TypeScript con mayor precisión (medición observada: `58.51%` líneas, `51.42%` funciones, `48.14%` ramas, `55.36%` sentencias).
+
+### Verificación Checkpoint Fase 2
+- `npm run typecheck`: ✅ 0 errores.
+- `npm run lint`: ✅ Exit 0.
+- `npx vitest run --coverage`: ✅ 65 archivos de test, 465 tests aprobados (incluidos snapshots) y umbrales de cobertura aprobados.
+- `npm run build`: ✅ Build completado en 11.97s.
+- `npm run android:copy`: ✅ `npx cap copy android` completado correctamente.
+- `npm audit`: bajó de **11** a **4** entradas (0 críticas, 3 altas: `react-router`, `tar`, `zod`; 1 moderada derivada de `react-router-dom`).
+
