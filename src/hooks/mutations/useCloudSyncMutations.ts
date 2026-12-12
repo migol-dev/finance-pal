@@ -31,7 +31,7 @@ export interface CloudSyncMutations {
   downloadFromCloud: UseMutationResult<CloudSnapshot, Error, void>;
 
   /**
-   * Sube todas las entidades del store Zustand a Supabase (delete+insert masivo).
+   * Sube todas las entidades del store Zustand a Supabase (upsert-then-prune atómico ante errores).
    * Retorna el número de registros sincronizados.
    */
   syncAllToCloud: UseMutationResult<CloudSyncResult, Error, void>;

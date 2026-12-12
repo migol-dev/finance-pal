@@ -248,7 +248,11 @@ export async function requestNotificationPermissions(
       try {
         const perm = await Notification.requestPermission();
         if (perm === "granted" && pushEnabled) {
-          import("./web-push").then((m) => m.subscribeToWebPush()).catch(console.warn);
+          import("./web-push")
+            .then((m) => m.subscribeToWebPush())
+            .catch((err) => {
+              console.warn("[Notifications] Web Push subscription skipped:", err instanceof Error ? err.message : "unknown_error");
+            });
         }
         return {
           display: perm === "granted" ? "granted" : perm === "denied" ? "denied" : "prompt",
@@ -713,8 +717,9 @@ export function computeGoalNotifications(
         url: "/metas",
         payload: {
           goalId: goal.id,
-          deficit,
-          perDay: pace.perDay,
+          ...(prefs.hideAmountsInNotifications
+            ? {}
+            : { deficit, perDay: pace.perDay }),
           repeat: prefs.behindPaceRepeat,
         },
       });

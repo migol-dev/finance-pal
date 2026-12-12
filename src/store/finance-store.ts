@@ -6,7 +6,9 @@ import { createDebtSlice, DebtSlice } from "./slices/debt-slice";
 import { createFixedSlice, FixedSlice } from "./slices/fixed-slice";
 import { createTransactionSlice, TransactionSlice } from "./slices/transaction-slice";
 import { persist } from "zustand/middleware";
-import { FixedItem, Transaction, Goal, Debt, ChangeLogEntry, getDueOccurrencesForFixedItem, Account, ThemeMode, GoalFolder, DEFAULT_NOTIFICATION_PREFS, DEFAULT_ACCESSIBILITY_SETTINGS } from "@/lib/finance";
+import { getDueOccurrencesForFixedItem, DEFAULT_NOTIFICATION_PREFS, DEFAULT_ACCESSIBILITY_SETTINGS } from "@/lib/finance";
+import { applyExportPrivacy, resolveExportPrivacy } from "@/lib/export/privacy";
+import { parseAndValidateImport } from "@/lib/import";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/lib/supabase";
@@ -18,20 +20,7 @@ import {
   SCHEMA_VERSION,
   generateSecureId,
   logEntry,
-  sanitizeAccountForExport,
-  sanitizeTransactionForExport,
-  sanitizeDebtPaymentForExport,
-  sanitizeProfileForExport,
-  migrateImported,
   isObj,
-  isStr,
-  sanitizeTx,
-  sanitizeAccount,
-  sanitizeGoal,
-  sanitizeGoalFolder,
-  sanitizeDebt,
-  sanitizeFixed,
-  sanitizeProfile,
   sanitizeNotificationPrefs
 } from "@/lib/sanitizers";
 export * from "@/lib/sanitizers";
@@ -62,17 +51,19 @@ export interface ExportScopes {
   changeLog?: boolean;
   theme?: boolean;
   profile?: boolean;
-  // PII exclusion options
-  excludePII?: boolean;           // Exclude all personally identifiable information
-  excludeBankDetails?: boolean;   // Exclude CLABE, bank name, holder name
-  excludeEmail?: boolean;         // Exclude email from profile
-  excludeReceipts?: boolean;      // Exclude receipt data URLs
+  // PII exclusion & anonymization options
+  excludePII?: boolean;               // Exclude all personally identifiable information
+  excludeBankDetails?: boolean;       // Exclude CLABE, bank name, holder name
+  excludeEmail?: boolean;             // Exclude email from profile
+  excludeReceipts?: boolean;          // Exclude receipt data URLs
+  anonymizeSensitiveFields?: boolean; // Replace account/contact names & strip notes
 }
 
 export const ALL_SCOPES: Required<ExportScopes> = {
   fixedItems: true, transactions: true, goals: true, goalFolders: true, debts: true,
   changeLog: true, theme: true, profile: true, accounts: true,
-  excludePII: false, excludeBankDetails: false, excludeEmail: false, excludeReceipts: false,
+  excludePII: false, excludeBankDetails: true, excludeEmail: true, excludeReceipts: false,
+  anonymizeSensitiveFields: false,
 };
 
 export const useFinance = create<State>()(
@@ -114,32 +105,35 @@ export const useFinance = create<State>()(
         exportData: (scopes) => {
           const s = get();
           const sc = { ...ALL_SCOPES, ...(scopes ?? {}) };
+          const privacy = resolveExportPrivacy(scopes);
+          const effectiveScopes: Required<ExportScopes> = { ...sc, ...privacy };
+          const sanitized = applyExportPrivacy(
+            {
+              accounts: s.accounts,
+              transactions: s.transactions,
+              fixedItems: s.fixedItems,
+              debts: s.debts,
+              profile: s.profile,
+            },
+            privacy
+          );
           const data: Record<string, unknown> = {};
 
-          const piiOpts = {
-            excludeBankDetails: sc.excludeBankDetails ?? sc.excludePII,
-            excludeEmail: sc.excludeEmail ?? sc.excludePII,
-            excludeReceipts: sc.excludeReceipts ?? sc.excludePII,
-          };
-
-          if (sc.fixedItems) data.fixedItems = s.fixedItems;
-          if (sc.transactions) data.transactions = s.transactions.map(tx => sanitizeTransactionForExport(tx, piiOpts));
-          if (sc.accounts) data.accounts = s.accounts.map(acc => sanitizeAccountForExport(acc, piiOpts));
-          if (sc.goals) data.goals = s.goals;
-          if (sc.goalFolders) data.goalFolders = s.goalFolders;
-          if (sc.debts) data.debts = s.debts.map(debt => ({
-            ...debt,
-            payments: debt.payments.map(p => sanitizeDebtPaymentForExport(p, piiOpts)),
-          }));
-          if (sc.changeLog) data.changeLog = s.changeLog;
-          if (sc.theme) data.theme = s.theme;
-          if (sc.profile) data.profile = sanitizeProfileForExport(s.profile, piiOpts);
+          if (effectiveScopes.fixedItems) data.fixedItems = sanitized.fixedItems;
+          if (effectiveScopes.transactions) data.transactions = sanitized.transactions;
+          if (effectiveScopes.accounts) data.accounts = sanitized.accounts;
+          if (effectiveScopes.goals) data.goals = s.goals;
+          if (effectiveScopes.goalFolders) data.goalFolders = s.goalFolders;
+          if (effectiveScopes.debts) data.debts = sanitized.debts;
+          if (effectiveScopes.changeLog) data.changeLog = s.changeLog;
+          if (effectiveScopes.theme) data.theme = s.theme;
+          if (effectiveScopes.profile) data.profile = sanitized.profile;
 
           const payload = {
             app: "finance-pal",
             version: SCHEMA_VERSION,
             exportedAt: new Date().toISOString(),
-            scopes: sc,
+            scopes: effectiveScopes,
             data,
           };
           // Audit log: data exported
@@ -148,38 +142,30 @@ export const useFinance = create<State>()(
             if (userId) {
               audit.dataExported(userId, Object.keys(sc).filter(k => sc[k as keyof typeof sc]));
             }
-          }).catch(console.error);
+          }).catch((err) => {
+            console.error('[FinanceStore] Audit dataExported failed:', err instanceof Error ? err.message : 'unknown_error');
+          });
 
           return JSON.stringify(payload, null, 2);
         },
 
         importData: async (json, scopes) => {
           try {
-            const parsed = JSON.parse(json);
-            if (!isObj(parsed) && !isObj(parsed?.data)) {
-              return { ok: false, error: "Formato inválido: se esperaba un objeto JSON" };
+            const validated = parseAndValidateImport(json);
+            if (!validated.ok) {
+              return { ok: false, error: validated.error };
             }
-            if (parsed?.app && parsed.app !== "finance-pal" && parsed.app !== "migol-finanzas") {
-              return { ok: false, error: `Este archivo no pertenece a Finance Pal (app="${parsed.app}")` };
-            }
-            const { data: rawData, warnings } = migrateImported(parsed);
-            const data = rawData as Record<string, unknown>;
+            const { data, warnings } = validated;
             const sc = { ...ALL_SCOPES, ...(scopes ?? {}) };
             const cur = get();
-            // Audit log: data imported
             const userId = (await supabase.auth.getUser()).data?.user?.id;
             if (userId) {
               audit.dataImported(userId, Object.keys(sc).filter(k => sc[k as keyof typeof sc]));
             }
 
-            const fixedItems = sc.fixedItems && Array.isArray(data.fixedItems)
-              ? (data.fixedItems as any[]).map((item: any) => sanitizeFixed(item)).filter((x): x is FixedItem => !!x)
-              : cur.fixedItems;
-            const transactions = sc.transactions && Array.isArray(data.transactions)
-              ? (data.transactions as any[]).map((item: any) => sanitizeTx(item)).filter((x): x is Transaction => !!x)
-              : cur.transactions;
+            const fixedItems = sc.fixedItems && data.fixedItems ? data.fixedItems : cur.fixedItems;
+            const transactions = sc.transactions && data.transactions ? data.transactions : cur.transactions;
 
-            // If native, persist any embedded dataURL receipts and replace with saved path
             if (Capacitor.isNativePlatform() && Array.isArray(transactions)) {
               for (const tx of transactions) {
                 if (typeof tx.receipt === "string" && tx.receipt.startsWith("data:")) {
@@ -188,34 +174,19 @@ export const useFinance = create<State>()(
                 }
               }
             }
-            const accounts = sc.accounts && Array.isArray(data.accounts)
-              ? (data.accounts as any[]).map((item: any) => sanitizeAccount(item)).filter((x): x is Account => !!x)
-              : cur.accounts;
-            const goals = sc.goals && Array.isArray(data.goals)
-              ? (data.goals as any[]).map((item: any) => sanitizeGoal(item)).filter((x): x is Goal => !!x)
-              : cur.goals;
-            const goalFolders = sc.goalFolders && Array.isArray(data.goalFolders)
-              ? (data.goalFolders as any[]).map((item: any) => sanitizeGoalFolder(item)).filter((x): x is GoalFolder => !!x)
-              : cur.goalFolders;
-            const debts = sc.debts && Array.isArray(data.debts)
-              ? (data.debts as any[]).map((item: any) => sanitizeDebt(item)).filter((x): x is Debt => !!x)
-              : cur.debts;
-            const changeLog: ChangeLogEntry[] = sc.changeLog && Array.isArray(data.changeLog)
-              ? (data.changeLog as any[]).filter((e) => isObj(e) && isStr(e.id) && isStr(e.label)).slice(0, 500) as ChangeLogEntry[]
-              : cur.changeLog;
-            const theme: ThemeMode = sc.theme && (data.theme === "dark" || data.theme === "light" || data.theme === "system")
-              ? (data.theme as ThemeMode)
-              : cur.theme;
-            const profile = sc.profile && data.profile != null
-              ? sanitizeProfile(data.profile)
-              : cur.profile;
+            const accounts = sc.accounts && data.accounts ? data.accounts : cur.accounts;
+            const goals = sc.goals && data.goals ? data.goals : cur.goals;
+            const goalFolders = sc.goalFolders && data.goalFolders ? data.goalFolders : cur.goalFolders;
+            const debts = sc.debts && data.debts ? data.debts : cur.debts;
+            const changeLog = sc.changeLog && data.changeLog ? data.changeLog.slice(0, 500) : cur.changeLog;
+            const theme = sc.theme && data.theme ? data.theme : cur.theme;
+            const profile = sc.profile && data.profile ? data.profile : cur.profile;
 
             set({ fixedItems, transactions, accounts, goals, goalFolders, debts, changeLog, theme, profile });
-            // After importing, also migrate any in-place dataURL receipts from existing state
             try { await get().migrateReceiptsInPlace(); } catch { /* ignore */ }
             return { ok: true, warnings };
-          } catch (e: any) {
-            return { ok: false, error: e?.message ?? "JSON inválido" };
+          } catch {
+            return { ok: false, error: "No se pudo procesar el archivo de respaldo." };
           }
         },
 
@@ -286,7 +257,9 @@ export const useFinance = create<State>()(
             if (userId) {
               audit.dataDeleted(userId);
             }
-          }).catch(console.error);
+          }).catch((err) => {
+            console.error('[FinanceStore] Audit dataDeleted failed:', err instanceof Error ? err.message : 'unknown_error');
+          });
         },
       };
     },
@@ -364,12 +337,9 @@ export const useFinance = create<State>()(
           }
         );
 
-        // Log migration result
-        if (result.migrated) {
-          console.log(`[Migration] ${result.fromVersion} -> ${result.toVersion}:`, result.warnings);
-          if (result.errors.length > 0) {
-            console.error('[Migration] Errors:', result.errors);
-          }
+        // Surface only errors from migrations without verbose info logs
+        if (result.migrated && result.errors.length > 0) {
+          console.error('[Migration] Errors:', result.errors);
         }
 
         // Sanitize and validate against current schemas

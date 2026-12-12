@@ -75,7 +75,9 @@ export function NotificationPermissionPrompt() {
       if (res.display === "granted") {
         setNotificationPrefs({ enabled: true });
         if (prefs.pushEnabled) {
-          subscribeToWebPush().catch(console.warn);
+          subscribeToWebPush().catch((err) => {
+            console.warn("[NotificationPermissionPrompt] Web Push subscription skipped:", err instanceof Error ? err.message : "unknown_error");
+          });
         }
         await scheduleAllNotifications(goals, fixedItems, { ...prefs, enabled: true }, transactions);
         toast.success("¡Notificaciones activadas correctamente!");

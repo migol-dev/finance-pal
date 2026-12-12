@@ -148,7 +148,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
   quietHours: { start: "22:00", end: "08:00" },
   soundEnabled: true,
   vibrationEnabled: true,
-  hideAmountsInNotifications: false,
+  hideAmountsInNotifications: true,
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {

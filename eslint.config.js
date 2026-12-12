@@ -72,21 +72,6 @@ export default tseslint.config(
     },
   },
   {
-    // Temporary F0 ratchet allowlist — remove in F2.6
-    files: [
-      "src/App.tsx",
-      "src/lib/app-error.ts",
-      "src/lib/encrypted-storage.ts",
-      "src/lib/web-push.ts",
-      "src/lib/web-vitals.ts",
-      "src/main.tsx",
-      "src/store/finance-store.ts",
-    ],
-    rules: {
-      "no-console": "off",
-    },
-  },
-  {
     files: [
       "src/lib/budgets/**/*.{ts,tsx}",
       "src/lib/export/**/*.{ts,tsx}",

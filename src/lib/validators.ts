@@ -5,6 +5,7 @@ import {
   Currency, ThemeMode, NotificationRepeatFrequency, NotificationPreferences
 } from '@/lib/finance';
 import { isSafeExternalHttpsUrl, isSafeImageDataUrl, normalizeSafePurchaseUrl } from '@/lib/url-safety';
+import { sanitizeForLog as sanitizeLogValue } from '@/lib/log-sanitizer';
 
 // Global icon schema: images may be local data URLs or safe external HTTPS URLs.
 // The per-kind limits are enforced in a discriminated union so an external URL
@@ -286,7 +287,10 @@ export function validateEntity<T>(schema: z.ZodType<T>, data: unknown): { succes
 
 export function sanitizeForLog(data: unknown, maxLength: number = 200): string {
   try {
-    const str = JSON.stringify(data);
+    // Preserve circularity failure signal expected by unit tests before redacting PII/secrets.
+    JSON.stringify(data);
+    const sanitized = sanitizeLogValue(data);
+    const str = typeof sanitized === 'string' ? sanitized : JSON.stringify(sanitized);
     if (str.length <= maxLength) return str;
     return str.slice(0, maxLength) + '... [truncated]';
   } catch {

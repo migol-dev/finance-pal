@@ -1,4 +1,15 @@
 import { supabase } from './supabase';
+import { sanitizeForLog as sanitizeLogValue } from './log-sanitizer';
+
+function sanitizeForLog(data: unknown): string {
+  try {
+    const sanitized = sanitizeLogValue(data);
+    const str = typeof sanitized === 'string' ? sanitized : JSON.stringify(sanitized);
+    return str.length > 200 ? str.slice(0, 200) + '... [truncated]' : str;
+  } catch {
+    return '[unserializable]';
+  }
+}
 
 const STORAGE_BUCKET = 'receipts';
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -197,15 +208,5 @@ export async function getReceiptSignedUrl(userId: string, path: string): Promise
   } catch (e) {
     console.error('Get signed URL error:', sanitizeForLog(e));
     return null;
-  }
-}
-
-function sanitizeForLog(data: unknown): string {
-  try {
-    const str = JSON.stringify(data);
-    if (str.length > 200) return str.slice(0, 200) + '... [truncated]';
-    return str;
-  } catch {
-    return '[unserializable]';
   }
 }

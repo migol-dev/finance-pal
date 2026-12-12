@@ -91,9 +91,15 @@ describe('Sub-phase 0.3 Local-First Sync & Security Fixes', () => {
     const deleteSpy = vi.fn();
     const upsertSpy = vi.fn().mockResolvedValue({ error: null });
 
-    hoisted.supabaseFromMock.mockImplementation(() => ({
+    hoisted.supabaseFromMock.mockImplementation((table: string) => ({
       delete: deleteSpy,
       upsert: upsertSpy,
+      select: () => ({
+        eq: vi.fn().mockResolvedValue({
+          data: table === 'accounts' ? [{ id: 'acc-1' }] : [],
+          error: null,
+        }),
+      }),
     }));
 
     const result = await syncAllToCloud({

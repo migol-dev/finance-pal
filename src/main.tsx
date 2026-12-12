@@ -20,7 +20,7 @@ if ('serviceWorker' in navigator) {
       if (installingWorker) {
         installingWorker.onstatechange = () => {
           if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-            console.log('Update available');
+            window.dispatchEvent(new CustomEvent('fp:sw-update-available'));
           }
         };
       }

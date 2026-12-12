@@ -32,6 +32,7 @@ import {
   getSafeAuthError,
   getValidatedRedirectUri,
 } from "./login/auth-helpers";
+import { PasswordResetPanel } from "./login/PasswordResetPanel";
 
 const GoogleIcon = () => (
   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -61,12 +62,22 @@ const GitHubIcon = () => (
 );
 
 export function LoginV2() {
-  const { session, mfaRequired, signOut, checkMfaStatus, refreshSession } = useAuth();
+  const {
+    session,
+    mfaRequired,
+    isPasswordRecovery,
+    signOut,
+    checkMfaStatus,
+    refreshSession,
+    clearPasswordRecovery,
+  } = useAuth();
+  const recoveryActive = Boolean(isPasswordRecovery);
   const { resolvedTheme } = useSystemTheme();
   const currentTheme = useFinance((s) => s.theme);
   const setTheme = useFinance((s) => s.setTheme);
   const accentColor = useFinance((s) => s.appSettings?.accentColor ?? "emerald");
   const [isLogin, setIsLogin] = useState(true);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -112,7 +123,9 @@ export function LoginV2() {
             if (totp) setMfaFactorId(totp.id);
           }
         })
-        .catch(console.error);
+        .catch((err) => {
+          console.error("[LoginV2] Failed to list MFA factors:", err instanceof Error ? err.message : "unknown_error");
+        });
     }
   }, [session, mfaRequired]);
 
@@ -261,6 +274,27 @@ export function LoginV2() {
     },
     [mfaCode, session, mfaFactorId, refreshSession, checkMfaStatus]
   );
+
+  // Password Recovery Update Screen
+  if (recoveryActive) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center p-6 bg-[#FAF8F5] dark:bg-[#0C0C0B] text-[#191918] dark:text-[#EDEDED]">
+        <div className="w-full max-w-sm p-6 sm:p-8 rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-white dark:bg-[#141413] space-y-6">
+          <PasswordResetPanel
+            mode="update"
+            onBackToLogin={() => {
+              clearPasswordRecovery?.();
+              signOut();
+            }}
+            onUpdateComplete={() => {
+              clearPasswordRecovery?.();
+              refreshSession?.();
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   // If already logged in and no MFA required
   if (session && !mfaRequired) {
@@ -481,8 +515,17 @@ export function LoginV2() {
                 </div>
               </div>
 
-              {/* Main Auth Form */}
-              <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Main Auth Form or Password Reset Request */}
+              {showForgotPassword ? (
+                <PasswordResetPanel
+                  mode="request"
+                  initialEmail={email}
+                  onBackToLogin={() => setShowForgotPassword(false)}
+                  onUpdateComplete={() => setShowForgotPassword(false)}
+                />
+              ) : (
+                <>
+                  <form onSubmit={handleSubmit} className="space-y-4">
                 {/* Email Input */}
                 <div className="space-y-1.5">
                   <label
@@ -508,12 +551,23 @@ export function LoginV2() {
 
                 {/* Password Input */}
                 <div className="space-y-1.5">
-                  <label
-                    htmlFor="login-password"
-                    className="text-xs font-mono-tabular uppercase tracking-wider text-[#6E6A63] dark:text-[#8E8D8A]"
-                  >
-                    Contraseña {isLogin ? "" : "(mínimo 12 caracteres)"}
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="login-password"
+                      className="text-xs font-mono-tabular uppercase tracking-wider text-[#6E6A63] dark:text-[#8E8D8A]"
+                    >
+                      Contraseña {isLogin ? "" : "(mínimo 12 caracteres)"}
+                    </label>
+                    {isLogin && (
+                      <button
+                        type="button"
+                        onClick={() => setShowForgotPassword(true)}
+                        className="text-[11px] font-medium text-[#2383E2] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2383E2] rounded"
+                      >
+                        ¿Olvidaste tu contraseña?
+                      </button>
+                    )}
+                  </div>
                   <div className="relative">
                     <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[#6E6A63] dark:text-[#8E8D8A]" strokeWidth={1.5} />
                     <input
@@ -632,6 +686,8 @@ export function LoginV2() {
                     : "¿Ya tienes una cuenta registrada? Inicia sesión"}
                 </button>
               </div>
+                </>
+              )}
             </div>
           </div>
         </div>

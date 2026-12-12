@@ -150,6 +150,7 @@ describe("Notifications Engine, Preferences Sanitizer & Calculators", () => {
           goalDeadlineReminders: false,
           behindPaceAlert: true,
           behindPaceTolerancePct: 2,
+          hideAmountsInNotifications: false,
         },
         mid,
       );

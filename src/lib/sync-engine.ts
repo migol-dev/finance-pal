@@ -81,7 +81,7 @@ export async function processSyncQueue(): Promise<void> {
   const rateLimitResult = await rateLimiter.checkLimit(clientId, 'sync');
 
   if (!rateLimitResult.allowed) {
-    logger.warn('Sync rate limited, retry after: ' + rateLimitResult.retryAfter, { clientId });
+    logger.warn('Sync rate limited, retry after: ' + rateLimitResult.retryAfter);
     if (rateLimitResult.retryAfter) {
       setTimeout(() => processSyncQueue(), rateLimitResult.retryAfter * 1000);
     }
