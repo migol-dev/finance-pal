@@ -78,7 +78,9 @@ export const NotificacionesSection = memo(function NotificacionesSection({
   ) => {
     setNotificationPrefs({ [key]: value });
     if (key === "enabled" && value === false) {
-      cancelAllLocalNotifications().catch(console.warn);
+      cancelAllLocalNotifications().catch((err) => {
+        console.warn("[NotificacionesSection] Cancel all notifications failed:", err instanceof Error ? err.message : "unknown_error");
+      });
     }
   };
 

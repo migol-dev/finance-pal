@@ -112,7 +112,9 @@ export function LoginV2() {
             if (totp) setMfaFactorId(totp.id);
           }
         })
-        .catch(console.error);
+        .catch((err) => {
+          console.error("[LoginV2] Failed to list MFA factors:", err instanceof Error ? err.message : "unknown_error");
+        });
     }
   }, [session, mfaRequired]);
 

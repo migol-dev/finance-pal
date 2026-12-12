@@ -59,7 +59,6 @@ export async function subscribeToWebPush(): Promise<PushSubscription | null> {
           },
           { onConflict: "endpoint" }
         );
-        console.log("[WebPush] Suscripción registrada en Supabase exitosamente.");
       }
     }
 
@@ -113,7 +112,6 @@ export async function unsubscribeFromWebPush(): Promise<boolean> {
           .eq("endpoint", endpoint)
           .eq("user_id", session.user.id);
       }
-      console.log("[WebPush] Suscripción eliminada exitosamente.");
       return true;
     }
   } catch (error) {

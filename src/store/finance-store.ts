@@ -142,7 +142,9 @@ export const useFinance = create<State>()(
             if (userId) {
               audit.dataExported(userId, Object.keys(sc).filter(k => sc[k as keyof typeof sc]));
             }
-          }).catch(console.error);
+          }).catch((err) => {
+            console.error('[FinanceStore] Audit dataExported failed:', err instanceof Error ? err.message : 'unknown_error');
+          });
 
           return JSON.stringify(payload, null, 2);
         },
@@ -255,7 +257,9 @@ export const useFinance = create<State>()(
             if (userId) {
               audit.dataDeleted(userId);
             }
-          }).catch(console.error);
+          }).catch((err) => {
+            console.error('[FinanceStore] Audit dataDeleted failed:', err instanceof Error ? err.message : 'unknown_error');
+          });
         },
       };
     },
@@ -333,12 +337,9 @@ export const useFinance = create<State>()(
           }
         );
 
-        // Log migration result
-        if (result.migrated) {
-          console.log(`[Migration] ${result.fromVersion} -> ${result.toVersion}:`, result.warnings);
-          if (result.errors.length > 0) {
-            console.error('[Migration] Errors:', result.errors);
-          }
+        // Surface only errors from migrations without verbose info logs
+        if (result.migrated && result.errors.length > 0) {
+          console.error('[Migration] Errors:', result.errors);
         }
 
         // Sanitize and validate against current schemas

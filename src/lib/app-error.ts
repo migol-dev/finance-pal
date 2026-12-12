@@ -1,3 +1,5 @@
+import { sanitizeForLog, sanitizeStringForLog } from './log-sanitizer';
+
 export const ErrorCodes = {
   /** Auth: session expired */
   AUTH_SESSION_EXPIRED: 'AUTH_001',
@@ -155,11 +157,13 @@ const MAX_LOG_ENTRIES = 200;
 const logs: LogEntry[] = [];
 
 function addLog(level: LogLevel, message: string, code?: ErrorCode, context?: Record<string, unknown>) {
+  const safeMessage = sanitizeStringForLog(message);
+  const safeContext = context ? (sanitizeForLog(context) as Record<string, unknown>) : undefined;
   const entry: LogEntry = {
     level,
-    message,
+    message: safeMessage,
     code,
-    context,
+    context: safeContext,
     timestamp: new Date().toISOString(),
   };
   logs.push(entry);
@@ -167,11 +171,9 @@ function addLog(level: LogLevel, message: string, code?: ErrorCode, context?: Re
 
   const prefix = code ? `[${code}]` : '';
   if (level === 'error') {
-    console.error(`${prefix} ${message}`, context ?? '');
+    console.error(`${prefix} ${safeMessage}`, safeContext ?? '');
   } else if (level === 'warn') {
-    console.warn(`${prefix} ${message}`, context ?? '');
-  } else {
-    console.log(`${prefix} ${message}`, context ?? '');
+    console.warn(`${prefix} ${safeMessage}`, safeContext ?? '');
   }
 }
 

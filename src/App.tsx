@@ -248,9 +248,7 @@ function AuthGuard() {
     // made by other devices while this device was closed/offline.
     const { syncQueue } = useSyncStore.getState();
     if (syncQueue.length === 0 && hasLocalData()) {
-      cloudSync.downloadFromCloud.mutateAsync().then(() => {
-        console.log('[StartupSync] Successfully fetched latest data from cloud');
-      });
+      cloudSync.downloadFromCloud.mutateAsync().catch(() => {});
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- run startup sync once per session/cloudHasData transition
   }, [session?.user?.id, mfaRequired, cloudHasData]);
