@@ -15,6 +15,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { IconPicker } from "@/components/app/IconPicker";
 import { CategorySelectWithCreate } from "@/components/app/CategorySelectWithCreate";
 import { ReceiptPreview } from "@/components/app/ReceiptPreview";
+import { BudgetImpactBadge } from "@/components/presupuestos/BudgetImpactBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -207,6 +208,13 @@ export function TransactionCreateForm({
           </Select>
         </div>
       </div>
+
+      <BudgetImpactBadge
+        type={type}
+        category={category}
+        amount={Number(amount) || 0}
+        date={date}
+      />
 
       {type === "transfer" ? (
         <div>

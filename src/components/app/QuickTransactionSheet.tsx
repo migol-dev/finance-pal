@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { CategorySelectWithCreate } from "@/components/app/CategorySelectWithCreate";
 import { ReceiptPreview } from "@/components/app/ReceiptPreview";
+import { BudgetImpactBadge } from "@/components/presupuestos/BudgetImpactBadge";
 import { AppIcon } from "@/components/icons/AppIcon";
 import {
   Account,
@@ -383,6 +384,13 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
               </Select>
             </div>
           </div>
+
+          <BudgetImpactBadge
+            type={type}
+            category={category}
+            amount={Number(amount) || 0}
+            date={date}
+          />
 
           {/* Método de Pago inteligente dependiente del tipo de cuenta */}
           <div className="space-y-1.5">
