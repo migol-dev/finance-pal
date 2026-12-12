@@ -20,6 +20,7 @@ export function applyCloudSnapshotToStore(snapshot: CloudSnapshot): void {
     goals: snapshot.goals,
     goalFolders: snapshot.goalFolders,
     debts: snapshot.debts,
+    ...(snapshot.budgets ? { budgets: snapshot.budgets } : {}),
   });
 }
 
@@ -77,6 +78,7 @@ export function useCloudSyncMutations(): CloudSyncMutations {
         goals: s.goals,
         goalFolders: s.goalFolders,
         debts: s.debts,
+        budgets: s.budgets,
         theme: s.theme,
         profile: s.profile,
         notificationPrefs: s.appSettings?.notifications,

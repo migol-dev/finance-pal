@@ -7,7 +7,8 @@
  * v3 - Added goals, debts
  * v4 - Added goalFolders, folderId on goals, receipt on debt_payments
  * v5 - Added encrypted storage, audit logging, MFA support
- * v6 - Current: removed legacy uiVersion preference (V2-only UI)
+ * v6 - Removed legacy uiVersion preference (V2-only UI)
+ * v7 - Current: added monthly category budgets
  */
 import { 
   Currency, 
@@ -17,7 +18,7 @@ import {
 } from '@/lib/finance';
 import { sanitizeNotificationPrefs } from '@/lib/sanitizers';
 
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 interface MigrationContext {
   userId?: string;
@@ -154,6 +155,15 @@ const migrations: Record<number, (data: any, ctx: MigrationContext) => Promise<a
       _meta: { ...data._meta, schemaVersion: 6 },
     };
   },
+
+  // v6 -> v7: Add monthly category budgets
+  6: async (data) => {
+    return {
+      ...data,
+      budgets: Array.isArray(data.budgets) ? data.budgets : [],
+      _meta: { ...data._meta, schemaVersion: 7 },
+    };
+  },
 };
 
 /**
@@ -264,7 +274,7 @@ export function sanitizeMigratedData(data: any): any {
   const sanitized: any = {};
   
   // Sanitize arrays
-  const arrays = ['accounts', 'transactions', 'fixedItems', 'goals', 'debts', 'goalFolders', 'changeLog'];
+  const arrays = ['accounts', 'transactions', 'fixedItems', 'goals', 'debts', 'goalFolders', 'budgets', 'changeLog'];
   for (const key of arrays) {
     sanitized[key] = Array.isArray(data[key]) ? data[key] : [];
   }

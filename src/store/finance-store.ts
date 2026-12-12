@@ -49,6 +49,7 @@ export interface ExportScopes {
   goals?: boolean;
   goalFolders?: boolean;
   debts?: boolean;
+  budgets?: boolean;
   changeLog?: boolean;
   theme?: boolean;
   profile?: boolean;
@@ -61,7 +62,7 @@ export interface ExportScopes {
 }
 
 export const ALL_SCOPES: Required<ExportScopes> = {
-  fixedItems: true, transactions: true, goals: true, goalFolders: true, debts: true,
+  fixedItems: true, transactions: true, goals: true, goalFolders: true, debts: true, budgets: true,
   changeLog: true, theme: true, profile: true, accounts: true,
   excludePII: false, excludeBankDetails: true, excludeEmail: true, excludeReceipts: false,
   anonymizeSensitiveFields: false,
@@ -87,7 +88,7 @@ export const useFinance = create<State>()(
         hasLocalData: () => {
           const s = get();
           if (!s) return false;
-          return ((s.transactions?.length ?? 0) + (s.fixedItems?.length ?? 0) + (s.goals?.length ?? 0) + (s.debts?.length ?? 0) + (s.goalFolders?.length ?? 0)) > 0;
+          return ((s.transactions?.length ?? 0) + (s.fixedItems?.length ?? 0) + (s.goals?.length ?? 0) + (s.debts?.length ?? 0) + (s.goalFolders?.length ?? 0) + (s.budgets?.length ?? 0)) > 0;
         },
 
         ensureScheduledTransactions: () => {
@@ -127,6 +128,7 @@ export const useFinance = create<State>()(
           if (effectiveScopes.goals) data.goals = s.goals;
           if (effectiveScopes.goalFolders) data.goalFolders = s.goalFolders;
           if (effectiveScopes.debts) data.debts = sanitized.debts;
+          if (effectiveScopes.budgets) data.budgets = s.budgets;
           if (effectiveScopes.changeLog) data.changeLog = s.changeLog;
           if (effectiveScopes.theme) data.theme = s.theme;
           if (effectiveScopes.profile) data.profile = sanitized.profile;
@@ -180,11 +182,12 @@ export const useFinance = create<State>()(
             const goals = sc.goals && data.goals ? data.goals : cur.goals;
             const goalFolders = sc.goalFolders && data.goalFolders ? data.goalFolders : cur.goalFolders;
             const debts = sc.debts && data.debts ? data.debts : cur.debts;
+            const budgets = sc.budgets && data.budgets ? data.budgets : cur.budgets;
             const changeLog = sc.changeLog && data.changeLog ? data.changeLog.slice(0, 500) : cur.changeLog;
             const theme = sc.theme && data.theme ? data.theme : cur.theme;
             const profile = sc.profile && data.profile ? data.profile : cur.profile;
 
-            set({ fixedItems, transactions, accounts, goals, goalFolders, debts, changeLog, theme, profile });
+            set({ fixedItems, transactions, accounts, goals, goalFolders, debts, budgets, changeLog, theme, profile });
             try { await get().migrateReceiptsInPlace(); } catch { /* ignore */ }
             return { ok: true, warnings };
           } catch {
@@ -252,7 +255,7 @@ export const useFinance = create<State>()(
 
         resetAll: () => {
           const d = new Date();
-          set({ fixedItems: [], transactions: [], goals: [], debts: [], changeLog: [], activeYear: d.getFullYear(), activeMonth: d.getMonth(), appSettings: { accentColor: 'emerald', compactMode: false, glassEffect: true, conflictResolved: false, notifications: DEFAULT_NOTIFICATION_PREFS, accessibility: DEFAULT_ACCESSIBILITY_SETTINGS } });
+          set({ fixedItems: [], transactions: [], goals: [], debts: [], budgets: [], changeLog: [], activeYear: d.getFullYear(), activeMonth: d.getMonth(), appSettings: { accentColor: 'emerald', compactMode: false, glassEffect: true, conflictResolved: false, notifications: DEFAULT_NOTIFICATION_PREFS, accessibility: DEFAULT_ACCESSIBILITY_SETTINGS } });
           // Audit log: all data deleted
           supabase.auth.getUser().then(({ data: authData }) => {
             const userId = authData?.user?.id;

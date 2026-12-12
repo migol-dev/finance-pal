@@ -14,6 +14,7 @@ export const MAX_ENTITY_COUNTS = {
   goals: 1000,
   goalFolders: 500,
   debts: 2000,
+  budgets: 500,
   changeLog: 500,
 } as const;
 
@@ -257,10 +258,25 @@ export const importDebtSchema = z.object({
   type: z.enum(["me_deben", "yo_debo"]).optional(),
 });
 
+export const importBudgetSchema = z.object({
+  id: uuidOrGeneratedSchema,
+  category: z.string().trim().min(1).max(80),
+  amount: positiveAmountSchema,
+  period: z.literal("monthly").default("monthly"),
+  alertThresholds: z
+    .array(z.number().finite().int().min(1).max(500))
+    .min(1)
+    .max(10)
+    .default([80, 100]),
+  archived: z.boolean().default(false),
+  createdAt: importDateSchema.optional().transform((v) => v ?? new Date().toISOString()),
+  updatedAt: importDateSchema.optional().transform((v) => v ?? new Date().toISOString()),
+});
+
 export const importChangeLogEntrySchema = z.object({
   id: z.string().uuid(),
   at: importDateSchema,
-  entity: z.enum(["transaction", "fixed", "goal", "debt"]),
+  entity: z.enum(["transaction", "fixed", "goal", "debt", "budget"]),
   entityId: z.string().uuid(),
   action: z.enum(["create", "update", "delete"]),
   label: z.string().min(1).max(200),
