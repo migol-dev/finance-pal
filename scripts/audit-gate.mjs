@@ -129,7 +129,7 @@ function main() {
   let lintOk = true;
   let testsOk = true;
   let buildOk = true;
-  let audit = { high: 0, critical: 0, valid: true };
+  let audit;
 
   if (!opts.skipCommands) {
     console.log("[audit-gate] Running typecheck...");
