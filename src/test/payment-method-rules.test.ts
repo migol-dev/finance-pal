@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import {
   allowedMethodsForAccount,
   buildExternalPayee,
+  getEligibleAccountsForMethod,
   isAutoCashAccount,
+  resolveAccountForMethod,
   resolvePaymentMethodForAccount,
   supportsTransferDetails,
   validateClabeOrLast4,
@@ -59,5 +61,18 @@ describe("payment-method-rules", () => {
       bank: "BBVA",
       clabe: "4321",
     });
+  });
+
+  it("filtra cuentas elegibles y resuelve cuenta por método de pago", () => {
+    const accounts = [
+      { id: "c1", name: "Efectivo", type: "cash" as const },
+      { id: "b1", name: "BBVA", type: "bank" as const },
+    ];
+    expect(getEligibleAccountsForMethod(accounts, "transfer", "cash")).toHaveLength(2);
+    expect(getEligibleAccountsForMethod(accounts, "expense", "cash").map((a) => a.id)).toEqual(["c1"]);
+    expect(getEligibleAccountsForMethod(accounts, "expense", "card").map((a) => a.id)).toEqual(["b1"]);
+    expect(resolveAccountForMethod(accounts, "cash")).toBe("c1");
+    expect(resolveAccountForMethod(accounts, "card", "c1")).toBe("b1");
+    expect(resolveAccountForMethod(accounts, "card", "b1")).toBe("b1");
   });
 });
