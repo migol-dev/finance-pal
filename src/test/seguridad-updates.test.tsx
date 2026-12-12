@@ -55,7 +55,6 @@ vi.mock("@/hooks/useFinanceData", () => ({
     fixedItems: [],
     customCategories: [],
     appSettings: {
-      uiVersion: "v2",
       accentColor: "emerald",
       accessibility: { textScalePercent: 100 },
       notifications: { enabled: true },

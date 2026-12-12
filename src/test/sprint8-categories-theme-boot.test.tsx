@@ -16,7 +16,6 @@ import { useFinance } from "@/store/finance-store";
 import { AnualV2 } from "@/components/anual/AnualV2";
 import { FolderChips } from "@/pages/metas/FolderChips";
 import { LoginV2 } from "@/pages/LoginV2";
-import LoginClassic from "@/pages/LoginClassic";
 import { CategorySelectWithCreate } from "@/components/app/CategorySelectWithCreate";
 
 // Mock AuthContext
@@ -129,7 +128,6 @@ describe("Sprint 8 — Bloque 2: Custom Categories & Universal Everyday Defaults
     useFinance.setState({
       appSettings: {
         ...DEFAULT_APP_SETTINGS,
-        uiVersion: "v2",
         accentColor: "emerald",
         customCategories: [],
       },
@@ -239,18 +237,5 @@ describe("Sprint 8 — Bloque 2: Theme Persistence & Login Theme Selector", () =
     expect(useFinance.getState().theme).toBe("light");
     expect(readInitialThemePref().theme).toBe("light");
     expect(document.documentElement.classList.contains("dark")).toBe(false);
-  });
-
-  it("LoginClassic renders dynamic theme switcher and toggles theme", () => {
-    renderWithProviders(<LoginClassic />);
-
-    const themeGroup = screen.getByRole("radiogroup", { name: "Selector de tema visual" });
-    expect(themeGroup).toBeInTheDocument();
-
-    const darkBtn = screen.getByRole("radio", { name: /oscuro/i });
-    fireEvent.click(darkBtn);
-
-    expect(useFinance.getState().theme).toBe("dark");
-    expect(readInitialThemePref().theme).toBe("dark");
   });
 });
