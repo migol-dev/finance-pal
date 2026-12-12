@@ -7,6 +7,7 @@ import { createFixedSlice, FixedSlice } from "./slices/fixed-slice";
 import { createTransactionSlice, TransactionSlice } from "./slices/transaction-slice";
 import { persist } from "zustand/middleware";
 import { getDueOccurrencesForFixedItem, DEFAULT_NOTIFICATION_PREFS, DEFAULT_ACCESSIBILITY_SETTINGS } from "@/lib/finance";
+import { applyExportPrivacy, resolveExportPrivacy } from "@/lib/export/privacy";
 import { parseAndValidateImport } from "@/lib/import";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Capacitor } from "@capacitor/core";
@@ -19,10 +20,6 @@ import {
   SCHEMA_VERSION,
   generateSecureId,
   logEntry,
-  sanitizeAccountForExport,
-  sanitizeTransactionForExport,
-  sanitizeDebtPaymentForExport,
-  sanitizeProfileForExport,
   isObj,
   sanitizeNotificationPrefs
 } from "@/lib/sanitizers";
@@ -54,17 +51,19 @@ export interface ExportScopes {
   changeLog?: boolean;
   theme?: boolean;
   profile?: boolean;
-  // PII exclusion options
-  excludePII?: boolean;           // Exclude all personally identifiable information
-  excludeBankDetails?: boolean;   // Exclude CLABE, bank name, holder name
-  excludeEmail?: boolean;         // Exclude email from profile
-  excludeReceipts?: boolean;      // Exclude receipt data URLs
+  // PII exclusion & anonymization options
+  excludePII?: boolean;               // Exclude all personally identifiable information
+  excludeBankDetails?: boolean;       // Exclude CLABE, bank name, holder name
+  excludeEmail?: boolean;             // Exclude email from profile
+  excludeReceipts?: boolean;          // Exclude receipt data URLs
+  anonymizeSensitiveFields?: boolean; // Replace account/contact names & strip notes
 }
 
 export const ALL_SCOPES: Required<ExportScopes> = {
   fixedItems: true, transactions: true, goals: true, goalFolders: true, debts: true,
   changeLog: true, theme: true, profile: true, accounts: true,
-  excludePII: false, excludeBankDetails: false, excludeEmail: false, excludeReceipts: false,
+  excludePII: false, excludeBankDetails: true, excludeEmail: true, excludeReceipts: false,
+  anonymizeSensitiveFields: false,
 };
 
 export const useFinance = create<State>()(
@@ -106,32 +105,35 @@ export const useFinance = create<State>()(
         exportData: (scopes) => {
           const s = get();
           const sc = { ...ALL_SCOPES, ...(scopes ?? {}) };
+          const privacy = resolveExportPrivacy(scopes);
+          const effectiveScopes: Required<ExportScopes> = { ...sc, ...privacy };
+          const sanitized = applyExportPrivacy(
+            {
+              accounts: s.accounts,
+              transactions: s.transactions,
+              fixedItems: s.fixedItems,
+              debts: s.debts,
+              profile: s.profile,
+            },
+            privacy
+          );
           const data: Record<string, unknown> = {};
 
-          const piiOpts = {
-            excludeBankDetails: sc.excludeBankDetails ?? sc.excludePII,
-            excludeEmail: sc.excludeEmail ?? sc.excludePII,
-            excludeReceipts: sc.excludeReceipts ?? sc.excludePII,
-          };
-
-          if (sc.fixedItems) data.fixedItems = s.fixedItems;
-          if (sc.transactions) data.transactions = s.transactions.map(tx => sanitizeTransactionForExport(tx, piiOpts));
-          if (sc.accounts) data.accounts = s.accounts.map(acc => sanitizeAccountForExport(acc, piiOpts));
-          if (sc.goals) data.goals = s.goals;
-          if (sc.goalFolders) data.goalFolders = s.goalFolders;
-          if (sc.debts) data.debts = s.debts.map(debt => ({
-            ...debt,
-            payments: debt.payments.map(p => sanitizeDebtPaymentForExport(p, piiOpts)),
-          }));
-          if (sc.changeLog) data.changeLog = s.changeLog;
-          if (sc.theme) data.theme = s.theme;
-          if (sc.profile) data.profile = sanitizeProfileForExport(s.profile, piiOpts);
+          if (effectiveScopes.fixedItems) data.fixedItems = sanitized.fixedItems;
+          if (effectiveScopes.transactions) data.transactions = sanitized.transactions;
+          if (effectiveScopes.accounts) data.accounts = sanitized.accounts;
+          if (effectiveScopes.goals) data.goals = s.goals;
+          if (effectiveScopes.goalFolders) data.goalFolders = s.goalFolders;
+          if (effectiveScopes.debts) data.debts = sanitized.debts;
+          if (effectiveScopes.changeLog) data.changeLog = s.changeLog;
+          if (effectiveScopes.theme) data.theme = s.theme;
+          if (effectiveScopes.profile) data.profile = sanitized.profile;
 
           const payload = {
             app: "finance-pal",
             version: SCHEMA_VERSION,
             exportedAt: new Date().toISOString(),
-            scopes: sc,
+            scopes: effectiveScopes,
             data,
           };
           // Audit log: data exported

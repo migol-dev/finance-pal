@@ -30,21 +30,34 @@ const SCOPE_LABELS: { key: keyof Required<ExportScopes>; label: string; desc: st
   { key: "theme", label: "Apariencia", desc: "Tema claro u oscuro" },
 ];
 
+const PRIVACY_LABELS: {
+  key: "excludeEmail" | "excludeBankDetails" | "excludeReceipts" | "anonymizeSensitiveFields";
+  label: string;
+  desc: string;
+}[] = [
+  { key: "excludeEmail", label: "Omitir correo electrónico", desc: "Protege tu dirección de email en el archivo" },
+  { key: "excludeBankDetails", label: "Omitir datos bancarios", desc: "Excluye CLABE, banco, titular y beneficiarios" },
+  { key: "excludeReceipts", label: "Omitir comprobantes adjuntos", desc: "Reduce el tamaño y evita incluir imágenes de recibos" },
+  { key: "anonymizeSensitiveFields", label: "Anonimizar cuentas, contactos y notas", desc: "Reemplaza nombres propios por alias genéricos y elimina notas" },
+];
+
 function ScopePicker({
   available,
   onConfirm,
   confirmLabel,
   confirmIcon,
   destructive,
+  mode = "import",
 }: {
   available: Required<ExportScopes>;
   onConfirm: (scopes: ExportScopes) => void;
   confirmLabel: string;
   confirmIcon?: React.ReactNode;
   destructive?: boolean;
+  mode?: "export" | "import";
 }) {
   const [scopes, setScopes] = useState<Required<ExportScopes>>(() => ({ ...available }));
-  const allOn = Object.values(scopes).every(Boolean);
+  const allOn = SCOPE_LABELS.every(({ key }) => !available[key] || Boolean(scopes[key]));
   const toggle = (k: keyof ExportScopes) => setScopes((s) => ({ ...s, [k]: !s[k] }));
   const setAll = (v: boolean) =>
     setScopes((s) => {
@@ -54,7 +67,7 @@ function ScopePicker({
       });
       return next;
     });
-  const someSelected = Object.entries(scopes).some(([k, v]) => v && (available as any)[k]);
+  const someSelected = SCOPE_LABELS.some(({ key }) => Boolean(available[key]) && Boolean(scopes[key]));
 
   return (
     <div className="space-y-3">
@@ -82,6 +95,35 @@ function ScopePicker({
             </label>
           );
         })}
+        {mode === "export" && (
+          <div className="pt-2 space-y-1.5 border-t border-border/70">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-1 pt-1">
+              Privacidad del respaldo
+            </p>
+            {PRIVACY_LABELS.map(({ key, label, desc }) => {
+              const checked = Boolean(scopes[key]);
+              return (
+                <label
+                  key={key}
+                  className={`flex items-start gap-3 rounded-2xl border p-3 transition cursor-pointer ${
+                    checked ? "border-primary/50 bg-primary/5" : "border-border bg-card hover:bg-muted/40"
+                  }`}
+                >
+                  <Checkbox
+                    checked={checked}
+                    onCheckedChange={() => toggle(key)}
+                    aria-label={label}
+                    className="mt-0.5"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm">{label}</p>
+                    <p className="text-[11px] text-muted-foreground">{desc}</p>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        )}
       </div>
       <Button
         type="button"
@@ -265,6 +307,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
         excludeBankDetails: false,
         excludeEmail: false,
         excludeReceipts: false,
+        anonymizeSensitiveFields: false,
       };
       setPendingFile(file);
       setPendingPayload(text);
@@ -407,6 +450,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
           </DialogHeader>
           <ScopePicker
             available={ALL_SCOPES}
+            mode="export"
             onConfirm={(sc) => {
               doExport(sc);
               setExportOpen(false);
