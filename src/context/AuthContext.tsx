@@ -9,14 +9,19 @@ import { useSyncStore } from '@/store/sync-store';
 import { purgeAllEncryptedStorage } from '@/lib/encrypted-storage';
 import { queryClient } from '@/lib/queryClient';
 
+export const PASSWORD_RECOVERY_STORAGE_KEY = 'fp_password_recovery';
+
 interface AuthContextType {
   session: Session | null;
   user: User | null;
   loading: boolean;
   mfaRequired: boolean;
+  isPasswordRecovery: boolean;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<void>;
   checkMfaStatus: () => Promise<boolean>;
+  markPasswordRecovery: () => void;
+  clearPasswordRecovery: () => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -24,9 +29,12 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
   mfaRequired: false,
+  isPasswordRecovery: false,
   signOut: async () => {},
   refreshSession: async () => {},
   checkMfaStatus: async () => false,
+  markPasswordRecovery: () => {},
+  clearPasswordRecovery: () => {},
 });
 
 // Session timeout: 30 minutes of inactivity
@@ -39,6 +47,31 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [mfaRequired, setMfaRequired] = useState(false);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(PASSWORD_RECOVERY_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const markPasswordRecovery = useCallback(() => {
+    try {
+      sessionStorage.setItem(PASSWORD_RECOVERY_STORAGE_KEY, '1');
+    } catch {
+      // Ignore storage access errors.
+    }
+    setIsPasswordRecovery(true);
+  }, []);
+
+  const clearPasswordRecovery = useCallback(() => {
+    try {
+      sessionStorage.removeItem(PASSWORD_RECOVERY_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors.
+    }
+    setIsPasswordRecovery(false);
+  }, []);
   
   const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -126,6 +159,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setSession(null);
     setUser(null);
     setMfaRequired(false);
+    setIsPasswordRecovery(false);
   }, [session]);
 
   // Set refs after defining functions
@@ -212,10 +246,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      const isNewSession = event === 'SIGNED_IN' && session;
+      let storedRecovery = false;
+      try {
+        storedRecovery = sessionStorage.getItem(PASSWORD_RECOVERY_STORAGE_KEY) === '1';
+      } catch {
+        // Ignore storage access errors.
+      }
+      const isRecoveryEvent = event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && storedRecovery);
+      const isNewSession = event === 'SIGNED_IN' && session && !storedRecovery;
       const isSignOut = event === 'SIGNED_OUT';
-      
-      if (isNewSession) {
+
+      if (isRecoveryEvent) {
+        try {
+          sessionStorage.setItem(PASSWORD_RECOVERY_STORAGE_KEY, '1');
+        } catch {
+          // Ignore storage access errors.
+        }
+        setIsPasswordRecovery(true);
+        setSession(session);
+        setUser(session?.user ?? null);
+      } else if (isNewSession) {
         // Evaluate MFA requirement BEFORE publishing session into state so AuthGuard
         // and useSessionManager never see an AAL1 session with mfaRequired === false.
         const needsMfa = await checkMfaStatus();
@@ -233,9 +283,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
         }
       } else if (isSignOut) {
+        try {
+          sessionStorage.removeItem(PASSWORD_RECOVERY_STORAGE_KEY);
+        } catch {
+          // Ignore storage access errors.
+        }
         setSession(null);
         setUser(null);
         setMfaRequired(false);
+        setIsPasswordRecovery(false);
         if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
         if (refreshTimer.current) clearTimeout(refreshTimer.current);
       } else {
@@ -263,7 +319,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [checkMfaStatus]);
 
   return (
-    <AuthContext.Provider value={{ session, user, loading, mfaRequired, signOut, refreshSession, checkMfaStatus }}>
+    <AuthContext.Provider
+      value={{
+        session,
+        user,
+        loading,
+        mfaRequired,
+        isPasswordRecovery,
+        signOut,
+        refreshSession,
+        checkMfaStatus,
+        markPasswordRecovery,
+        clearPasswordRecovery,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

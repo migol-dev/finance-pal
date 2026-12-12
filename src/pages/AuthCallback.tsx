@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
+import { PASSWORD_RECOVERY_STORAGE_KEY, useAuth } from '@/context/AuthContext';
 import { Loader2 } from 'lucide-react';
 
 export default function AuthCallback() {
   const navigate = useNavigate();
+  const { markPasswordRecovery } = useAuth();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -46,7 +48,17 @@ export default function AuthCallback() {
         return;
       }
 
+      const isRecovery = query.get('type') === 'recovery' || hash.get('type') === 'recovery';
       const code = query.get('code');
+
+      if (isRecovery) {
+        try {
+          sessionStorage.setItem(PASSWORD_RECOVERY_STORAGE_KEY, '1');
+        } catch {
+          // Ignore storage access errors in restricted browser contexts.
+        }
+        markPasswordRecovery?.();
+      }
 
       // Never leave the authorization code (or tokens) in browser history.
       cleanUrl();
@@ -92,7 +104,7 @@ export default function AuthCallback() {
     return () => {
       cancelled = true;
     };
-  }, [navigate]);
+  }, [navigate, markPasswordRecovery]);
 
   if (error) {
     return (

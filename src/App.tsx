@@ -139,7 +139,7 @@ function AnimatedRoutes() {
 }
 
 function AuthGuard() {
-  const { session, loading, mfaRequired } = useAuth();
+  const { session, loading, mfaRequired, isPasswordRecovery } = useAuth();
   const { hasLocalData, appSettings, setConflictResolved } = useFinance();
   const cloudSync = useCloudSyncMutations();
   const [resolved, setResolved] = React.useState(appSettings.conflictResolved ?? false);
@@ -158,15 +158,15 @@ function AuthGuard() {
 
   // Reset checkingCloudRef when session changes or when mfaRequired is true
   React.useEffect(() => {
-    if (!session?.user?.id || mfaRequired) {
+    if (!session?.user?.id || mfaRequired || isPasswordRecovery) {
       checkingCloudRef.current = false;
       setCloudHasData(null);
     }
-  }, [session?.user?.id, mfaRequired]);
+  }, [session?.user?.id, mfaRequired, isPasswordRecovery]);
 
   // Safety timeout to prevent infinite loading
   React.useEffect(() => {
-    if (mfaRequired || !session?.user?.id) return;
+    if (mfaRequired || isPasswordRecovery || !session?.user?.id) return;
     if (!resolved && hasLocalData()) {
       resolveTimeoutRef.current = setTimeout(() => {
         console.warn('[AuthGuard] Conflict resolution timeout - forcing resolve');
@@ -177,10 +177,10 @@ function AuthGuard() {
     return () => {
       if (resolveTimeoutRef.current) clearTimeout(resolveTimeoutRef.current);
     };
-  }, [resolved, hasLocalData, cloudHasData, mfaRequired, session?.user?.id]);
+  }, [resolved, hasLocalData, cloudHasData, mfaRequired, isPasswordRecovery, session?.user?.id]);
 
   React.useEffect(() => {
-    if (!session?.user?.id || mfaRequired) return;
+    if (!session?.user?.id || mfaRequired || isPasswordRecovery) return;
     cloudSync.loadSettingsFromCloud.mutateAsync().catch(() => {});
     if (checkingCloudRef.current) return;
     checkingCloudRef.current = true;
@@ -209,7 +209,7 @@ function AuthGuard() {
 
   // Auto-resolve conflict when we know cloud state
   React.useEffect(() => {
-    if (!session?.user?.id || mfaRequired || cloudHasData === null || resolved) return;
+    if (!session?.user?.id || mfaRequired || isPasswordRecovery || cloudHasData === null || resolved) return;
     if (hasLocalData() && !cloudHasData) {
       // Only local data exists → auto-upload
       setConflictResolved();
@@ -241,7 +241,7 @@ function AuthGuard() {
 
   // Background startup sync for multi-device harmony
   React.useEffect(() => {
-    if (!session?.user?.id || mfaRequired || !cloudHasData) return;
+    if (!session?.user?.id || mfaRequired || isPasswordRecovery || !cloudHasData) return;
     
     // If the local device has NO pending offline mutations, it's 100% safe to 
     // overwrite local data with cloud data, ensuring we get the latest changes
@@ -254,7 +254,7 @@ function AuthGuard() {
   }, [session?.user?.id, mfaRequired, cloudHasData]);
 
   useEffect(() => {
-    if (!isSupabaseEnabled || !session || mfaRequired) return;
+    if (!isSupabaseEnabled || !session || mfaRequired || isPasswordRecovery) return;
     try {
       const returnTo = sessionStorage.getItem('fp_oauth_return_to');
       if (returnTo && returnTo.startsWith('/oauth/consent')) {
@@ -267,13 +267,13 @@ function AuthGuard() {
     } catch {
       // Ignore storage errors in private contexts.
     }
-  }, [session, mfaRequired, navigate]);
+  }, [session, mfaRequired, isPasswordRecovery, navigate]);
 
   if (isSupabaseEnabled) {
     if (loading) {
       return <PageSkeleton />;
     }
-    if (!session || mfaRequired) {
+    if (!session || mfaRequired || isPasswordRecovery) {
       if (typeof window !== 'undefined' && window.location.pathname === '/oauth/consent') {
         try {
           sessionStorage.setItem(
