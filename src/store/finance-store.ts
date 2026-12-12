@@ -6,7 +6,8 @@ import { createDebtSlice, DebtSlice } from "./slices/debt-slice";
 import { createFixedSlice, FixedSlice } from "./slices/fixed-slice";
 import { createTransactionSlice, TransactionSlice } from "./slices/transaction-slice";
 import { persist } from "zustand/middleware";
-import { FixedItem, Transaction, Goal, Debt, ChangeLogEntry, getDueOccurrencesForFixedItem, Account, ThemeMode, GoalFolder, DEFAULT_NOTIFICATION_PREFS, DEFAULT_ACCESSIBILITY_SETTINGS } from "@/lib/finance";
+import { getDueOccurrencesForFixedItem, DEFAULT_NOTIFICATION_PREFS, DEFAULT_ACCESSIBILITY_SETTINGS } from "@/lib/finance";
+import { parseAndValidateImport } from "@/lib/import";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/lib/supabase";
@@ -22,16 +23,7 @@ import {
   sanitizeTransactionForExport,
   sanitizeDebtPaymentForExport,
   sanitizeProfileForExport,
-  migrateImported,
   isObj,
-  isStr,
-  sanitizeTx,
-  sanitizeAccount,
-  sanitizeGoal,
-  sanitizeGoalFolder,
-  sanitizeDebt,
-  sanitizeFixed,
-  sanitizeProfile,
   sanitizeNotificationPrefs
 } from "@/lib/sanitizers";
 export * from "@/lib/sanitizers";
@@ -155,31 +147,21 @@ export const useFinance = create<State>()(
 
         importData: async (json, scopes) => {
           try {
-            const parsed = JSON.parse(json);
-            if (!isObj(parsed) && !isObj(parsed?.data)) {
-              return { ok: false, error: "Formato inválido: se esperaba un objeto JSON" };
+            const validated = parseAndValidateImport(json);
+            if (!validated.ok) {
+              return { ok: false, error: validated.error };
             }
-            if (parsed?.app && parsed.app !== "finance-pal" && parsed.app !== "migol-finanzas") {
-              return { ok: false, error: `Este archivo no pertenece a Finance Pal (app="${parsed.app}")` };
-            }
-            const { data: rawData, warnings } = migrateImported(parsed);
-            const data = rawData as Record<string, unknown>;
+            const { data, warnings } = validated;
             const sc = { ...ALL_SCOPES, ...(scopes ?? {}) };
             const cur = get();
-            // Audit log: data imported
             const userId = (await supabase.auth.getUser()).data?.user?.id;
             if (userId) {
               audit.dataImported(userId, Object.keys(sc).filter(k => sc[k as keyof typeof sc]));
             }
 
-            const fixedItems = sc.fixedItems && Array.isArray(data.fixedItems)
-              ? (data.fixedItems as any[]).map((item: any) => sanitizeFixed(item)).filter((x): x is FixedItem => !!x)
-              : cur.fixedItems;
-            const transactions = sc.transactions && Array.isArray(data.transactions)
-              ? (data.transactions as any[]).map((item: any) => sanitizeTx(item)).filter((x): x is Transaction => !!x)
-              : cur.transactions;
+            const fixedItems = sc.fixedItems && data.fixedItems ? data.fixedItems : cur.fixedItems;
+            const transactions = sc.transactions && data.transactions ? data.transactions : cur.transactions;
 
-            // If native, persist any embedded dataURL receipts and replace with saved path
             if (Capacitor.isNativePlatform() && Array.isArray(transactions)) {
               for (const tx of transactions) {
                 if (typeof tx.receipt === "string" && tx.receipt.startsWith("data:")) {
@@ -188,34 +170,19 @@ export const useFinance = create<State>()(
                 }
               }
             }
-            const accounts = sc.accounts && Array.isArray(data.accounts)
-              ? (data.accounts as any[]).map((item: any) => sanitizeAccount(item)).filter((x): x is Account => !!x)
-              : cur.accounts;
-            const goals = sc.goals && Array.isArray(data.goals)
-              ? (data.goals as any[]).map((item: any) => sanitizeGoal(item)).filter((x): x is Goal => !!x)
-              : cur.goals;
-            const goalFolders = sc.goalFolders && Array.isArray(data.goalFolders)
-              ? (data.goalFolders as any[]).map((item: any) => sanitizeGoalFolder(item)).filter((x): x is GoalFolder => !!x)
-              : cur.goalFolders;
-            const debts = sc.debts && Array.isArray(data.debts)
-              ? (data.debts as any[]).map((item: any) => sanitizeDebt(item)).filter((x): x is Debt => !!x)
-              : cur.debts;
-            const changeLog: ChangeLogEntry[] = sc.changeLog && Array.isArray(data.changeLog)
-              ? (data.changeLog as any[]).filter((e) => isObj(e) && isStr(e.id) && isStr(e.label)).slice(0, 500) as ChangeLogEntry[]
-              : cur.changeLog;
-            const theme: ThemeMode = sc.theme && (data.theme === "dark" || data.theme === "light" || data.theme === "system")
-              ? (data.theme as ThemeMode)
-              : cur.theme;
-            const profile = sc.profile && data.profile != null
-              ? sanitizeProfile(data.profile)
-              : cur.profile;
+            const accounts = sc.accounts && data.accounts ? data.accounts : cur.accounts;
+            const goals = sc.goals && data.goals ? data.goals : cur.goals;
+            const goalFolders = sc.goalFolders && data.goalFolders ? data.goalFolders : cur.goalFolders;
+            const debts = sc.debts && data.debts ? data.debts : cur.debts;
+            const changeLog = sc.changeLog && data.changeLog ? data.changeLog.slice(0, 500) : cur.changeLog;
+            const theme = sc.theme && data.theme ? data.theme : cur.theme;
+            const profile = sc.profile && data.profile ? data.profile : cur.profile;
 
             set({ fixedItems, transactions, accounts, goals, goalFolders, debts, changeLog, theme, profile });
-            // After importing, also migrate any in-place dataURL receipts from existing state
             try { await get().migrateReceiptsInPlace(); } catch { /* ignore */ }
             return { ok: true, warnings };
-          } catch (e: any) {
-            return { ok: false, error: e?.message ?? "JSON inválido" };
+          } catch {
+            return { ok: false, error: "No se pudo procesar el archivo de respaldo." };
           }
         },
 

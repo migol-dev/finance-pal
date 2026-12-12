@@ -15,6 +15,7 @@ import { isSupabaseEnabled, setSyncEnabled } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { showUserError } from "@/lib/app-error";
+import { MAX_IMPORT_BYTES, safeParseImportJson } from "@/lib/import";
 import { audit } from "@/lib/audit-logger";
 import { ElegantConfirm } from "@/components/app/ElegantConfirm";
 
@@ -237,18 +238,17 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
 
   const handleImportFile = async (file: File) => {
     try {
-      if (file.size > 20 * 1024 * 1024) {
-        toast.error("El archivo es demasiado grande (máx 20 MB)");
+      if (file.size > MAX_IMPORT_BYTES) {
+        toast.error("El archivo es demasiado grande (máx 10 MB)");
         return;
       }
       const text = await file.text();
-      let parsed: any;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        toast.error("El archivo no es un JSON válido");
+      const parsedRes = safeParseImportJson(text);
+      if (!parsedRes.ok) {
+        toast.error(parsedRes.error);
         return;
       }
+      const parsed = parsedRes.data as Record<string, any>;
       const raw = parsed?.data ?? parsed ?? {};
       const data = (normalizeImportKeys(raw) ?? {}) as Record<string, any>;
       const available: Required<ExportScopes> = {
@@ -270,8 +270,8 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
       setPendingPayload(text);
       setPendingAvailable(available);
       setImportOpen(true);
-    } catch (e: any) {
-      toast.error(e?.message ?? "No se pudo leer el archivo");
+    } catch {
+      toast.error("No se pudo leer el archivo de respaldo");
     }
   };
 

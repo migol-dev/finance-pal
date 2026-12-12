@@ -116,7 +116,7 @@ export class AppError extends Error {
       [ErrorCodes.SYNC_MUTATION_FAILED]: 'Error al sincronizar un cambio con la nube.',
       [ErrorCodes.SYNC_RATE_LIMITED]: 'Demasiadas solicitudes. Espera un momento.',
       [ErrorCodes.IMPORT_INVALID_FORMAT]: 'El archivo no tiene un formato válido.',
-      [ErrorCodes.IMPORT_FILE_TOO_LARGE]: 'El archivo es demasiado grande (máx 20 MB).',
+      [ErrorCodes.IMPORT_FILE_TOO_LARGE]: 'El archivo es demasiado grande (máx 10 MB).',
       [ErrorCodes.IMPORT_VALIDATION_FAILED]: 'Los datos del archivo no son válidos.',
       [ErrorCodes.EXPORT_WRITE_FAILED]: 'No se pudo escribir el archivo de exportación.',
       [ErrorCodes.EXPORT_SHARE_FAILED]: 'No se pudo compartir la exportación.',
