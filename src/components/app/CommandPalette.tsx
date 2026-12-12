@@ -7,6 +7,7 @@ import {
   Target,
   BarChart3,
   History,
+  PieChart,
   Settings,
   PlusCircle,
   SunMoon,
@@ -147,6 +148,16 @@ export const CommandPalette = memo(function CommandPalette({
               <Target className="size-4 text-muted-foreground" strokeWidth={1.75} />
             </span>
             <span className="flex-1 truncate">Metas Financieras y Ahorros</span>
+          </CommandItem>
+
+          <CommandItem
+            onSelect={() => runCommand(() => navigate("/presupuestos"))}
+            onClick={() => runCommand(() => navigate("/presupuestos"))}
+          >
+            <span className="size-7 rounded-lg border border-[#E4E0D8]/80 dark:border-white/[0.08] bg-background/80 dark:bg-white/[0.04] flex items-center justify-center shrink-0">
+              <PieChart className="size-4 text-muted-foreground" strokeWidth={1.75} />
+            </span>
+            <span className="flex-1 truncate">Presupuestos Mensuales</span>
           </CommandItem>
 
           <CommandItem
