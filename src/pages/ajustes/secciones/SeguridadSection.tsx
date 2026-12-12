@@ -24,11 +24,17 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ElegantConfirm } from "@/components/app/ElegantConfirm";
+import { useAuth } from "@/context/AuthContext";
+import { isSupabaseEnabled } from "@/lib/supabase";
+import { DeleteAccountDialog } from "./DeleteAccountDialog";
+import { Trash2 } from "lucide-react";
 
 export const SeguridadSection = memo(function SeguridadSection({ onBack }: SectionProps) {
   const { resetAll } = useFinanceData();
+  const { session } = useAuth();
   const changeLog = useFinance((s) => s.changeLog);
   const [resetConfirm, setResetConfirm] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
 
   const {
@@ -267,14 +273,26 @@ export const SeguridadSection = memo(function SeguridadSection({ onBack }: Secti
         <p className="text-xs text-muted-foreground">
           Restablecer la aplicación eliminará todos los movimientos, metas, deudas, cuentas y configuraciones almacenadas localmente. Esta acción no se puede deshacer.
         </p>
-        <Button
-          type="button"
-          variant="destructive"
-          onClick={() => setResetConfirm(true)}
-          className="rounded-xl h-11 text-xs font-bold w-full sm:w-auto"
-        >
-          <RotateCcw className="size-4 mr-2" /> Restablecer todos los datos locales
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => setResetConfirm(true)}
+            className="rounded-xl h-11 text-xs font-bold w-full sm:w-auto"
+          >
+            <RotateCcw className="size-4 mr-2" /> Restablecer todos los datos locales
+          </Button>
+          {isSupabaseEnabled && Boolean(session?.user) && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteAccountOpen(true)}
+              className="rounded-xl h-11 text-xs font-bold w-full sm:w-auto border-destructive/40 text-destructive hover:bg-destructive/10"
+            >
+              <Trash2 className="size-4 mr-2" /> Eliminar mi cuenta permanentemente
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Reset Confirmation Dialog */}
@@ -292,6 +310,16 @@ export const SeguridadSection = memo(function SeguridadSection({ onBack }: Secti
         icon={RotateCcw}
         iconColor="bg-destructive"
         confirmText="Sí, borrar todo definitivamente"
+      />
+
+      <DeleteAccountDialog
+        open={deleteAccountOpen}
+        onOpenChange={setDeleteAccountOpen}
+        userEmail={session?.user?.email}
+        onDeleted={() => {
+          toast.success("Tu cuenta y todos tus datos han sido eliminados permanentemente");
+          onBack();
+        }}
       />
     </div>
   );
