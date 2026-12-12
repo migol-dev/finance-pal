@@ -6,7 +6,8 @@
  * v2 - Added accounts, fixed_items
  * v3 - Added goals, debts
  * v4 - Added goalFolders, folderId on goals, receipt on debt_payments
- * v5 - Current: added encrypted storage, audit logging, MFA support
+ * v5 - Added encrypted storage, audit logging, MFA support
+ * v6 - Current: removed legacy uiVersion preference (V2-only UI)
  */
 import { 
   Currency, 
@@ -16,7 +17,7 @@ import {
 } from '@/lib/finance';
 import { sanitizeNotificationPrefs } from '@/lib/sanitizers';
 
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 6;
 
 interface MigrationContext {
   userId?: string;
@@ -142,6 +143,17 @@ const migrations: Record<number, (data: any, ctx: MigrationContext) => Promise<a
       _meta: { ...data._meta, schemaVersion: 5 }
     };
   },
+
+  // v5 -> v6: Remove legacy uiVersion preference (V2-only UI)
+  5: async (data) => {
+    const nextAppSettings = { ...getDefaultAppSettings(), ...(data.appSettings ?? {}) } as Record<string, unknown>;
+    delete nextAppSettings.uiVersion;
+    return {
+      ...data,
+      appSettings: nextAppSettings,
+      _meta: { ...data._meta, schemaVersion: 6 },
+    };
+  },
 };
 
 /**
@@ -260,9 +272,11 @@ export function sanitizeMigratedData(data: any): any {
   // Ensure required objects
   sanitized.theme = data.theme ?? 'light';
   sanitized.profile = data.profile ?? { name: '', currency: 'MXN' };
+  const rawAppSettings = { ...(data.appSettings ?? {}) };
+  delete rawAppSettings.uiVersion;
   sanitized.appSettings = {
     ...getDefaultAppSettings(),
-    ...data.appSettings,
+    ...rawAppSettings,
     notifications: sanitizeNotificationPrefs(data.appSettings?.notifications),
     accessibility: {
       ...DEFAULT_ACCESSIBILITY_SETTINGS,

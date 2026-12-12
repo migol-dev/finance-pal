@@ -26,7 +26,7 @@ export function readInitialThemePref(): ThemePrefPayload {
           parsed.theme === "dark" || parsed.theme === "light" || parsed.theme === "system"
             ? parsed.theme
             : "system",
-        uiVersion: parsed.uiVersion === "classic" ? "classic" : "v2",
+        uiVersion: "v2",
         accentColor: parsed.accentColor || "emerald",
         highContrast: Boolean(parsed.highContrast),
       };
@@ -55,8 +55,8 @@ export function writeThemePref(patch: Partial<ThemePrefPayload>) {
 
     const root = document.documentElement;
     root.classList.toggle("dark", isDark);
-    root.classList.toggle("ui-v2", next.uiVersion === "v2");
-    root.classList.toggle("ui-classic", next.uiVersion === "classic");
+    root.classList.add("ui-v2");
+    root.classList.remove("ui-classic");
     root.style.backgroundColor = isDark ? "#0C0C0B" : "#FAF8F5";
 
     const meta = document.querySelector('meta[name="theme-color"]');
