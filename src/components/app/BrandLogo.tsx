@@ -1,8 +1,6 @@
 import { memo, useId } from "react";
-import logoImg from "@/assets/nuevo_logo.webp";
 import { cn } from "@/lib/utils";
 import { useFinance } from "@/store/finance-store";
-import type { UIVersion } from "@/lib/finance";
 import { motion } from "@/lib/framer";
 
 export interface BrandLogoProps {
@@ -11,8 +9,6 @@ export interface BrandLogoProps {
   subtitle?: string;
   className?: string;
   imgClassName?: string;
-  version?: UIVersion;
-  forceVersion?: UIVersion;
   animated?: boolean;
 }
 
@@ -30,56 +26,16 @@ export const BrandLogo = memo(function BrandLogo({
   subtitle,
   className,
   imgClassName,
-  version,
-  forceVersion,
   animated = false,
   id,
 }: BrandLogoProps & { id?: string }) {
-  const currentVersion = useFinance((s) => s?.appSettings?.uiVersion ?? "v2");
   const reduceMotion = useFinance((s) => s?.appSettings?.accessibility?.reduceMotion);
-  const effectiveVersion: UIVersion = forceVersion ?? version ?? currentVersion;
   const s = SIZE_MAP[size] || SIZE_MAP.md;
   const shouldAnimate = animated && !reduceMotion;
   const reactId = useId().replace(/:/g, "");
   const coinGradId = id ? `fp-v2-coin-${id}` : `fp-v2-coin-${reactId}`;
 
-  if (effectiveVersion === "classic") {
-    return (
-      <div className={cn("inline-flex items-center gap-2.5 select-none", className)}>
-        <div
-          className={cn(
-            "relative shrink-0 rounded-2xl overflow-hidden shadow-glow flex items-center justify-center bg-card border border-border/50",
-            s.img,
-            imgClassName
-          )}
-        >
-          <img
-            src={logoImg}
-            alt="Finance Pal"
-            width={80}
-            height={80}
-            loading="eager"
-            decoding="async"
-            className="w-full h-full object-cover"
-          />
-        </div>
-        {withText && (
-          <div className="min-w-0">
-            <p className={cn("font-extrabold tracking-tight leading-tight text-foreground", s.text)}>
-              Finance Pal
-            </p>
-            {subtitle && (
-              <p className={cn("text-muted-foreground font-medium truncate leading-tight", s.sub)}>
-                {subtitle}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // --- V2: Isotipo Vectorial "El Compañero Próspero" (Monograma FP + Semilla/Moneda) ---
+  // --- Isotipo Vectorial "El Compañero Próspero" (Monograma FP + Semilla/Moneda) ---
   const iconContent = shouldAnimate ? (
     <motion.svg
       viewBox="0 0 48 48"

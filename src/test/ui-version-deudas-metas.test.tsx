@@ -33,7 +33,7 @@ let mockState = {
   goals: [] as Goal[],
   goalFolders: [] as GoalFolder[],
   accounts: [] as Account[],
-  appSettings: { uiVersion: "v2", accentColor: "emerald" } as AppSettings | undefined,
+  appSettings: { accentColor: "emerald" } as AppSettings | undefined,
 };
 
 vi.mock("@/hooks/useFinanceData", () => ({
@@ -43,7 +43,6 @@ vi.mock("@/hooks/useFinanceData", () => ({
     goalFolders: mockState.goalFolders,
     accounts: mockState.accounts,
     appSettings: mockState.appSettings,
-    uiVersion: mockState.appSettings?.uiVersion ?? "v2",
     addDebt: mockAddDebt,
     updateDebt: mockUpdateDebt,
     removeDebt: mockRemoveDebt,
@@ -146,15 +145,15 @@ describe("Sprint 5 — DeudasV2, MetasV2 & Dual Dispatchers Suite", () => {
           createdAt: "2026-01-01T00:00:00.000Z",
         },
       ],
-      appSettings: { ...DEFAULT_APP_SETTINGS, uiVersion: "v2", accentColor: "emerald" },
+      appSettings: { ...DEFAULT_APP_SETTINGS, accentColor: "emerald" },
     };
   });
 
   // ==========================================
   // DEUDAS TESTS
   // ==========================================
-  describe("Deudas Module & Dual Dispatcher", () => {
-    it("renders DeudasV2 when uiVersion === 'v2'", () => {
+  describe("Deudas Module V2", () => {
+    it("renders DeudasV2", () => {
       render(
         <MemoryRouter>
           <Deudas />
@@ -165,29 +164,6 @@ describe("Sprint 5 — DeudasV2, MetasV2 & Dual Dispatchers Suite", () => {
       expect(screen.getByText("Control de amortización, cobros y pagos a terceros")).toBeInTheDocument();
       expect(screen.getByText("Me deben (Por cobrar)")).toBeInTheDocument();
       expect(screen.getByText("Yo debo (Por pagar)")).toBeInTheDocument();
-    });
-
-    it("renders DeudasClassic when uiVersion === 'classic'", () => {
-      mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "classic" };
-      render(
-        <MemoryRouter>
-          <Deudas />
-        </MemoryRouter>
-      );
-
-      expect(screen.getByText("Rastrea quién te debe dinero")).toBeInTheDocument();
-      expect(screen.queryByText("Control de amortización, cobros y pagos a terceros")).not.toBeInTheDocument();
-    });
-
-    it("preserves DeudasClassic when appSettings is undefined", () => {
-      mockState.appSettings = undefined;
-      render(
-        <MemoryRouter>
-          <Deudas />
-        </MemoryRouter>
-      );
-
-      expect(screen.getByText("Rastrea quién te debe dinero")).toBeInTheDocument();
     });
 
     it("calculates totals and net debt balance correctly", () => {
@@ -335,8 +311,8 @@ describe("Sprint 5 — DeudasV2, MetasV2 & Dual Dispatchers Suite", () => {
   // ==========================================
   // METAS TESTS
   // ==========================================
-  describe("Metas Module & Dual Dispatcher", () => {
-    it("renders MetasV2 when uiVersion === 'v2'", () => {
+  describe("Metas Module V2", () => {
+    it("renders MetasV2", () => {
       render(
         <MemoryRouter>
           <Metas />
@@ -347,29 +323,6 @@ describe("Sprint 5 — DeudasV2, MetasV2 & Dual Dispatchers Suite", () => {
       expect(screen.getByText("Visualiza tus sueños con hitos y ritmo mensual")).toBeInTheDocument();
       expect(screen.getByText("Ahorro Acumulado")).toBeInTheDocument();
       expect(screen.getByText("Capital Restante")).toBeInTheDocument();
-    });
-
-    it("renders MetasClassic when uiVersion === 'classic'", () => {
-      mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "classic" };
-      render(
-        <MemoryRouter>
-          <Metas />
-        </MemoryRouter>
-      );
-
-      expect(screen.getByText("Sueños con plan")).toBeInTheDocument();
-      expect(screen.queryByText("Visualiza tus sueños con hitos y ritmo mensual")).not.toBeInTheDocument();
-    });
-
-    it("preserves MetasClassic when appSettings is undefined", () => {
-      mockState.appSettings = undefined;
-      render(
-        <MemoryRouter>
-          <Metas />
-        </MemoryRouter>
-      );
-
-      expect(screen.getByText("Sueños con plan")).toBeInTheDocument();
     });
 
     it("calculates progress and renders milestones (25%, 50%, 75%, 100%)", () => {

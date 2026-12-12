@@ -43,7 +43,6 @@ export default tseslint.config(
   },
   {
     files: [
-      "src/pages/*Classic.tsx",
       "src/test/**/*.{ts,tsx}",
       "src/**/__tests__/**/*.{ts,tsx}",
       "src/components/ui/**/*.{ts,tsx}",
@@ -70,17 +69,6 @@ export default tseslint.config(
     rules: {
       "max-lines": ["error", { max: 1000, skipBlankLines: true, skipComments: true }],
       "no-console": ["error", { allow: ["warn", "error"] }],
-    },
-  },
-  {
-    // Temporary F0 ratchet allowlist — remove in F1.9
-    files: [
-      "src/components/movimientos/MovimientosV2.tsx",
-      "src/components/deudas/DeudasV2.tsx",
-      "src/components/metas/MetasV2.tsx",
-    ],
-    rules: {
-      "max-lines": "off",
     },
   },
   {

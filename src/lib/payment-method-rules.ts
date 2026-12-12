@@ -94,3 +94,36 @@ export function buildExternalPayee(input: {
     ...(clabe ? { clabe } : {}),
   };
 }
+
+/**
+ * Filtra cuentas elegibles según el tipo de movimiento y método de pago.
+ */
+export function getEligibleAccountsForMethod(
+  accounts: Account[],
+  type: Transaction["type"],
+  paymentMethod: PaymentMethod
+): Account[] {
+  if (type === "transfer") return accounts;
+  if (paymentMethod === "cash") {
+    return accounts.filter((a) => a.type === "cash");
+  }
+  return accounts.filter((a) => a.type !== "cash");
+}
+
+/**
+ * Resuelve la cuenta predeterminada al cambiar el método de pago en formularios de movimientos.
+ */
+export function resolveAccountForMethod(
+  accounts: Account[],
+  paymentMethod: PaymentMethod,
+  currentAccountId?: string
+): string {
+  const eligible = getEligibleAccountsForMethod(accounts, "expense", paymentMethod);
+  if (currentAccountId && eligible.some((a) => a.id === currentAccountId)) {
+    return currentAccountId;
+  }
+  if (eligible.length === 1) {
+    return eligible[0].id;
+  }
+  return "";
+}

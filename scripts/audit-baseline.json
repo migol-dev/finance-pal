@@ -128,10 +128,6 @@
     "maxBundleGrowthPct": 5,
     "coverageTolerancePct": 0.05,
     "minAuditScore": 85,
-    "allowlistMaxLines": [
-      "src/components/movimientos/MovimientosV2.tsx",
-      "src/components/deudas/DeudasV2.tsx",
-      "src/components/metas/MetasV2.tsx"
-    ]
+    "allowlistMaxLines": []
   }
 }

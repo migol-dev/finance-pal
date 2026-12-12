@@ -44,7 +44,7 @@ let mockState = {
   activeYear: 2026,
   activeMonth: 9,
   changeLog: [] as ChangeLogEntry[],
-  appSettings: { ...DEFAULT_APP_SETTINGS, uiVersion: "v2", accentColor: "emerald" } as AppSettings | undefined,
+  appSettings: { ...DEFAULT_APP_SETTINGS, accentColor: "emerald" } as AppSettings | undefined,
 };
 
 vi.mock("@/hooks/useFinanceData", () => ({
@@ -59,7 +59,6 @@ vi.mock("@/hooks/useFinanceData", () => ({
     activeMonth: mockState.activeMonth,
     changeLog: mockState.changeLog,
     appSettings: mockState.appSettings,
-    uiVersion: mockState.appSettings?.uiVersion ?? "v2",
     setActive: mockSetActive,
     clearChangeLog: mockClearChangeLog,
   }),
@@ -237,93 +236,37 @@ describe("Sprint 6 — Vistas Secundarias & Despachadores Duales Suite", () => {
           changes: [{ field: "saved", from: 20000, to: 25000 }],
         },
       ],
-      appSettings: { ...DEFAULT_APP_SETTINGS, uiVersion: "v2", accentColor: "emerald" },
+      appSettings: { ...DEFAULT_APP_SETTINGS, accentColor: "emerald" },
     };
   });
 
   /* ─────────────────────────────────────────────────────────────
-     1. DESPACHADORES DUALES & PRESERVACIÓN DE SNAPSHOTS
+     1. V2 WRAPPERS (Anual, Historial, Ajustes, Login)
      ───────────────────────────────────────────────────────────── */
-  describe("Despachadores Duales (Anual, Historial, Ajustes, Login)", () => {
-    it("renderiza AnualV2 cuando uiVersion === 'v2'", () => {
-      mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "v2", accentColor: "emerald" };
+  describe("Vistas Secundarias V2 (Anual, Historial, Ajustes, Login)", () => {
+    it("renderiza AnualV2", () => {
       renderWithProviders(<Anual />);
       expect(screen.getByRole("heading", { name: /Resumen Anual/i })).toBeInTheDocument();
       expect(screen.getByText(/SUPERÁVIT \/ FLUJO NETO ACUMULADO/i)).toBeInTheDocument();
     });
 
-    it("renderiza AnualClassic cuando uiVersion === 'classic'", () => {
-      mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "classic", accentColor: "emerald" };
-      renderWithProviders(<Anual />);
-      expect(screen.getByRole("heading", { name: /Resumen anual/i })).toBeInTheDocument();
-      expect(screen.getByText(/Neto del año/i)).toBeInTheDocument();
-    });
-
-    it("preserva AnualClassic cuando appSettings es indefinido", () => {
-      mockState.appSettings = undefined;
-      renderWithProviders(<Anual />);
-      expect(screen.getByText(/Neto del año/i)).toBeInTheDocument();
-    });
-
-    it("renderiza HistorialV2 cuando uiVersion === 'v2'", () => {
-      mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "v2", accentColor: "emerald" };
+    it("renderiza HistorialV2", () => {
       renderWithProviders(<Historial />);
       expect(screen.getByRole("heading", { name: /Historial/i })).toBeInTheDocument();
       expect(screen.getByPlaceholderText(/Buscar por concepto, campo/i)).toBeInTheDocument();
     });
 
-    it("renderiza HistorialClassic cuando uiVersion === 'classic'", () => {
-      mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "classic", accentColor: "emerald" };
-      renderWithProviders(<Historial />);
-      expect(screen.getByRole("heading", { name: /Historial/i })).toBeInTheDocument();
-      expect(screen.queryByPlaceholderText(/Buscar por concepto, campo/i)).toBeNull();
-    });
-
-    it("preserva HistorialClassic cuando appSettings es indefinido", () => {
-      mockState.appSettings = undefined;
-      renderWithProviders(<Historial />);
-      expect(screen.queryByPlaceholderText(/Buscar por concepto, campo/i)).toBeNull();
-    });
-
-    it("renderiza AjustesV2 cuando uiVersion === 'v2'", () => {
-      mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "v2", accentColor: "emerald" };
+    it("renderiza AjustesV2", () => {
       renderWithProviders(<Ajustes />);
       expect(screen.getByRole("heading", { name: "Ajustes" })).toBeInTheDocument();
       expect(screen.getByText("Categorías de configuración")).toBeInTheDocument();
       expect(screen.getByText("01")).toBeInTheDocument();
     });
 
-    it("renderiza AjustesClassic cuando uiVersion === 'classic'", () => {
-      mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "classic", accentColor: "emerald" };
-      renderWithProviders(<Ajustes />);
-      expect(screen.getByRole("heading", { name: "Ajustes" })).toBeInTheDocument();
-      expect(screen.queryByText("01")).toBeNull();
-    });
-
-    it("preserva AjustesClassic cuando appSettings es indefinido", () => {
-      mockState.appSettings = undefined;
-      renderWithProviders(<Ajustes />);
-      expect(screen.queryByText("01")).toBeNull();
-    });
-
-    it("renderiza LoginV2 cuando uiVersion === 'v2'", () => {
-      mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "v2", accentColor: "emerald" };
+    it("renderiza LoginV2", () => {
       renderWithProviders(<Login />);
       expect(screen.getByText(/WARM EDITORIAL WEALTH/i)).toBeInTheDocument();
       expect(screen.getByText(/01 \/ PRIVACIDAD LOCAL-FIRST/i)).toBeInTheDocument();
-    });
-
-    it("renderiza LoginClassic cuando uiVersion === 'classic'", () => {
-      mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "classic", accentColor: "emerald" };
-      renderWithProviders(<Login />);
-      expect(screen.getByText(/Bienvenido de nuevo/i)).toBeInTheDocument();
-      expect(screen.queryByText(/01 \/ PRIVACIDAD LOCAL-FIRST/i)).toBeNull();
-    });
-
-    it("preserva LoginClassic cuando appSettings es indefinido", () => {
-      mockState.appSettings = undefined;
-      renderWithProviders(<Login />);
-      expect(screen.queryByText(/01 \/ PRIVACIDAD LOCAL-FIRST/i)).toBeNull();
     });
   });
 
