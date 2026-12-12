@@ -1,8 +1,7 @@
-import type { ThemeMode, AccentColor, UIVersion } from "./finance";
+import type { ThemeMode, AccentColor } from "./finance";
 
 export interface ThemePrefPayload {
   theme: ThemeMode;
-  uiVersion: UIVersion;
   accentColor: AccentColor;
   highContrast?: boolean;
 }
@@ -15,7 +14,7 @@ const STORAGE_KEY = "fp-theme-pref";
  */
 export function readInitialThemePref(): ThemePrefPayload {
   if (typeof window === "undefined") {
-    return { theme: "system", uiVersion: "v2", accentColor: "emerald" };
+    return { theme: "system", accentColor: "emerald" };
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -26,7 +25,6 @@ export function readInitialThemePref(): ThemePrefPayload {
           parsed.theme === "dark" || parsed.theme === "light" || parsed.theme === "system"
             ? parsed.theme
             : "system",
-        uiVersion: "v2",
         accentColor: parsed.accentColor || "emerald",
         highContrast: Boolean(parsed.highContrast),
       };
@@ -34,7 +32,7 @@ export function readInitialThemePref(): ThemePrefPayload {
   } catch {
     /* ignore parse errors */
   }
-  return { theme: "system", uiVersion: "v2", accentColor: "emerald" };
+  return { theme: "system", accentColor: "emerald" };
 }
 
 /**

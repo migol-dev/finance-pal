@@ -10,7 +10,6 @@ import {
   Settings,
   PlusCircle,
   SunMoon,
-  Sparkles,
 } from "lucide-react";
 import {
   CommandDialog,
@@ -40,7 +39,6 @@ export const CommandPalette = memo(function CommandPalette({
 
   const navigate = useNavigate();
   const toggleTheme = useFinance((s) => s.toggleTheme);
-  const toggleUIVersion = useFinance((s) => s.toggleUIVersion);
   const openQuickTx = useQuickTxModal((s) => s.openQuickTx);
 
   const handleOpenChange = useCallback(
@@ -105,17 +103,6 @@ export const CommandPalette = memo(function CommandPalette({
             </span>
             <span className="flex-1 truncate">Alternar Tema (Claro / Oscuro)</span>
             <CommandShortcut>T</CommandShortcut>
-          </CommandItem>
-
-          <CommandItem
-            onSelect={() => runCommand(toggleUIVersion)}
-            onClick={() => runCommand(toggleUIVersion)}
-          >
-            <span className="size-7 rounded-lg border border-[#E4E0D8]/80 dark:border-white/[0.08] bg-background/80 dark:bg-white/[0.04] flex items-center justify-center shrink-0">
-              <Sparkles className="size-4 text-emerald-500" strokeWidth={1.75} />
-            </span>
-            <span className="flex-1 truncate">Alternar Diseño (Warm Editorial v2 / Clásico)</span>
-            <CommandShortcut>Alt+D</CommandShortcut>
           </CommandItem>
         </CommandGroup>
 

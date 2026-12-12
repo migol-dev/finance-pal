@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { useSystemTheme } from "@/hooks/useSystemTheme";
 import { useFinance } from "@/store/finance-store";
-import { ACCENT_PALETTES } from "@/lib/accent-palette";
+import { getAccentPalette } from "@/lib/accent-palette";
 import {
   Mail,
   Lock,
@@ -85,7 +85,7 @@ export function LoginV2() {
     if (meta) meta.setAttribute("content", resolvedTheme === "dark" ? "#0C0C0B" : "#FAF8F5");
 
     const theme = root.classList.contains("dark") ? "dark" : "light";
-    const p = ACCENT_PALETTES[theme][accentColor];
+    const p = getAccentPalette(theme, accentColor);
     root.style.setProperty("--accent-hue", String(p.hue));
     root.style.setProperty("--accent-saturation", p.saturation);
     root.style.setProperty("--accent-lightness", p.lightness);

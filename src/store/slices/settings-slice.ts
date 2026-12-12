@@ -4,7 +4,6 @@ import {
     UserProfile,
     AppSettings,
     AccentColor,
-    UIVersion,
     NotificationPreferences,
     AccessibilitySettings,
     ChangeLogEntry,
@@ -31,8 +30,6 @@ export interface SettingsSlice {
     toggleTheme: () => void;
     setProfile: (p: Partial<UserProfile>) => void;
     setSyncFiltersToURL: (v: boolean) => void;
-    setUIVersion: (v: UIVersion) => void;
-    toggleUIVersion: () => void;
     setAccentColor: (color: AccentColor) => void;
     setCompactMode: (compact: boolean) => void;
     setGlassEffect: (glass: boolean) => void;
@@ -60,7 +57,6 @@ export const createSettingsSlice: StateCreator<
     theme: initialThemePref.theme,
     profile: { name: '', currency: 'MXN' },
     appSettings: {
-        uiVersion: initialThemePref.uiVersion,
         accentColor: initialThemePref.accentColor,
         compactMode: false,
         glassEffect: true,
@@ -88,16 +84,6 @@ export const createSettingsSlice: StateCreator<
     },
 
     setSyncFiltersToURL: (v) => set({ syncFiltersToURL: v }),
-
-    setUIVersion: (uiVersion) => {
-        set((s) => ({ appSettings: { ...(s.appSettings || {}), uiVersion } }));
-        writeThemePref({ uiVersion });
-    },
-
-    toggleUIVersion: () => {
-        const current = (get().appSettings?.uiVersion ?? 'v2') === 'v2' ? 'classic' : 'v2';
-        get().setUIVersion(current);
-    },
 
     setAccentColor: (color) => {
         set((s) => ({ appSettings: { ...s.appSettings, accentColor: color } }));

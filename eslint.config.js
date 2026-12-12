@@ -43,7 +43,6 @@ export default tseslint.config(
   },
   {
     files: [
-      "src/pages/*Classic.tsx",
       "src/test/**/*.{ts,tsx}",
       "src/**/__tests__/**/*.{ts,tsx}",
       "src/components/ui/**/*.{ts,tsx}",

@@ -680,10 +680,7 @@ export const DEFAULT_ACCESSIBILITY_SETTINGS: AccessibilitySettings = {
   enhancedFocusRing: true,
 };
 
-export type UIVersion = "classic" | "v2";
-
 export interface AppSettings {
-  uiVersion?: UIVersion;
   accentColor: AccentColor;
   compactMode: boolean;
   glassEffect: boolean;
@@ -752,7 +749,6 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  uiVersion: "v2",
   accentColor: "emerald",
   compactMode: false,
   glassEffect: true,
