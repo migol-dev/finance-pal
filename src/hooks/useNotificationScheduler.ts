@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { useFinanceData } from "@/hooks/useFinanceData";
 import {
   scheduleAllNotifications,
@@ -32,7 +32,17 @@ function notifySchedulerListeners() {
 }
 
 export function useNotificationScheduler() {
-  const { goals, fixedItems, transactions, appSettings, isLoading } = useFinanceData();
+  const {
+    goals,
+    fixedItems,
+    transactions,
+    budgets: rawBudgets,
+    accounts: rawAccounts,
+    appSettings,
+    isLoading,
+  } = useFinanceData();
+  const budgets = useMemo(() => rawBudgets ?? [], [rawBudgets]);
+  const accountIds = useMemo(() => (rawAccounts ?? []).map((a) => a.id), [rawAccounts]);
   const notificationPrefs = appSettings.notifications;
 
   const [permissionState, setPermissionState] = useState<NotificationPermissionState>(
@@ -78,13 +88,16 @@ export function useNotificationScheduler() {
         fixedItems,
         notificationPrefs,
         transactions,
+        new Date(),
+        budgets,
+        accountIds,
       );
       sharedState.scheduledCount = list.length;
       notifySchedulerListeners();
     } catch (e) {
       console.warn("[useNotificationScheduler] Failed to schedule notifications:", e);
     }
-  }, [goals, fixedItems, transactions, notificationPrefs, isLoading]);
+  }, [goals, fixedItems, transactions, budgets, accountIds, notificationPrefs, isLoading]);
 
   // 1. Mantener el estado real del permiso sincronizado al iniciar y al recuperar el foco
   useEffect(() => {

@@ -388,6 +388,9 @@ export function sanitizeNotificationPrefs(raw: unknown): NotificationPreferences
         hideAmountsInNotifications: isBool(raw.hideAmountsInNotifications)
             ? raw.hideAmountsInNotifications
             : DEFAULT_NOTIFICATION_PREFS.hideAmountsInNotifications,
+        budgetAlertsEnabled: isBool(raw.budgetAlertsEnabled)
+            ? raw.budgetAlertsEnabled
+            : DEFAULT_NOTIFICATION_PREFS.budgetAlertsEnabled,
     };
 }
 
