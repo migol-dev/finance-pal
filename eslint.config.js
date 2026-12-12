@@ -72,17 +72,6 @@ export default tseslint.config(
     },
   },
   {
-    // Temporary F0 ratchet allowlist — remove in F1.9
-    files: [
-      "src/components/movimientos/MovimientosV2.tsx",
-      "src/components/deudas/DeudasV2.tsx",
-      "src/components/metas/MetasV2.tsx",
-    ],
-    rules: {
-      "max-lines": "off",
-    },
-  },
-  {
     // Temporary F0 ratchet allowlist — remove in F2.6
     files: [
       "src/App.tsx",
