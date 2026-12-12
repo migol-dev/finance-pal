@@ -14,7 +14,7 @@ type SyncMutation = {
 };
 
 const ALLOWED_TABLES = new Set([
-  'accounts', 'transactions', 'fixed_items', 'goals', 'debts', 'debt_payments', 'goal_folders',
+  'accounts', 'transactions', 'fixed_items', 'goals', 'debts', 'debt_payments', 'goal_folders', 'budgets',
 ]);
 
 const MAX_RETRIES = 3;

@@ -254,6 +254,17 @@ export const notificationPreferencesSchema: z.ZodType<NotificationPreferences> =
   budgetAlertsEnabled: z.boolean().optional(),
 }).strict();
 
+export const budgetSchema = z.object({
+  id: z.string().uuid({ message: 'Invalid budget ID format' }),
+  category: z.string().trim().min(1, 'Category required').max(80, 'Category too long'),
+  amount: z.number().positive().finite().max(1e12),
+  period: z.literal('monthly'),
+  alertThresholds: z.array(z.number().int().min(1).max(500)).min(1).max(10),
+  archived: z.boolean(),
+  createdAt: z.string().datetime({ offset: true }),
+  updatedAt: z.string().datetime({ offset: true }),
+}).strict();
+
 export const exportDataSchema = z.object({
   app: z.literal('finance-pal').or(z.literal('migol-finanzas')),
   version: z.number().int().positive(),
@@ -307,6 +318,7 @@ export const validationSchemas = {
   goalFolder: goalFolderSchema,
   debt: debtSchema,
   debtPayment: debtPaymentSchema,
+  budget: budgetSchema,
   changeLogEntry: changeLogEntrySchema,
   userProfile: userProfileSchema,
   notificationPreferences: notificationPreferencesSchema,

@@ -5,6 +5,7 @@ import { createGoalSlice, GoalSlice } from "./slices/goal-slice";
 import { createDebtSlice, DebtSlice } from "./slices/debt-slice";
 import { createFixedSlice, FixedSlice } from "./slices/fixed-slice";
 import { createTransactionSlice, TransactionSlice } from "./slices/transaction-slice";
+import { createBudgetSlice, BudgetSlice } from "./slices/budget-slice";
 import { persist } from "zustand/middleware";
 import { getDueOccurrencesForFixedItem, DEFAULT_NOTIFICATION_PREFS, DEFAULT_ACCESSIBILITY_SETTINGS } from "@/lib/finance";
 import { applyExportPrivacy, resolveExportPrivacy } from "@/lib/export/privacy";
@@ -26,7 +27,7 @@ import {
 export * from "@/lib/sanitizers";
 
 
-interface State extends SettingsSlice, AccountSlice, GoalSlice, DebtSlice, FixedSlice, TransactionSlice {
+interface State extends SettingsSlice, AccountSlice, GoalSlice, DebtSlice, FixedSlice, TransactionSlice, BudgetSlice {
   ensureScheduledTransactions: () => void;
 
   saveReceiptFile: (receiptId: string, dataUrl: string) => Promise<string | undefined>;
@@ -77,6 +78,7 @@ export const useFinance = create<State>()(
         ...createDebtSlice(...a),
         ...createFixedSlice(...a),
         ...createTransactionSlice(...a),
+        ...createBudgetSlice(...a),
         accounts: [
           { id: generateSecureId(), name: "Efectivo", type: "cash", initialBalance: 0, denominations: [] },
           { id: generateSecureId(), name: "Cuenta 1", type: "bank", initialBalance: 0 },

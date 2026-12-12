@@ -78,6 +78,7 @@ describe('Sub-phase 0.3 Local-First Sync & Security Fixes', () => {
       financeKeys.goals(),
       financeKeys.goalFolders(),
       financeKeys.debts(),
+      financeKeys.budgets(),
     ]);
 
     const calledKeys = invalidateSpy.mock.calls.map(([arg]) => arg?.queryKey);
