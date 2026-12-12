@@ -51,7 +51,7 @@ const prioritySchema = z.enum(['low', 'medium', 'high']) satisfies z.ZodEnum<{ [
 const accountTypeSchema = z.enum(['bank', 'cash', 'other']) satisfies z.ZodEnum<{ [K in AccountType]: K }>;
 const transactionTypeSchema = z.enum(['income', 'expense', 'saving', 'transfer']);
 const changeActionSchema = z.enum(['create', 'update', 'delete']) satisfies z.ZodEnum<{ [K in ChangeAction]: K }>;
-const changeEntitySchema = z.enum(['transaction', 'fixed', 'goal', 'debt']) satisfies z.ZodEnum<{ [K in ChangeEntity]: K }>;
+const changeEntitySchema = z.enum(['transaction', 'fixed', 'goal', 'debt', 'budget']) satisfies z.ZodEnum<{ [K in ChangeEntity]: K }>;
 const currencySchema = z.enum(['MXN', 'USD', 'EUR', 'COP', 'ARS', 'CLP', 'PEN', 'BRL']) satisfies z.ZodEnum<{ [K in Currency]: K }>;
 const themeModeSchema = z.enum(['light', 'dark', 'system']) satisfies z.ZodEnum<{ [K in ThemeMode]: K }>;
 
@@ -251,6 +251,7 @@ export const notificationPreferencesSchema: z.ZodType<NotificationPreferences> =
   soundEnabled: z.boolean(),
   vibrationEnabled: z.boolean(),
   hideAmountsInNotifications: z.boolean(),
+  budgetAlertsEnabled: z.boolean().optional(),
 }).strict();
 
 export const exportDataSchema = z.object({

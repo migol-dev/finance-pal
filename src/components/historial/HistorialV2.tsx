@@ -19,6 +19,7 @@ import {
   CalendarClock,
   Target,
   HandCoins,
+  PieChart,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -30,6 +31,7 @@ const ENTITY_CONFIG: Record<
   fixed: { label: "Fijo", icon: CalendarClock },
   goal: { label: "Meta", icon: Target },
   debt: { label: "Deuda", icon: HandCoins },
+  budget: { label: "Presupuesto", icon: PieChart },
 };
 
 const ACTION_CONFIG: Record<

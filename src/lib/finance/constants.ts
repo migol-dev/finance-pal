@@ -149,6 +149,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
   soundEnabled: true,
   vibrationEnabled: true,
   hideAmountsInNotifications: true,
+  budgetAlertsEnabled: true,
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
