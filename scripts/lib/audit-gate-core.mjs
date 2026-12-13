@@ -4,7 +4,7 @@
  */
 
 const CONVENTIONAL_RE =
-  /^(feat|fix|chore|refactor|test|docs|ci|perf|build|style|revert)(\([a-z0-9._/-]+\))?(!)?: .+/;
+  /^(feat|fix|chore|refactor|test|docs|ci|perf|build|style|revert|merge)(\([a-z0-9._/-]+\))?(!)?: .+/;
 
 const EXCLUDED_SECRET_FILES = [
   /\.test\./,

@@ -104,6 +104,8 @@ describe("audit-gate-core", () => {
     const res = validateConventionalCommits([
       "feat(budgets): add model",
       "Merge branch 'x' into y",
+      "merge(f5): integrate release prep",
+      "merge: integrate phase",
       "wip stuff",
     ]);
     expect(res.pass).toBe(false);
