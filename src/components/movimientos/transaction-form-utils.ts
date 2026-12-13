@@ -1,6 +1,10 @@
 import { toast } from "sonner";
 import type { Account, IconRef, PaymentMethod, Transaction } from "@/lib/finance";
-import { getEligibleAccountsForMethod } from "@/lib/payment-method-rules";
+import {
+  getEligibleAccountsForMethod,
+  resolveTransferPaymentMethod,
+  validateTransferAccounts,
+} from "@/lib/payment-method-rules";
 import type { TxType } from "./types";
 
 interface ValidateTransactionInput {
@@ -51,19 +55,18 @@ export function validateAndBuildTransaction(
     input.paymentMethod
   );
 
+  let resolvedMethod = input.paymentMethod;
   if (input.type === "transfer") {
-    if (!input.accountId) {
-      toast.error("Selecciona la cuenta origen");
+    const transferCheck = validateTransferAccounts(
+      input.accounts,
+      input.accountId,
+      input.transferToAccountId
+    );
+    if (!transferCheck.valid) {
+      toast.error(transferCheck.error);
       return null;
     }
-    if (!input.transferToAccountId) {
-      toast.error("Selecciona la cuenta destino");
-      return null;
-    }
-    if (input.accountId === input.transferToAccountId) {
-      toast.error("La cuenta origen y destino no pueden ser la misma");
-      return null;
-    }
+    resolvedMethod = resolveTransferPaymentMethod(transferCheck.from, transferCheck.to);
   } else if (eligibleAccounts.length > 0 && !input.accountId) {
     toast.error("Selecciona una cuenta");
     return null;
@@ -77,10 +80,10 @@ export function validateAndBuildTransaction(
     date: dateObj.toISOString(),
     accountId: input.accountId || undefined,
     transferToAccountId: input.type === "transfer" ? input.transferToAccountId : undefined,
-    paymentMethod: input.paymentMethod,
+    paymentMethod: resolvedMethod,
     note: input.note.trim() || undefined,
     icon: input.icon,
-    ...(input.externalPayee ? { externalPayee: input.externalPayee } : {}),
+    ...(input.type !== "transfer" && input.externalPayee ? { externalPayee: input.externalPayee } : {}),
     receipt: input.receipt,
   };
 }

@@ -77,6 +77,7 @@ export default tseslint.config(
       "src/lib/export/**/*.{ts,tsx}",
       "src/lib/import/**/*.{ts,tsx}",
       "src/components/presupuestos/**/*.{ts,tsx}",
+      "src/components/export/**/*.{ts,tsx}",
     ],
     ignores: ["**/__tests__/**", "**/*.test.*", "**/*.spec.*"],
     rules: {

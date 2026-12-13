@@ -28,16 +28,14 @@ export function computeBalances(accounts: Account[], transactions: Transaction[]
     // Determine origin account: prefer explicit accountId, fall back based on payment method
     const originId = t.accountId ?? getFallbackId(t.paymentMethod);
 
-    // Handle internal transfers specially: debit origin and credit destination
+    // Handle internal transfers specially: debit known origin and credit known destination
     if (t.type === "transfer" || t.transferToAccountId) {
-      if (originId) {
-        map[originId] = (map[originId] ?? 0) - Math.abs(t.amount);
+      if (originId && map[originId] !== undefined) {
+        map[originId] -= Math.abs(t.amount);
       }
-      // credit destination only if it exists among known accounts
       const destId = t.transferToAccountId;
-      const destExists = destId && accounts.some((a) => a.id === destId);
-      if (destExists) {
-        map[destId!] = (map[destId!] ?? 0) + Math.abs(t.amount);
+      if (destId && map[destId] !== undefined) {
+        map[destId] += Math.abs(t.amount);
       }
       continue;
     }

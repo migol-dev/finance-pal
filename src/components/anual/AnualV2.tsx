@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fmt } from "@/lib/finance";
 import { Header } from "@/components/app/Header";
+import { ExportDialog } from "@/components/export/ExportDialog";
 import { ChevronLeft, ChevronRight, Download, PiggyBank, TrendingDown, TrendingUp } from "lucide-react";
 import { useAnualData } from "./hooks/useAnualData";
 import { YoyBadge } from "./YoyBadges";
@@ -14,6 +15,7 @@ import type { AnualTab } from "./types";
 export const AnualV2 = memo(function AnualV2() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<AnualTab>("general");
+  const [exportOpen, setExportOpen] = useState(false);
   const {
     activeYear,
     activeMonth,
@@ -33,7 +35,6 @@ export const AnualV2 = memo(function AnualV2() {
     goalsThisYear,
     debtsYear,
     maxMonthValue,
-    exportCsv,
   } = useAnualData();
 
   const handleSelectMonth = (monthIdx: number) => {
@@ -48,9 +49,9 @@ export const AnualV2 = memo(function AnualV2() {
         subtitle={`Visión macroeconómica y desempeño integral de ${activeYear}`}
         action={
           <button
-            onClick={exportCsv}
+            onClick={() => setExportOpen(true)}
             className="size-11 min-w-[44px] min-h-[44px] rounded-xl bg-white dark:bg-[#141413] border border-[#E4E0D8] dark:border-white/10 flex items-center justify-center text-muted-foreground hover:text-foreground active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2383E2]"
-            aria-label="Exportar CSV"
+            aria-label="Exportar CSV o PDF"
           >
             <Download className="size-4" strokeWidth={1.5} />
           </button>
@@ -232,6 +233,14 @@ export const AnualV2 = memo(function AnualV2() {
           />
         )}
       </div>
+
+      <ExportDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        defaultFormat="csv"
+        defaultScope="annual"
+        annualSummary={{ monthly, totals, savingsRate }}
+      />
     </div>
   );
 });

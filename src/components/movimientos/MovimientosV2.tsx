@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { MONTHS, Transaction, fmt } from "@/lib/finance";
+import { ExportDialog } from "@/components/export/ExportDialog";
 import { Header } from "@/components/app/Header";
 import { MonthSwitcher } from "@/components/app/MonthSwitcher";
 import { ElegantConfirm } from "@/components/app/ElegantConfirm";
@@ -20,7 +22,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
+import { Download, Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
 import { useMovimientosState } from "./hooks/useMovimientosState";
 import { MovimientosToolbar } from "./MovimientosToolbar";
 import { MovimientosList } from "./MovimientosList";
@@ -44,6 +46,7 @@ export function MovimientosV2() {
     removeDebtPayment,
     syncInlineReceipt,
     query,
+    filtered,
     setQuery,
     filter,
     setFilter,
@@ -78,6 +81,7 @@ export function MovimientosV2() {
     handleSelectRow,
     handleOpenNew,
   } = useMovimientosState();
+  const [exportOpen, setExportOpen] = useState(false);
 
   return (
     <div className="min-h-screen pb-24 lg:pb-12 text-foreground font-sans">
@@ -86,6 +90,16 @@ export function MovimientosV2() {
         subtitle={`${MONTHS[activeMonth]} ${activeYear}`}
         action={
           <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setExportOpen(true)}
+              aria-label="Exportar vista"
+              className="h-9 px-2.5 sm:px-3 rounded-lg border-[#E4E0D8] dark:border-white/10 text-xs font-medium flex items-center gap-1.5 shrink-0"
+            >
+              <Download className="size-3.5" strokeWidth={1.75} />
+              <span className="hidden sm:inline">Exportar</span>
+            </Button>
             <Button
               onClick={() => handleOpenNew("expense")}
               className="h-9 px-2.5 sm:px-3.5 rounded-lg bg-primary text-primary-foreground font-medium text-xs shadow-sm hover:opacity-90 active:scale-[0.98] transition-transform duration-100 ease-[cubic-bezier(0.22,1,0.36,1)] flex items-center gap-1.5 shrink-0"
@@ -395,6 +409,13 @@ export function MovimientosV2() {
             toast.success("Movimiento eliminado");
           }
         }}
+      />
+      <ExportDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        defaultFormat="csv"
+        defaultScope="filtered"
+        filteredTransactions={filtered as Transaction[]}
       />
     </div>
   );
