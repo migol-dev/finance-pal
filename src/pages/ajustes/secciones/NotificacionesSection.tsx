@@ -4,7 +4,6 @@ import { useNotificationScheduler } from "@/hooks/useNotificationScheduler";
 import {
   DEFAULT_NOTIFICATION_PREFS,
   NotificationPreferences,
-  NotificationRepeatFrequency,
 } from "@/lib/finance";
 import {
   cancelAllLocalNotifications,
@@ -12,40 +11,24 @@ import {
 } from "@/lib/notifications";
 import { AjustesHeader } from "../AjustesHeader";
 import { SectionProps } from "../types";
+import { NotificacionesGoalsAndBudgetsCard } from "./notificaciones/NotificacionesGoalsAndBudgetsCard";
+import { NotificacionesScheduleCard } from "./notificaciones/NotificacionesScheduleCard";
 import {
   Bell,
   BellRing,
-  Clock,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
-  Target,
   CalendarClock,
   Volume2,
   EyeOff,
-  RotateCcw,
   Plus,
   CheckCircle2,
   AlertTriangle,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-
-const REPEAT_OPTIONS: { value: NotificationRepeatFrequency; label: string }[] = [
-  { value: "daily", label: "Diario" },
-  { value: "every_3_days", label: "Cada 3 días" },
-  { value: "weekly", label: "Semanal" },
-  { value: "once", label: "Solo una vez" },
-];
-
-const TOLERANCE_OPTIONS: { value: number; label: string; desc: string }[] = [
-  { value: 2, label: "Estricto (2%)", desc: "Avisa en cuanto te desvíes ligeramente del plan" },
-  { value: 5, label: "Moderado (5%)", desc: "Balance ideal para metas medianas y largas" },
-  { value: 10, label: "Flexible (10%)", desc: "Solo avisa cuando el atraso sea considerable" },
-];
 
 const PRESET_GOAL_DAYS = [0, 1, 3, 7, 14, 30];
 const PRESET_FIXED_DAYS = [0, 1, 2, 3, 5, 7];
@@ -485,357 +468,32 @@ export const NotificacionesSection = memo(function NotificacionesSection({
             )}
           </div>
 
-          {/* 4. Metas de Ahorro y Seguimiento del Plan */}
-          <div className="rounded-3xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="size-10 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
-                <Target className="size-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-foreground">
-                  Metas de Ahorro: Límites y Ritmo del Plan
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Configura avisos cuando se acerque la fecha límite o cuando vayas atrasado según tu plan
-                </p>
-              </div>
-            </div>
+          {/* 4. Metas de Ahorro y Presupuestos */}
+          <NotificacionesGoalsAndBudgetsCard
+            prefs={prefs}
+            allGoalDayChips={allGoalDayChips}
+            customGoalDay={customGoalDay}
+            onCustomGoalDayChange={setCustomGoalDay}
+            onAddCustomGoalDay={addCustomGoalDay}
+            onToggleGoalDay={toggleGoalDay}
+            onUpdatePref={updatePref}
+            onEnableDefaultGoalDays={() =>
+              setNotificationPrefs({
+                goalDeadlineReminders: true,
+                upcomingDays: [7, 3, 1, 0],
+              })
+            }
+          />
 
-            <div className="border-t border-border/60 pt-4 space-y-4">
-              {/* Cercanía de fecha límite */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium text-sm">Meta próxima a vencer</p>
-                    <p className="text-xs text-muted-foreground">
-                      Avisar cuando se acerque la fecha límite de una meta
-                    </p>
-                  </div>
-                  <Switch
-                    checked={prefs.goalDeadlineReminders}
-                    onCheckedChange={(v) => {
-                      if (v && prefs.upcomingDays.length === 0) {
-                        setNotificationPrefs({
-                          goalDeadlineReminders: true,
-                          upcomingDays: [7, 3, 1, 0],
-                        });
-                      } else {
-                        updatePref("goalDeadlineReminders", v);
-                      }
-                    }}
-                  />
-                </div>
-
-                {prefs.goalDeadlineReminders && (
-                  <>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {allGoalDayChips.map((day) => {
-                        const active = prefs.upcomingDays.includes(day);
-                        return (
-                          <button
-                            key={day}
-                            type="button"
-                            onClick={() => toggleGoalDay(day)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                              active
-                                ? "bg-primary text-primary-foreground shadow-sm"
-                                : "bg-muted text-muted-foreground hover:bg-muted/70"
-                            }`}
-                          >
-                            {formatDayChip(day)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="flex items-center gap-2 pt-1 max-w-xs">
-                      <Input
-                        type="number"
-                        min={0}
-                        max={60}
-                        placeholder="Otro día (0-60)"
-                        value={customGoalDay}
-                        onChange={(e) => setCustomGoalDay(e.target.value)}
-                        className="h-9 rounded-xl text-xs"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={addCustomGoalDay}
-                        className="h-9 rounded-xl text-xs font-semibold shrink-0"
-                      >
-                        <Plus className="size-3.5 mr-1" /> Añadir
-                      </Button>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Atraso según el plan */}
-              <div className="border-t border-border/60 pt-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium text-sm">
-                      Alerta cuando vas atrasado en una meta según el plan
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Compara tu ahorro actual contra el progreso esperado entre la fecha de inicio y la fecha límite
-                    </p>
-                  </div>
-                  <Switch
-                    checked={prefs.behindPaceAlert}
-                    onCheckedChange={(v) => updatePref("behindPaceAlert", v)}
-                  />
-                </div>
-
-                {prefs.behindPaceAlert && (
-                  <div className="rounded-2xl bg-muted/35 p-3.5 space-y-3">
-                    <div className="space-y-1.5">
-                      <p className="text-xs font-bold text-foreground">
-                        ¿Cada cuánto recordar si sigues atrasado?
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {REPEAT_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => updatePref("behindPaceRepeat", opt.value)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                              prefs.behindPaceRepeat === opt.value
-                                ? "bg-primary text-primary-foreground shadow-sm"
-                                : "bg-card text-muted-foreground border border-border/60 hover:bg-muted"
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <p className="text-xs font-bold text-foreground">
-                        Sensibilidad del plan (margen de tolerancia)
-                      </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {TOLERANCE_OPTIONS.map((opt) => {
-                          const active = prefs.behindPaceTolerancePct === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              onClick={() => updatePref("behindPaceTolerancePct", opt.value)}
-                              className={`text-left rounded-xl p-2.5 border transition ${
-                                active
-                                  ? "border-primary bg-primary/10 text-foreground"
-                                  : "border-border/60 bg-card text-muted-foreground hover:bg-muted/60"
-                              }`}
-                            >
-                              <p className="text-xs font-bold">{opt.label}</p>
-                              <p className="text-[11px] opacity-80 mt-0.5">{opt.desc}</p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Meta vencida */}
-              <div className="border-t border-border/60 pt-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium text-sm">Alerta de meta vencida</p>
-                    <p className="text-xs text-muted-foreground">
-                      Notificar si la fecha límite ya pasó y aún falta saldo por ahorrar
-                    </p>
-                  </div>
-                  <Switch
-                    checked={prefs.overdueAlert}
-                    onCheckedChange={(v) => updatePref("overdueAlert", v)}
-                  />
-                </div>
-
-                {prefs.overdueAlert && (
-                  <div className="rounded-2xl bg-muted/35 p-3.5 space-y-1.5">
-                    <p className="text-xs font-bold text-foreground">
-                      Frecuencia de aviso para metas vencidas
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {REPEAT_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => updatePref("overdueRepeat", opt.value)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                            prefs.overdueRepeat === opt.value
-                              ? "bg-primary text-primary-foreground shadow-sm"
-                              : "bg-card text-muted-foreground border border-border/60 hover:bg-muted"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Presupuestos mensuales */}
-              <div className="border-t border-border/60 pt-3.5 flex items-center justify-between gap-3">
-                <div>
-                  <p className="font-medium text-sm">Alertas de presupuestos mensuales (80% y 100%)</p>
-                  <p className="text-xs text-muted-foreground">
-                    Aviso local privado al alcanzar el umbral configurado o superar el límite mensual, sin mostrar montos en pantalla bloqueada
-                  </p>
-                </div>
-                <Switch
-                  checked={prefs.budgetAlertsEnabled ?? true}
-                  onCheckedChange={(v) => updatePref("budgetAlertsEnabled", v)}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 5. Horario Preferido y Horario Silencioso (No Molestar) */}
-          <div className="rounded-3xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="size-10 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
-                <Clock className="size-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-foreground">
-                  Horario de Envío y Modo Silencioso
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Elige a qué hora recibir tus alertas y cuándo posponerlas automáticamente
-                </p>
-              </div>
-            </div>
-
-            <div className="border-t border-border/60 pt-4 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <Label htmlFor="preferred-time-input" className="font-semibold text-sm">
-                    Hora preferida para tus recordatorios diarios
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Hora por defecto en la que se programan las alertas de metas y pagos
-                  </p>
-                </div>
-                <Input
-                  id="preferred-time-input"
-                  type="time"
-                  value={prefs.preferredTime}
-                  onChange={(e) => updatePref("preferredTime", e.target.value)}
-                  className="h-10 w-36 rounded-xl"
-                />
-              </div>
-
-              <div className="border-t border-border/60 pt-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-sm">Activar horario silencioso (No molestar)</p>
-                    <p className="text-xs text-muted-foreground">
-                      Las alertas que caigan en este rango no se pierden: se posponen al finalizar el horario silencioso
-                    </p>
-                  </div>
-                  <Switch
-                    checked={prefs.quietHoursEnabled}
-                    onCheckedChange={(v) => updatePref("quietHoursEnabled", v)}
-                  />
-                </div>
-
-                {prefs.quietHoursEnabled && (
-                  <div className="grid grid-cols-2 gap-3 pt-1">
-                    <div>
-                      <Label className="text-xs">Inicio</Label>
-                      <Input
-                        type="time"
-                        value={prefs.quietHours.start}
-                        onChange={(e) =>
-                          updatePref("quietHours", {
-                            ...prefs.quietHours,
-                            start: e.target.value,
-                          })
-                        }
-                        className="h-10 rounded-xl mt-1"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-xs">Fin</Label>
-                      <Input
-                        type="time"
-                        value={prefs.quietHours.end}
-                        onChange={(e) =>
-                          updatePref("quietHours", {
-                            ...prefs.quietHours,
-                            end: e.target.value,
-                          })
-                        }
-                        className="h-10 rounded-xl mt-1"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Presupuestos mensuales */}
-              <div className="border-t border-border/60 pt-3.5 flex items-center justify-between gap-3">
-                <div>
-                  <p className="font-medium text-sm">Alertas de presupuestos mensuales (80% y 100%)</p>
-                  <p className="text-xs text-muted-foreground">
-                    Aviso local privado al alcanzar el umbral configurado o superar el límite mensual, sin mostrar montos en pantalla bloqueada
-                  </p>
-                </div>
-                <Switch
-                  checked={prefs.budgetAlertsEnabled ?? true}
-                  onCheckedChange={(v) => updatePref("budgetAlertsEnabled", v)}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 6. Diagnóstico y Acciones Rápidas */}
-          <div className="rounded-3xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="font-bold text-sm text-foreground">
-                  Cola autónoma de recordatorios
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Actualmente hay{" "}
-                  <span className="font-bold text-foreground">{scheduledCount}</span>{" "}
-                  {scheduledCount === 1 ? "alerta programada" : "alertas programadas"} según tus metas y conceptos fijos
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <Button
-                type="button"
-                onClick={handleTestNotification}
-                disabled={testing}
-                variant="outline"
-                className="flex-1 h-11 rounded-xl text-xs font-semibold"
-              >
-                <Sparkles className="size-4 mr-2 text-primary" />
-                {testing
-                  ? "Enviando prueba..."
-                  : "Enviar notificación de prueba ahora"}
-              </Button>
-
-              <Button
-                type="button"
-                onClick={handleResetDefaults}
-                variant="ghost"
-                className="h-11 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground"
-              >
-                <RotateCcw className="size-4 mr-2" />
-                Restablecer valores recomendados
-              </Button>
-            </div>
-          </div>
+          {/* 5 & 6. Horario Preferido, Silencioso y Diagnóstico */}
+          <NotificacionesScheduleCard
+            prefs={prefs}
+            scheduledCount={scheduledCount}
+            testing={testing}
+            onUpdatePref={updatePref}
+            onTestNotification={handleTestNotification}
+            onResetDefaults={handleResetDefaults}
+          />
         </>
       )}
     </div>
