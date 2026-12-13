@@ -139,7 +139,7 @@ export interface Debt {
 }
 
 export type ChangeAction = "create" | "update" | "delete";
-export type ChangeEntity = "transaction" | "fixed" | "goal" | "debt";
+export type ChangeEntity = "transaction" | "fixed" | "goal" | "debt" | "budget";
 
 export interface ChangeLogEntry {
   id: string;
@@ -215,6 +215,7 @@ export interface NotificationPreferences {
   soundEnabled: boolean;
   vibrationEnabled: boolean;
   hideAmountsInNotifications: boolean;
+  budgetAlertsEnabled?: boolean;
 }
 
 export interface AppSettings {

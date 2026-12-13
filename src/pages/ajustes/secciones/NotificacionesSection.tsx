@@ -680,6 +680,20 @@ export const NotificacionesSection = memo(function NotificacionesSection({
                   </div>
                 )}
               </div>
+
+              {/* Presupuestos mensuales */}
+              <div className="border-t border-border/60 pt-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-medium text-sm">Alertas de presupuestos mensuales (80% y 100%)</p>
+                  <p className="text-xs text-muted-foreground">
+                    Aviso local privado al alcanzar el umbral configurado o superar el límite mensual, sin mostrar montos en pantalla bloqueada
+                  </p>
+                </div>
+                <Switch
+                  checked={prefs.budgetAlertsEnabled ?? true}
+                  onCheckedChange={(v) => updatePref("budgetAlertsEnabled", v)}
+                />
+              </div>
             </div>
           </div>
 
@@ -764,6 +778,20 @@ export const NotificacionesSection = memo(function NotificacionesSection({
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* Presupuestos mensuales */}
+              <div className="border-t border-border/60 pt-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-medium text-sm">Alertas de presupuestos mensuales (80% y 100%)</p>
+                  <p className="text-xs text-muted-foreground">
+                    Aviso local privado al alcanzar el umbral configurado o superar el límite mensual, sin mostrar montos en pantalla bloqueada
+                  </p>
+                </div>
+                <Switch
+                  checked={prefs.budgetAlertsEnabled ?? true}
+                  onCheckedChange={(v) => updatePref("budgetAlertsEnabled", v)}
+                />
               </div>
             </div>
           </div>

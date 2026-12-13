@@ -16,6 +16,7 @@ import {
   getUpcomingOccurrencesForFixedItem,
 } from "./finance";
 import { sanitizeNotificationPrefs } from "./sanitizers";
+import { computeBudgetNotifications, type Budget } from "./budgets";
 import { toast } from "sonner";
 
 // Re-export obligatorio para mantener compatibilidad con consumidores y tests existentes
@@ -31,6 +32,8 @@ export type NotificationType =
   | "goal_overdue"
   | "goal_behind_pace"
   | "fixed_item_due"
+  | "budget_threshold_warning"
+  | "budget_threshold_exceeded"
   | "new_login";
 
 export interface ScheduledNotification {
@@ -851,6 +854,8 @@ async function executeScheduleAllNotifications(
   rawPrefs: Partial<NotificationPreferences>,
   transactions: Transaction[] = [],
   now: Date = new Date(),
+  budgets: Budget[] = [],
+  accountIds?: ReadonlySet<string> | string[],
 ): Promise<ScheduledNotification[]> {
   await cancelAllLocalNotifications();
 
@@ -867,6 +872,12 @@ async function executeScheduleAllNotifications(
 
   for (const item of fixedItems) {
     allNotifications.push(...computeFixedItemNotifications(item, prefs, transactions, now));
+  }
+
+  if (budgets.length > 0) {
+    allNotifications.push(
+      ...computeBudgetNotifications(budgets, transactions, prefs, now, accountIds),
+    );
   }
 
   const nowMs = now.getTime();
@@ -931,10 +942,22 @@ export async function scheduleAllNotifications(
   rawPrefs: Partial<NotificationPreferences>,
   transactions: Transaction[] = [],
   now: Date = new Date(),
+  budgets: Budget[] = [],
+  accountIds?: ReadonlySet<string> | string[],
 ): Promise<ScheduledNotification[]> {
   const nextRun = scheduleQueuePromise
     .catch(() => {})
-    .then(() => executeScheduleAllNotifications(goals, fixedItems, rawPrefs, transactions, now));
+    .then(() =>
+      executeScheduleAllNotifications(
+        goals,
+        fixedItems,
+        rawPrefs,
+        transactions,
+        now,
+        budgets,
+        accountIds,
+      ),
+    );
   scheduleQueuePromise = nextRun;
   return nextRun;
 }

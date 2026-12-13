@@ -45,7 +45,7 @@ describe("schema-migrations", () => {
       expect(result.success).toBe(true);
       expect(result.migrated).toBe(true);
       expect(result.fromVersion).toBe(5);
-      expect(result.toVersion).toBe(6);
+      expect(result.toVersion).toBe(CURRENT_SCHEMA_VERSION);
       expect(data.appSettings.uiVersion).toBeUndefined();
       expect(data.appSettings.accentColor).toBe("blue");
     });

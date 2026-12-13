@@ -15,6 +15,7 @@ export const CORE_USER_TABLES = [
   'goals',
   'goal_folders',
   'fixed_items',
+  'budgets',
   'debts',
   'accounts',
   'push_subscriptions',

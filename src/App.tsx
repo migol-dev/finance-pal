@@ -22,6 +22,7 @@ const Anual = lazy(() => import("./pages/Anual"));
 const Ajustes = lazy(() => import("./pages/Ajustes"));
 const Deudas = lazy(() => import("./pages/Deudas"));
 const Historial = lazy(() => import("./pages/Historial"));
+const Presupuestos = lazy(() => import("./pages/Presupuestos"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 const Login = lazy(() => import("./pages/Login"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
@@ -108,7 +109,7 @@ function AnimatedRoutes() {
     );
   }
 
-  if (location.pathname === "/404" || !["/", "/movimientos", "/metas", "/deudas", "/anual", "/historial", "/ajustes", "/migracion"].includes(location.pathname)) {
+  if (location.pathname === "/404" || !["/", "/movimientos", "/metas", "/deudas", "/presupuestos", "/anual", "/historial", "/ajustes", "/migracion"].includes(location.pathname)) {
     return (
       <Suspense fallback={<PageSkeleton />}>
         <Routes location={location}>
@@ -127,6 +128,7 @@ function AnimatedRoutes() {
             <Route path="/movimientos" element={<PageFade><Movimientos /></PageFade>} />
             <Route path="/metas" element={<PageFade><Metas /></PageFade>} />
             <Route path="/deudas" element={<PageFade><Deudas /></PageFade>} />
+            <Route path="/presupuestos" element={<PageFade><Presupuestos /></PageFade>} />
             <Route path="/anual" element={<PageFade><Anual /></PageFade>} />
             <Route path="/historial" element={<PageFade><Historial /></PageFade>} />
             <Route path="/ajustes" element={<PageFade><Ajustes /></PageFade>} />

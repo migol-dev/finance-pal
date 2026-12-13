@@ -163,6 +163,19 @@ Lleva un registro claro de préstamos realizados y cobros pendientes:
 
 <br/>
 
+### Presupuestos — Control Mensual por Categoría
+
+Establece límites mensuales por categoría de gasto con seguimiento en tiempo real (`/presupuestos`):
+
+- **Resumen financiero del periodo**: Presupuestado total · Gastado · Disponible · Proyección a fin de mes
+- **Estados visuales y umbrales configurables**: Alerta preventiva configurable (70% / 80% / 90%) y aviso al superar 100%
+- **Exclusión automática de traspasos y ahorros**: Solo los gastos reales del mes en curso cuentan contra el presupuesto (aritmética en céntimos enteros)
+- **Integración en Dashboard y formularios**: Widget resumen con los 3 presupuestos más críticos y `BudgetImpactBadge` reactivo antes de registrar gastos
+- **Sincronización y respaldos**: Soporte offline-first con Supabase RLS (`AAL2`), Realtime, historial de cambios y exportación/importación JSON (esquema v7)
+- **Alertas privadas**: Notificaciones locales mensuales deduplicadas al cruzar umbrales sin exponer montos en pantalla bloqueada
+
+<br/>
+
 ### Vista Anual — Planificación a Largo Plazo
 
 Análisis financiero de todo el año en cuatro pestañas:
@@ -220,7 +233,7 @@ El centro de configuración de Finance Pal:
 
 Cada creación, edición y eliminación queda registrada en un changelog inmutable:
 
-- **Entidades auditadas**: Transacciones · Conceptos fijos · Metas · Deudas
+- **Entidades auditadas**: Transacciones · Conceptos fijos · Metas · Deudas · Presupuestos
 - **Campos de cambio**: Nombre del campo · Valor anterior · Valor nuevo
 - **Timestamp ISO** de cada entrada
 - **Limpieza manual**: Opción para borrar el historial completo desde Ajustes

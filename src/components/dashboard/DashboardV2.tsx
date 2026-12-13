@@ -10,6 +10,7 @@ import { BalanceHeroCard } from "./BalanceHeroCard";
 import { MonthlyStatsGrid } from "./MonthlyStatsGrid";
 import { RecentTransactionsSection } from "./RecentTransactionsSection";
 import { UpcomingAndGoalsSection } from "./UpcomingAndGoalsSection";
+import { BudgetsDashboardWidget } from "@/components/presupuestos/BudgetsDashboardWidget";
 
 export function DashboardV2() {
   const {
@@ -111,6 +112,7 @@ export function DashboardV2() {
             mask={mask}
             onQuickExpense={() => openQuickTx("expense")}
           />
+          <BudgetsDashboardWidget mask={mask} />
         </section>
 
         <UpcomingAndGoalsSection

@@ -7,6 +7,7 @@ import {
   Target,
   BarChart3,
   History,
+  PieChart,
   Settings,
   Sun,
   Moon,
@@ -33,6 +34,7 @@ const PRIMARY_NAV = [
 ];
 
 const SECONDARY_NAV = [
+  { to: "/presupuestos", icon: PieChart, label: "Presupuestos" },
   { to: "/anual", icon: BarChart3, label: "Balance Anual" },
   { to: "/historial", icon: History, label: "Historial" },
 ];

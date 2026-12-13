@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type {
   Account,
+  Budget,
   ChangeLogEntry,
   Debt,
   FixedItem,
@@ -14,6 +15,7 @@ import { isObj, migrateImported } from "@/lib/sanitizers";
 import {
   MAX_ENTITY_COUNTS,
   importAccountSchema,
+  importBudgetSchema,
   importChangeLogEntrySchema,
   importDebtSchema,
   importFixedItemSchema,
@@ -32,6 +34,7 @@ export interface ValidatedImportData {
   goals?: Goal[];
   goalFolders?: GoalFolder[];
   debts?: Debt[];
+  budgets?: Budget[];
   changeLog?: ChangeLogEntry[];
   theme?: ThemeMode;
   profile?: UserProfile;
@@ -48,6 +51,7 @@ const ARRAY_LIMIT_KEYS: Array<keyof typeof MAX_ENTITY_COUNTS> = [
   "goals",
   "goalFolders",
   "debts",
+  "budgets",
   "changeLog",
 ];
 
@@ -118,6 +122,12 @@ function buildValidatedPayload(
     warnings
   );
   const debts = validateArrayWithSchema(raw.debts, importDebtSchema, "deudas", warnings);
+  const budgets = validateArrayWithSchema(
+    raw.budgets,
+    importBudgetSchema,
+    "presupuestos",
+    warnings
+  );
   const changeLog = validateArrayWithSchema(
     raw.changeLog,
     importChangeLogEntrySchema,
@@ -135,6 +145,7 @@ function buildValidatedPayload(
     goals: goals as Goal[] | undefined,
     goalFolders: goalFolders as GoalFolder[] | undefined,
     debts: debts as Debt[] | undefined,
+    budgets: budgets as Budget[] | undefined,
     changeLog: changeLog as ChangeLogEntry[] | undefined,
     theme: themeParsed?.success ? themeParsed.data : undefined,
     profile: profileParsed?.success ? (profileParsed.data as UserProfile) : undefined,
