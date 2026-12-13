@@ -2,6 +2,11 @@ import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { useFinanceData } from "@/hooks/useFinanceData";
 import {
+  buildAnnualSummaryCsv,
+  deliverExportFile,
+  type ExportPrivacyOptions,
+} from "@/lib/export";
+import {
   MONTHS,
   MONTHS_SHORT,
   PAYMENT_METHOD_ICON,
@@ -289,38 +294,20 @@ export function useAnualData() {
     return { lent, collected, outstanding };
   }, [debts, activeYear]);
 
-  const exportCsv = useCallback(() => {
-    const rows = [["Mes", "Ingresos", "Gastos", "Ahorros", "Neto", "Tasa de ahorro %"]];
-    monthly.forEach((m) =>
-      rows.push([
-        m.mes,
-        String(m.Ingresos),
-        String(m.Gastos),
-        String(m.Ahorros),
-        String(m.Neto),
-        String(m.Tasa),
-      ])
-    );
-    rows.push([
-      "TOTAL",
-      String(totals.income),
-      String(totals.expense),
-      String(totals.saving),
-      String(totals.net),
-      String(savingsRate.toFixed(1)),
-    ]);
-    const csv = rows.map((r) => r.join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `resumen-${activeYear}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-    toast.success(`Exportado resumen-${activeYear}.csv`);
-  }, [monthly, totals, savingsRate, activeYear]);
+  const exportCsv = useCallback(
+    async (privacy?: ExportPrivacyOptions) => {
+      const csv = buildAnnualSummaryCsv(monthly, totals, savingsRate, privacy);
+      const filename = `resumen-${activeYear}.csv`;
+      await deliverExportFile({
+        filename,
+        mimeType: "text/csv;charset=utf-8;",
+        content: csv,
+        title: `Resumen anual ${activeYear}`,
+      });
+      toast.success(`Exportado ${filename}`);
+    },
+    [monthly, totals, savingsRate, activeYear]
+  );
 
   const maxMonthValue = useMemo(() => {
     return Math.max(1, ...monthly.map((m) => Math.max(m.Ingresos, m.Gastos, m.Ahorros)));

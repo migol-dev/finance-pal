@@ -48,7 +48,7 @@ export const AnualV2 = memo(function AnualV2() {
         subtitle={`Visión macroeconómica y desempeño integral de ${activeYear}`}
         action={
           <button
-            onClick={exportCsv}
+            onClick={() => void exportCsv()}
             className="size-11 min-w-[44px] min-h-[44px] rounded-xl bg-white dark:bg-[#141413] border border-[#E4E0D8] dark:border-white/10 flex items-center justify-center text-muted-foreground hover:text-foreground active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2383E2]"
             aria-label="Exportar CSV"
           >

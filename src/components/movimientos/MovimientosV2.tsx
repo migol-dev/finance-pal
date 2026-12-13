@@ -20,7 +20,8 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
+import { Download, Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
+import { buildTransactionsCsv, deliverExportFile } from "@/lib/export";
 import { useMovimientosState } from "./hooks/useMovimientosState";
 import { MovimientosToolbar } from "./MovimientosToolbar";
 import { MovimientosList } from "./MovimientosList";
@@ -44,6 +45,7 @@ export function MovimientosV2() {
     removeDebtPayment,
     syncInlineReceipt,
     query,
+    filtered,
     setQuery,
     filter,
     setFilter,
@@ -79,6 +81,18 @@ export function MovimientosV2() {
     handleOpenNew,
   } = useMovimientosState();
 
+  const handleExportView = async () => {
+    const csv = buildTransactionsCsv(filtered as Transaction[], accounts);
+    const filename = `movimientos-${activeYear}-${String(activeMonth + 1).padStart(2, "0")}.csv`;
+    await deliverExportFile({
+      filename,
+      mimeType: "text/csv;charset=utf-8;",
+      content: csv,
+      title: `Movimientos ${MONTHS[activeMonth]} ${activeYear}`,
+    });
+    toast.success(`Exportado ${filename}`);
+  };
+
   return (
     <div className="min-h-screen pb-24 lg:pb-12 text-foreground font-sans">
       <Header
@@ -86,6 +100,16 @@ export function MovimientosV2() {
         subtitle={`${MONTHS[activeMonth]} ${activeYear}`}
         action={
           <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void handleExportView()}
+              aria-label="Exportar vista"
+              className="h-9 px-2.5 sm:px-3 rounded-lg border-[#E4E0D8] dark:border-white/10 text-xs font-medium flex items-center gap-1.5 shrink-0"
+            >
+              <Download className="size-3.5" strokeWidth={1.75} />
+              <span className="hidden sm:inline">Exportar</span>
+            </Button>
             <Button
               onClick={() => handleOpenNew("expense")}
               className="h-9 px-2.5 sm:px-3.5 rounded-lg bg-primary text-primary-foreground font-medium text-xs shadow-sm hover:opacity-90 active:scale-[0.98] transition-transform duration-100 ease-[cubic-bezier(0.22,1,0.36,1)] flex items-center gap-1.5 shrink-0"
