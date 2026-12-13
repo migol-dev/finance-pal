@@ -239,10 +239,11 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
     if (Capacitor.isNativePlatform()) {
       try {
         const result = await Filesystem.writeFile({
-          path: filename,
+          path: `exports/${filename}`,
           data: json,
           directory: Directory.Cache,
           encoding: Encoding.UTF8,
+          recursive: true,
         });
         await Share.share({
           title: "Exportación de datos - Finance Pal",
