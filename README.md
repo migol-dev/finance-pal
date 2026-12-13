@@ -95,8 +95,9 @@ Gestión detallada de cada transacción económica:
 - **Iconos personalizados**: Emoji o foto recortada (crop) por movimiento
 - **Método de pago**: Efectivo · Transferencia · Tarjeta · Otro
 - **Vinculación a cuenta**: Asocia cada movimiento a una cuenta específica
-- **Traspasos internos**: Mueve dinero entre tus propias cuentas sin alterar las estadísticas
+- **Traspasos internos**: Mueve dinero entre cuentas propias desde Movimientos o Registro Rápido sin alterar ingresos, gastos, presupuestos ni tasa de ahorro (validando origen ≠ destino y método efectivo/transferencia)
 - **Transferencia externa con CLABE**: Detalla destinatario, banco y nombre para transferencias bancarias
+- **Exportación CSV / PDF**: Exporta la vista filtrada actual en CSV (RFC 4180, BOM UTF-8, neutralización OWASP de fórmulas) o genera un reporte PDF mensual con opciones de privacidad
 - **Referencia a concepto fijo** (`fixedId`): Vincula automáticamente movimientos generados desde conceptos fijos
 - **Búsqueda y filtros avanzados**:
   - Por texto libre
@@ -188,7 +189,7 @@ Análisis financiero de todo el año en cuatro pestañas:
 | **Metas** | Contribuciones a metas mes a mes |
 
 - **Navegación de año**: Flechas para cambiar de año sin afectar el mes activo global
-- **Exportar CSV**: Descarga la tabla del año actual en formato CSV
+- **Exportar CSV y PDF**: Exporta la tabla del año actual en formato CSV RFC 4180 (BOM UTF-8 y neutralización de fórmulas) o el reporte PDF mensual vía diálogo unificado (`ExportDialog`)
 - **Click en mes**: Navega directamente al mes seleccionado en el resto de la app
 - **Comparativa inter-anual**: Los datos incluyen tanto transacciones reales como proyecciones de conceptos fijos
 
@@ -221,7 +222,7 @@ El centro de configuración de Finance Pal:
   - Avatar personalizado (emoji o foto recortada)
 - **Modo oscuro / claro**: Cambio instantáneo con `next-themes`
 - **Gestión de conceptos fijos**: Alta, edición, eliminación y activar/desactivar
-- **Exportar datos**: JSON granular — elige exactamente qué secciones exportar
+- **Exportar datos y reportes**: Respaldo JSON granular con opciones de privacidad y acceso directo a reportes CSV / PDF (compartidos en Android mediante `FileProvider` restringido a `cache/exports/`)
 - **Importar datos**: Detecta automáticamente qué secciones contiene el archivo
 - **Limpiar recibos huérfanos**: Detecta y elimina archivos de recibos sin transacción asociada
 - **Restablecer todo**: Borrado completo con confirmación doble
