@@ -22,6 +22,4 @@ export const navItems: NavItem[] = [
 
 export const MOBILE_PRIMARY_ROUTES_V2 = ["/", "/movimientos", "/metas", "/deudas"] as const;
 
-export const SWIPE_ROUTES_CLASSIC = ["/", "/movimientos", "/deudas", "/metas", "/ajustes"] as const;
-
-export const MORE_SECONDARY_ROUTES_V2 = ["/anual", "/historial", "/ajustes"] as const;
+export const MORE_SECONDARY_ROUTES_V2 = ["/presupuestos", "/anual", "/historial", "/ajustes"] as const;

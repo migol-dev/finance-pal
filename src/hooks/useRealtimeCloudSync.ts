@@ -13,6 +13,7 @@ const REALTIME_TABLES = [
   'goals',
   'goal_folders',
   'debts',
+  'budgets',
 ] as const;
 
 export const FOCUS_SYNC_COOLDOWN_MS = 15_000;

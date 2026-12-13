@@ -94,3 +94,77 @@ export function buildExternalPayee(input: {
     ...(clabe ? { clabe } : {}),
   };
 }
+
+/**
+ * Filtra cuentas elegibles según el tipo de movimiento y método de pago.
+ */
+export function getEligibleAccountsForMethod(
+  accounts: Account[],
+  type: Transaction["type"],
+  paymentMethod: PaymentMethod
+): Account[] {
+  if (type === "transfer") return accounts;
+  if (paymentMethod === "cash") {
+    return accounts.filter((a) => a.type === "cash");
+  }
+  return accounts.filter((a) => a.type !== "cash");
+}
+
+/**
+ * Resuelve la cuenta predeterminada al cambiar el método de pago en formularios de movimientos.
+ */
+export function resolveAccountForMethod(
+  accounts: Account[],
+  paymentMethod: PaymentMethod,
+  currentAccountId?: string
+): string {
+  const eligible = getEligibleAccountsForMethod(accounts, "expense", paymentMethod);
+  if (currentAccountId && eligible.some((a) => a.id === currentAccountId)) {
+    return currentAccountId;
+  }
+  if (eligible.length === 1) {
+    return eligible[0].id;
+  }
+  return "";
+}
+
+/**
+ * Resuelve el método de pago canónico para un traspaso entre dos cuentas:
+ * si cualquiera de las dos es de efectivo, se trata como movimiento en efectivo ("cash");
+ * en caso contrario, como transferencia bancaria ("transfer").
+ */
+export function resolveTransferPaymentMethod(
+  fromAccount?: Pick<Account, "type"> | null,
+  toAccount?: Pick<Account, "type"> | null
+): PaymentMethod {
+  if (fromAccount?.type === "cash" || toAccount?.type === "cash") {
+    return "cash";
+  }
+  return "transfer";
+}
+
+export type TransferValidationResult =
+  | { valid: true; from: Account; to: Account }
+  | { valid: false; error: string };
+
+/**
+ * Valida las cuentas origen y destino de un traspaso interno.
+ */
+export function validateTransferAccounts(
+  accounts: Account[],
+  fromId?: string,
+  toId?: string
+): TransferValidationResult {
+  const from = fromId ? accounts.find((a) => a.id === fromId) : undefined;
+  if (!from) {
+    return { valid: false, error: "Selecciona una cuenta origen válida" };
+  }
+  const to = toId ? accounts.find((a) => a.id === toId) : undefined;
+  if (!to) {
+    return { valid: false, error: "Selecciona una cuenta destino válida" };
+  }
+  if (from.id === to.id) {
+    return { valid: false, error: "La cuenta origen y destino no pueden ser la misma" };
+  }
+  return { valid: true, from, to };
+}

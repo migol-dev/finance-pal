@@ -1,12 +1,10 @@
 import { ReactNode, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { BottomNav } from "./BottomNav";
-import { DesktopSidebar } from "./DesktopSidebar";
 import { BottomNavV2 } from "./BottomNavV2";
 import { DesktopSidebarV2 } from "./DesktopSidebarV2";
 import { CommandPalette } from "./CommandPalette";
 import { QuickTransactionSheet } from "./QuickTransactionSheet";
-import { MOBILE_PRIMARY_ROUTES_V2, SWIPE_ROUTES_CLASSIC } from "./nav-items";
+import { MOBILE_PRIMARY_ROUTES_V2 } from "./nav-items";
 import { useFinanceData } from "@/hooks/useFinanceData";
 import { useSystemTheme } from "@/hooks/useSystemTheme";
 import { useNotificationScheduler } from "@/hooks/useNotificationScheduler";
@@ -15,12 +13,11 @@ import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { toast } from "sonner";
 import { getAccentPalette, AccentColor } from "@/lib/accent-palette";
-import type { UIVersion } from "@/lib/finance";
 import { isSupabaseEnabled } from "@/lib/supabase";
 
-function applyAccentVars(root: HTMLElement, color: AccentColor, uiVersion: UIVersion = "v2") {
+function applyAccentVars(root: HTMLElement, color: AccentColor) {
   const theme = root.classList.contains("dark") ? "dark" : "light";
-  const p = getAccentPalette(theme, color, uiVersion);
+  const p = getAccentPalette(theme, color);
   root.style.setProperty("--accent-hue", String(p.hue));
   root.style.setProperty("--accent-saturation", p.saturation);
   root.style.setProperty("--accent-lightness", p.lightness);
@@ -64,9 +61,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const compactMode = appSettings.compactMode;
   const glassEffect = appSettings.glassEffect;
   const a11y = appSettings.accessibility;
-  const uiVersion = appSettings.uiVersion ?? "v2";
-  const activeSwipeRoutes: readonly string[] =
-    uiVersion === "v2" ? MOBILE_PRIMARY_ROUTES_V2 : SWIPE_ROUTES_CLASSIC;
+  const activeSwipeRoutes: readonly string[] = MOBILE_PRIMARY_ROUTES_V2;
 
   // Activar motor reactivo autónomo de notificaciones
   useNotificationScheduler();
@@ -90,22 +85,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     if (resolvedTheme === "dark") root.classList.add("dark"); else root.classList.remove("dark");
 
-    root.classList.toggle("ui-v2", uiVersion === "v2");
-    root.classList.toggle("ui-classic", uiVersion === "classic");
+    root.classList.add("ui-v2");
+    root.classList.remove("ui-classic");
 
     root.className.split(" ").filter(c => c.startsWith("accent-")).forEach(c => root.classList.remove(c));
     root.classList.add(`accent-${accentColor}`);
 
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      if (uiVersion === "v2") {
-        meta.setAttribute("content", resolvedTheme === "dark" ? "#0C0C0B" : "#FAF8F5");
-      } else {
-        meta.setAttribute("content", resolvedTheme === "dark" ? "#0a0e1a" : "#ffffff");
-      }
+      meta.setAttribute("content", resolvedTheme === "dark" ? "#0C0C0B" : "#FAF8F5");
     }
-    applyAccentVars(root, accentColor, uiVersion);
-  }, [resolvedTheme, accentColor, uiVersion]);
+    applyAccentVars(root, accentColor);
+  }, [resolvedTheme, accentColor]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -203,7 +194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <div className="lg:flex lg:h-screen lg:overflow-hidden">
-        {uiVersion === "v2" ? <DesktopSidebarV2 /> : <DesktopSidebar />}
+        <DesktopSidebarV2 />
         <main
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
@@ -215,15 +206,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <NotificationPermissionPrompt />
-      {uiVersion === "v2" ? (
-        <>
-          <BottomNavV2 />
-          <CommandPalette />
-          <QuickTransactionSheet />
-        </>
-      ) : (
-        <BottomNav />
-      )}
+      <BottomNavV2 />
+      <CommandPalette />
+      <QuickTransactionSheet />
     </div>
   );
 }

@@ -26,7 +26,7 @@ let mockState = {
   debts: [] as Debt[],
   activeYear: 2026,
   activeMonth: 9, // Octubre (0-indexed: 9 = Octubre)
-  appSettings: { uiVersion: "v2", accentColor: "emerald" } as AppSettings | undefined,
+  appSettings: { accentColor: "emerald" } as AppSettings | undefined,
   syncFiltersToURL: false,
 };
 
@@ -38,7 +38,6 @@ vi.mock("@/hooks/useFinanceData", () => ({
     activeYear: mockState.activeYear,
     activeMonth: mockState.activeMonth,
     appSettings: mockState.appSettings,
-    uiVersion: mockState.appSettings?.uiVersion ?? "v2",
     addTx: mockAddTx,
     updateTx: mockUpdateTx,
     removeTx: mockRemoveTx,
@@ -114,14 +113,13 @@ describe("Sprint 4 — MovimientosV2 & Dual Dispatcher Suite", () => {
       ],
       activeYear: 2026,
       activeMonth: 9, // Octubre
-      appSettings: { ...DEFAULT_APP_SETTINGS, uiVersion: "v2", accentColor: "emerald" },
+      appSettings: { ...DEFAULT_APP_SETTINGS, accentColor: "emerald" },
       syncFiltersToURL: false,
     };
   });
 
-  // 1. Despachador dual
-  it("renderiza MovimientosV2 cuando appSettings.uiVersion es 'v2'", () => {
-    mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "v2" };
+  // 1. Wrapper V2
+  it("renderiza MovimientosV2", () => {
     render(
       <MemoryRouter>
         <Movimientos />
@@ -131,30 +129,6 @@ describe("Sprint 4 — MovimientosV2 & Dual Dispatcher Suite", () => {
     // MovimientosV2 incluye el botón "Nuevo movimiento" y el selector de rango temporal "Mes activo"
     expect(screen.getAllByRole("button", { name: /nuevo movimiento/i }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Mes activo")).toBeInTheDocument();
-  });
-
-  it("renderiza MovimientosClassic cuando appSettings.uiVersion es 'classic'", () => {
-    mockState.appSettings = { ...DEFAULT_APP_SETTINGS, uiVersion: "classic" };
-    render(
-      <MemoryRouter>
-        <Movimientos />
-      </MemoryRouter>
-    );
-
-    // En MovimientosClassic el botón se titula "Nuevo" con icono Plus
-    expect(screen.getByRole("button", { name: /nuevo/i })).toBeInTheDocument();
-    expect(screen.getByText("Todo")).toBeInTheDocument();
-  });
-
-  it("renderiza MovimientosClassic cuando appSettings es undefined (compatibilidad de snapshots)", () => {
-    mockState.appSettings = undefined;
-    render(
-      <MemoryRouter>
-        <Movimientos />
-      </MemoryRouter>
-    );
-
-    expect(screen.getByRole("button", { name: /nuevo/i })).toBeInTheDocument();
   });
 
   // 2. Agrupación por días y subtotales diarios

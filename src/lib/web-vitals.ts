@@ -2,10 +2,8 @@ import { onCLS, onINP, onLCP, onFCP, onTTFB, Metric } from 'web-vitals';
 
 function send(metric: Metric) {
   try {
-    // Default: log to console. Replace with remote endpoint (POST) if desired.
-    // Example: navigator.sendBeacon('/analytics/vitals', JSON.stringify(metric));
-    // Keep payload small and non-blocking.
-    console.info('[web-vitals]', metric.name, metric.value, metric.delta, metric.id);
+    // No console output in production; keep non-blocking telemetry hook point.
+    void metric;
   } catch {
     // ignore
   }

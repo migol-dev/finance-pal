@@ -6,6 +6,7 @@ import { mapFixedItemFromDb } from '@/services/fixedItems.service';
 import { mapGoalFromDb } from '@/services/goals.service';
 import { mapGoalFolderFromDb } from '@/services/goalFolders.service';
 import { mapDebtFromDb } from '@/services/debts.service';
+import { mapBudgetFromDb } from '@/services/budgets.service';
 import { fetchUserSettings, upsertUserSettings } from '@/services/settings.service';
 import type {
   Account,
@@ -14,6 +15,7 @@ import type {
   Goal,
   GoalFolder,
   Debt,
+  Budget,
   ThemeMode,
   UserProfile,
   NotificationPreferences,
@@ -28,6 +30,7 @@ export interface CloudSnapshot {
   goals: Goal[];
   goalFolders: GoalFolder[];
   debts: Debt[];
+  budgets?: Budget[];
 }
 
 // Resultado de settings remotos
@@ -41,6 +44,10 @@ export interface CloudSettings {
 export interface CloudSyncResult {
   /** Número total de registros sincronizados con éxito */
   syncedCount: number;
+  /** Número total de registros obsoletos podados de la nube */
+  prunedCount?: number;
+  /** True si se abortó por detectar estado local vacío frente a datos remotos existentes */
+  abortedEmptyLocal?: boolean;
   /** Errores por entidad (vacío si todo OK) */
   errors: Array<{ entity: string; message: string }>;
 }
@@ -54,9 +61,12 @@ export interface CloudSyncInput {
   goals: Goal[];
   goalFolders: GoalFolder[];
   debts: Debt[];
+  budgets?: Budget[];
   theme: ThemeMode;
   profile: UserProfile;
   notificationPrefs?: NotificationPreferences;
+  /** Debe ser true explícitamente si se desea podar la nube estando todo vacío localmente */
+  forceEmptySync?: boolean;
 }
 
 /**
@@ -74,6 +84,12 @@ export interface CloudSyncInput {
  * ])
  * y aplica los mappers de cada servicio correspondiente.
  */
+function isMissingTableError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  const code = err.code ?? '';
+  return code === '42P01' || code === 'PGRST205' || /does not exist|schema cache/i.test(err.message ?? '');
+}
+
 export async function downloadAllFromCloud(
   userId: string
 ): Promise<CloudSnapshot> {
@@ -84,6 +100,7 @@ export async function downloadAllFromCloud(
     goalsRes,
     debtsRes,
     foldersRes,
+    budgetsRes,
   ] = await Promise.all([
     supabase.from('accounts').select('id, name, type, initial_balance, currency, denominations, clabe, bank, holder_name').eq('user_id', userId).order('created_at', { ascending: true }),
     supabase.from('transactions_safe').select('id, type, category, concept, amount, date, note, icon, payment_method, fixed_id, account_id, transfer_to_account_id, external_payee, receipt').eq('user_id', userId).order('date', { ascending: false }),
@@ -91,11 +108,14 @@ export async function downloadAllFromCloud(
     supabase.from('goals').select('id, name, description, target, saved, emoji, color, deadline, icon, purchase_url, contributions, pinned, folder_id, created_at').eq('user_id', userId).order('created_at', { ascending: false }),
     supabase.from('debts').select('id, person, concept, amount, date, due_date, note, icon, account_id, payments:debt_payments(id, amount, date, note, payment_method, account_id)').eq('user_id', userId).order('created_at', { ascending: false }),
     supabase.from('goal_folders').select('id, name, color, icon, parent_id, "order", created_at').eq('user_id', userId).order('"order"', { ascending: true }),
+    supabase.from('budgets').select('id, category, amount, period, alert_thresholds, archived, created_at, updated_at').eq('user_id', userId).order('created_at', { ascending: true }),
   ]);
 
-  if (accountsRes.error || txRes.error || fixedRes.error || goalsRes.error || debtsRes.error || foldersRes.error) {
+  const budgetsError = isMissingTableError(budgetsRes.error) ? null : budgetsRes.error;
+
+  if (accountsRes.error || txRes.error || fixedRes.error || goalsRes.error || debtsRes.error || foldersRes.error || budgetsError) {
     throw new AppError(ErrorCodes.DB_QUERY_FAILED, 'Error descargando datos masivos', {
-      context: { userId, accounts: accountsRes.error, tx: txRes.error, fixed: fixedRes.error, goals: goalsRes.error, debts: debtsRes.error, folders: foldersRes.error },
+      context: { userId, accounts: accountsRes.error, tx: txRes.error, fixed: fixedRes.error, goals: goalsRes.error, debts: debtsRes.error, folders: foldersRes.error, budgets: budgetsError },
     });
   }
 
@@ -106,25 +126,137 @@ export async function downloadAllFromCloud(
     goals: (goalsRes.data ?? []).map((r: any) => mapGoalFromDb(r)),
     goalFolders: (foldersRes.data ?? []).map((r: any) => mapGoalFolderFromDb(r)),
     debts: (debtsRes.data ?? []).map((r: any) => mapDebtFromDb(r)),
+    budgets: budgetsRes.error ? [] : (budgetsRes.data ?? []).map((r: any) => mapBudgetFromDb(r)),
   };
 }
 
+const PRUNE_ORDER_TABLES = [
+  'debt_payments',
+  'debts',
+  'transactions',
+  'fixed_items',
+  'budgets',
+  'goals',
+  'goal_folders',
+  'accounts',
+] as const;
+
+async function hasRemoteDataForUser(userId: string): Promise<{ hasData: boolean; error?: string }> {
+  const checks = await Promise.all(
+    ['accounts', 'transactions', 'fixed_items', 'goals', 'goal_folders', 'debts', 'budgets'].map(async (table) => {
+      const res = await supabase
+        .from(table)
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId);
+      return { table, res };
+    }),
+  );
+
+  for (const { table, res } of checks) {
+    if (res.error) {
+      if (table === 'budgets' && isMissingTableError(res.error)) continue;
+      return { hasData: false, error: `Error verificando datos remotos en ${table}: ${res.error.message}` };
+    }
+    const count = typeof res.count === 'number' ? res.count : Array.isArray(res.data) ? res.data.length : 0;
+    if (count > 0) {
+      return { hasData: true };
+    }
+  }
+
+  return { hasData: false };
+}
+
+async function pruneStaleTableIds(
+  table: string,
+  userId: string,
+  localIds: Set<string>,
+  errors: Array<{ entity: string; message: string }>,
+): Promise<number> {
+  const { data, error } = await supabase.from(table).select('id').eq('user_id', userId);
+  if (error) {
+    if (table === 'budgets' && isMissingTableError(error)) return 0;
+    errors.push({ entity: `${table}:prune`, message: error.message });
+    return 0;
+  }
+
+  const staleIds = (data ?? [])
+    .map((row: { id?: unknown }) => (typeof row?.id === 'string' ? row.id : ''))
+    .filter((id) => id.length > 0 && !localIds.has(id));
+
+  let pruned = 0;
+  for (let i = 0; i < staleIds.length; i += 100) {
+    const chunk = staleIds.slice(i, i + 100);
+    const { error: delErr } = await supabase
+      .from(table)
+      .delete()
+      .eq('user_id', userId)
+      .in('id', chunk);
+    if (delErr) {
+      errors.push({ entity: `${table}:prune`, message: delErr.message });
+      return pruned;
+    }
+    pruned += chunk.length;
+  }
+
+  return pruned;
+}
+
 /**
- * Sincroniza (delete+insert masivo) todas las entidades del usuario a Supabase.
- * Las transacciones con receipt en base64 deben ser manejadas externamente
- * (el caller debe resolver los uploads a Storage antes de llamar a esta función).
+ * Sincroniza de forma atómica (upsert-then-prune con guardia de estado vacío)
+ * todas las entidades del usuario hacia Supabase.
  *
- * Retorna CloudSyncResult con el conteo de registros sincronizados y errores parciales.
- * NO lanza excepción si hay errores en entidades individuales: los acumula en `errors`.
+ * Fase 1: Upsert en orden seguro por llaves foráneas (parents -> children).
+ * Fase 2: Poda de IDs remotos obsoletos scoped por `user_id`, ejecutada ÚNICAMENTE
+ *         cuando la Fase 1 termina con `errors.length === 0`.
+ * Guardia vacío: Si el snapshot local no contiene entidades y `forceEmptySync` no es true,
+ *         aborta antes de modificar datos cuando existen registros remotos.
  */
 export async function syncAllToCloud(
   input: CloudSyncInput
 ): Promise<CloudSyncResult> {
   let syncedCount = 0;
+  let prunedCount = 0;
   const errors: Array<{ entity: string; message: string }> = [];
   const { userId } = input;
 
-  // Accounts
+  const budgets = input.budgets ?? [];
+  const isLocalEmpty =
+    input.accounts.length === 0 &&
+    input.transactions.length === 0 &&
+    input.fixedItems.length === 0 &&
+    input.goals.length === 0 &&
+    input.goalFolders.length === 0 &&
+    input.debts.length === 0 &&
+    budgets.length === 0;
+
+  if (isLocalEmpty && !input.forceEmptySync) {
+    const remoteCheck = await hasRemoteDataForUser(userId);
+    if (remoteCheck.error) {
+      return {
+        syncedCount: 0,
+        prunedCount: 0,
+        abortedEmptyLocal: true,
+        errors: [{ entity: 'empty_local_guard', message: remoteCheck.error }],
+      };
+    }
+    if (remoteCheck.hasData) {
+      return {
+        syncedCount: 0,
+        prunedCount: 0,
+        abortedEmptyLocal: true,
+        errors: [
+          {
+            entity: 'empty_local_guard',
+            message:
+              'Sincronización abortada: el estado local está vacío mientras existen datos en la nube.',
+          },
+        ],
+      };
+    }
+  }
+
+  // Phase 1: Upsert in FK-safe order (parents first)
+  // 1.1 Accounts
   for (const a of input.accounts) {
     const { error } = await supabase.from('accounts').upsert({
       id: a.id, user_id: userId, name: a.name, type: a.type,
@@ -136,35 +268,17 @@ export async function syncAllToCloud(
     else syncedCount++;
   }
 
-  // Transactions
-  for (const tx of input.transactions) {
-    const { error } = await supabase.from('transactions').upsert({
-      id: tx.id, user_id: userId, type: tx.type, category: tx.category,
-      concept: tx.concept, amount: tx.amount, date: tx.date,
-      note: tx.note, icon: tx.icon, payment_method: tx.paymentMethod,
-      fixed_id: tx.fixedId, account_id: tx.accountId,
-      transfer_to_account_id: tx.transferToAccountId,
-      external_payee: tx.externalPayee, receipt: tx.receipt,
+  // 1.2 Goal Folders (parent of goals.folder_id)
+  for (const f of input.goalFolders) {
+    const { error } = await supabase.from('goal_folders').upsert({
+      id: f.id, user_id: userId, name: f.name, color: f.color,
+      icon: f.icon, parent_id: f.parentId, "order": f.order,
     });
-    if (error) errors.push({ entity: 'transactions', message: error.message });
+    if (error) errors.push({ entity: 'goal_folders', message: error.message });
     else syncedCount++;
   }
 
-  // Fixed Items
-  for (const f of input.fixedItems) {
-    const { error } = await supabase.from('fixed_items').upsert({
-      id: f.id, user_id: userId, type: f.type, category: f.category,
-      concept: f.concept, amount: f.amount, frequency: f.frequency,
-      active: f.active, note: f.note, start_date: f.startDate,
-      end_date: f.endDate, priority: f.priority, pay_day: f.payDay,
-      pay_week_day: f.payWeekDay, icon: f.icon,
-      payment_method: f.paymentMethod, account_id: f.accountId,
-    });
-    if (error) errors.push({ entity: 'fixed_items', message: error.message });
-    else syncedCount++;
-  }
-
-  // Goals
+  // 1.3 Goals
   for (const g of input.goals) {
     const { error } = await supabase.from('goals').upsert({
       id: g.id, user_id: userId, name: g.name, description: g.description ?? null,
@@ -178,17 +292,35 @@ export async function syncAllToCloud(
     else syncedCount++;
   }
 
-  // Goal Folders
-  for (const f of input.goalFolders) {
-    const { error } = await supabase.from('goal_folders').upsert({
-      id: f.id, user_id: userId, name: f.name, color: f.color,
-      icon: f.icon, parent_id: f.parentId, "order": f.order,
+  // 1.4 Fixed Items
+  for (const f of input.fixedItems) {
+    const { error } = await supabase.from('fixed_items').upsert({
+      id: f.id, user_id: userId, type: f.type, category: f.category,
+      concept: f.concept, amount: f.amount, frequency: f.frequency,
+      active: f.active, note: f.note, start_date: f.startDate,
+      end_date: f.endDate, priority: f.priority, pay_day: f.payDay,
+      pay_week_day: f.payWeekDay, icon: f.icon,
+      payment_method: f.paymentMethod, account_id: f.accountId,
     });
-    if (error) errors.push({ entity: 'goal_folders', message: error.message });
+    if (error) errors.push({ entity: 'fixed_items', message: error.message });
     else syncedCount++;
   }
 
-  // Debts
+  // 1.5 Transactions
+  for (const tx of input.transactions) {
+    const { error } = await supabase.from('transactions').upsert({
+      id: tx.id, user_id: userId, type: tx.type, category: tx.category,
+      concept: tx.concept, amount: tx.amount, date: tx.date,
+      note: tx.note, icon: tx.icon, payment_method: tx.paymentMethod,
+      fixed_id: tx.fixedId, account_id: tx.accountId,
+      transfer_to_account_id: tx.transferToAccountId,
+      external_payee: tx.externalPayee, receipt: tx.receipt,
+    });
+    if (error) errors.push({ entity: 'transactions', message: error.message });
+    else syncedCount++;
+  }
+
+  // 1.6 Debts & Debt Payments
   for (const debt of input.debts) {
     const { error: debtErr } = await supabase.from('debts').upsert({
       id: debt.id, user_id: userId, person: debt.person,
@@ -210,7 +342,7 @@ export async function syncAllToCloud(
         if (p.transferToAccountId) pay.transfer_to_account_id = p.transferToAccountId;
         if (p.externalPayee) pay.external_payee = p.externalPayee;
         if (p.receipt && !p.receipt.startsWith('data:')) pay.receipt_url = p.receipt;
-        
+
         const { error: payErr } = await supabase.from('debt_payments').upsert(pay);
         if (payErr) errors.push({ entity: 'debt_payments', message: payErr.message });
         else syncedCount++;
@@ -218,7 +350,22 @@ export async function syncAllToCloud(
     }
   }
 
-  // Settings
+  // 1.6.5 Budgets
+  for (const b of budgets) {
+    const { error } = await supabase.from('budgets').upsert({
+      id: b.id,
+      user_id: userId,
+      category: b.category,
+      amount: b.amount,
+      period: b.period,
+      alert_thresholds: b.alertThresholds,
+      archived: b.archived,
+    });
+    if (error) errors.push({ entity: 'budgets', message: error.message });
+    else syncedCount++;
+  }
+
+  // 1.7 Settings
   try {
     await upsertUserSettings(userId, {
       theme: input.theme,
@@ -229,7 +376,25 @@ export async function syncAllToCloud(
     errors.push({ entity: 'user_settings', message: error?.message ?? 'Error upserting settings' });
   }
 
-  return { syncedCount, errors };
+  // Phase 2: Prune stale remote IDs ONLY if Phase 1 had zero errors
+  if (errors.length === 0) {
+    const localIdsByTable: Record<(typeof PRUNE_ORDER_TABLES)[number], Set<string>> = {
+      debt_payments: new Set(input.debts.flatMap((d) => d.payments.map((p) => p.id))),
+      debts: new Set(input.debts.map((d) => d.id)),
+      transactions: new Set(input.transactions.map((t) => t.id)),
+      fixed_items: new Set(input.fixedItems.map((f) => f.id)),
+      budgets: new Set(budgets.map((b) => b.id)),
+      goals: new Set(input.goals.map((g) => g.id)),
+      goal_folders: new Set(input.goalFolders.map((gf) => gf.id)),
+      accounts: new Set(input.accounts.map((a) => a.id)),
+    };
+
+    for (const table of PRUNE_ORDER_TABLES) {
+      prunedCount += await pruneStaleTableIds(table, userId, localIdsByTable[table], errors);
+    }
+  }
+
+  return { syncedCount, prunedCount, errors };
 }
 
 /**

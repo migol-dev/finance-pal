@@ -20,6 +20,7 @@ export function applyCloudSnapshotToStore(snapshot: CloudSnapshot): void {
     goals: snapshot.goals,
     goalFolders: snapshot.goalFolders,
     debts: snapshot.debts,
+    ...(snapshot.budgets ? { budgets: snapshot.budgets } : {}),
   });
 }
 
@@ -31,7 +32,7 @@ export interface CloudSyncMutations {
   downloadFromCloud: UseMutationResult<CloudSnapshot, Error, void>;
 
   /**
-   * Sube todas las entidades del store Zustand a Supabase (delete+insert masivo).
+   * Sube todas las entidades del store Zustand a Supabase (upsert-then-prune atómico ante errores).
    * Retorna el número de registros sincronizados.
    */
   syncAllToCloud: UseMutationResult<CloudSyncResult, Error, void>;
@@ -77,6 +78,7 @@ export function useCloudSyncMutations(): CloudSyncMutations {
         goals: s.goals,
         goalFolders: s.goalFolders,
         debts: s.debts,
+        budgets: s.budgets,
         theme: s.theme,
         profile: s.profile,
         notificationPrefs: s.appSettings?.notifications,

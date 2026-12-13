@@ -19,8 +19,9 @@ export function isValidRedirectUri(uri: string): boolean {
   try {
     const parsed = new URL(uri);
 
-    // Custom native schemes must match the exact registered callback.
-    if (NATIVE_REDIRECT_URIS.has(uri)) return true;
+    // Custom native schemes must match the exact registered callback path (query params allowed e.g. ?type=recovery).
+    const baseUri = uri.split("?")[0].split("#")[0];
+    if (NATIVE_REDIRECT_URIS.has(baseUri)) return true;
 
     if (parsed.pathname !== "/auth/callback") return false;
 
@@ -71,6 +72,15 @@ export function getValidatedRedirectUri(_provider: "google" | "github"): string 
     throw new Error(`URI de redirección no permitida: ${redirectUri}. Configure VITE_PUBLIC_URL correctamente.`);
   }
   return redirectUri;
+}
+
+export function getPasswordResetRedirectUri(): string {
+  const baseRedirect = getValidatedRedirectUri("google");
+  const recoveryUri = `${baseRedirect}?type=recovery`;
+  if (!isValidRedirectUri(recoveryUri)) {
+    throw new Error("URI de recuperación no permitida");
+  }
+  return recoveryUri;
 }
 
 export function calculatePasswordStrength(password: string): {

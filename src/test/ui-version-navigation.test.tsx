@@ -24,8 +24,7 @@ export const mockAddTransaction = vi.fn().mockResolvedValue(undefined);
 // Mock de useFinanceData
 vi.mock("@/hooks/useFinanceData", () => ({
   useFinanceData: () => ({
-    uiVersion: useFinance.getState()?.appSettings?.uiVersion ?? "v2",
-    appSettings: useFinance.getState()?.appSettings ?? { uiVersion: "v2", accentColor: "emerald" },
+    appSettings: useFinance.getState()?.appSettings ?? { accentColor: "emerald" },
     profile: { name: "Usuario Prueba" },
     accounts: [{ id: "acc-1", name: "Efectivo", type: "cash", balance: 1000 }],
     goals: [],
@@ -47,7 +46,6 @@ describe("Sprint 2 Navigation & AppShell v2 Suite", () => {
     vi.clearAllMocks();
     act(() => {
       useQuickTxModal.getState().closeQuickTx();
-      useFinance.getState().setUIVersion("v2");
     });
   });
 
@@ -152,7 +150,6 @@ describe("Sprint 2 Navigation & AppShell v2 Suite", () => {
 
       expect(screen.getByText("Nuevo Movimiento Rápido")).toBeInTheDocument();
       expect(screen.getByText("Alternar Tema (Claro / Oscuro)")).toBeInTheDocument();
-      expect(screen.getByText("Alternar Diseño (Warm Editorial v2 / Clásico)")).toBeInTheDocument();
 
       const quickItem = screen.getByText("Nuevo Movimiento Rápido");
       act(() => {
@@ -245,12 +242,8 @@ describe("Sprint 2 Navigation & AppShell v2 Suite", () => {
     });
   });
 
-  describe("AppShell Dual Integration", () => {
-    it("renders v2 navigation components when uiVersion is v2", () => {
-      act(() => {
-        useFinance.getState().setUIVersion("v2");
-      });
-
+  describe("AppShell V2 Integration", () => {
+    it("renders v2 navigation components", () => {
       render(
         <MemoryRouter>
           <AppShell>
@@ -264,28 +257,7 @@ describe("Sprint 2 Navigation & AppShell v2 Suite", () => {
       expect(screen.getByLabelText("Navegación lateral de escritorio v2")).toBeInTheDocument();
     });
 
-    it("renders classic navigation components when uiVersion is classic", () => {
-      act(() => {
-        useFinance.getState().setUIVersion("classic");
-      });
-
-      render(
-        <MemoryRouter>
-          <AppShell>
-            <div data-testid="child-content">Hola Mundo Classic</div>
-          </AppShell>
-        </MemoryRouter>
-      );
-
-      expect(screen.getByTestId("child-content")).toBeInTheDocument();
-      expect(screen.queryByLabelText("Navegación principal inferior v2")).not.toBeInTheDocument();
-      expect(screen.queryByLabelText("Navegación lateral de escritorio v2")).not.toBeInTheDocument();
-    });
-
     it("swipes in V2 route order: /movimientos -> /metas -> /deudas (and back)", () => {
-      act(() => {
-        useFinance.getState().setUIVersion("v2");
-      });
 
       function LocationSpy() {
         const location = useLocation();

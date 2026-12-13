@@ -388,10 +388,15 @@ export function sanitizeNotificationPrefs(raw: unknown): NotificationPreferences
         hideAmountsInNotifications: isBool(raw.hideAmountsInNotifications)
             ? raw.hideAmountsInNotifications
             : DEFAULT_NOTIFICATION_PREFS.hideAmountsInNotifications,
+        budgetAlertsEnabled: isBool(raw.budgetAlertsEnabled)
+            ? raw.budgetAlertsEnabled
+            : DEFAULT_NOTIFICATION_PREFS.budgetAlertsEnabled,
     };
 }
 
 /* ─────────────────────────────  Normalizadores de importación  ───────────────────────────── */
+
+const DANGEROUS_IMPORT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 /** Normalize keys from old app: Spanish → English, snake_case → camelCase, and coerce string numbers */
 export function normalizeImportKeys(obj: unknown): unknown {
@@ -414,8 +419,10 @@ export function normalizeImportKeys(obj: unknown): unknown {
     const numericFields = new Set(["amount", "target", "saved", "initialBalance", "value", "count"]);
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(record)) {
+        if (DANGEROUS_IMPORT_KEYS.has(k)) continue;
         const camel = k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
         const mapped = keyMap[camel] ?? keyMap[k] ?? camel;
+        if (DANGEROUS_IMPORT_KEYS.has(mapped)) continue;
         let val: unknown = normalizeImportKeys(v);
         // Coerce string numbers to actual numbers for known numeric fields
         if (numericFields.has(mapped) && typeof val === "string") {

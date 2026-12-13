@@ -1,0 +1,332 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { Account, Goal, fmt, fmtDate } from "@/lib/finance";
+import { resolveIconId } from "@/lib/icon-ids";
+import { normalizeUrl } from "@/pages/metas/types";
+import { IconDisplay } from "@/components/app/IconDisplay";
+import { ExpandableText } from "@/components/app/ExpandableText";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Pencil,
+  Pin,
+  Sparkles,
+  Target,
+  Trash2,
+  X,
+} from "lucide-react";
+import { getGoalProgress, localDateNow } from "./goal-helpers";
+
+interface GoalInspectorContentProps {
+  goal: Goal;
+  accounts: Account[];
+  onClose: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onTogglePin: () => void;
+  onContribute: (amount: number, date: string, accountId?: string) => Promise<void>;
+}
+
+export function GoalInspectorContent({
+  goal,
+  accounts,
+  onClose,
+  onEdit,
+  onDelete,
+  onTogglePin,
+  onContribute,
+}: GoalInspectorContentProps) {
+  const { pct, remaining, completed, pace, milestones } = getGoalProgress(goal);
+  const purchaseUrl = normalizeUrl(goal.purchaseUrl);
+
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(localDateNow());
+  const [accountId, setAccountId] = useState<string | undefined>(accounts[0]?.id);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!accountId && accounts.length > 0) {
+      setAccountId(accounts[0].id);
+    }
+  }, [accounts, accountId]);
+
+  const handleQuickAdd = (delta: number) => {
+    const cur = parseFloat(amount) || 0;
+    setAmount(String(cur + delta));
+  };
+
+  const handleContributeSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const a = parseFloat(amount);
+    if (!a || a <= 0) {
+      toast.error("Ingresa un monto válido para aportar");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await onContribute(a, new Date(`${date}T12:00:00`).toISOString(), accountId || undefined);
+      toast.success(`¡Aportación de ${fmt(a)} registrada!`);
+      setAmount("");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Error al registrar la aportación");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-card p-5 shadow-xs space-y-5">
+      <div className="pb-3 border-b border-[#E4E0D8] dark:border-white/10 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <IconDisplay
+              icon={goal.icon ?? { kind: "icon", value: resolveIconId(goal.emoji, "target") }}
+              size="md"
+            />
+            {purchaseUrl && (
+              <a
+                href={purchaseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline truncate"
+              >
+                <ExternalLink className="size-3" /> Ver producto
+              </a>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              onClick={onTogglePin}
+              className={`size-8 rounded-lg flex items-center justify-center transition ${
+                goal.pinned
+                  ? "bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
+              }`}
+              title={goal.pinned ? "Desfijar meta" : "Fijar meta al inicio"}
+            >
+              <Pin className={`size-3.5 ${goal.pinned ? "fill-primary" : ""}`} />
+            </button>
+            <Button size="sm" variant="outline" onClick={onEdit} className="h-8 text-xs rounded-lg gap-1 px-2.5">
+              <Pencil className="size-3" strokeWidth={1.5} />
+              <span>Editar</span>
+            </Button>
+            <button
+              onClick={onClose}
+              className="size-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition"
+              title="Cerrar panel"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        </div>
+
+        <h3 className="font-display-v2 text-lg sm:text-xl font-bold tracking-tight text-foreground line-clamp-2 break-words leading-snug">
+          {goal.name}
+        </h3>
+      </div>
+
+      {goal.description?.trim() && (
+        <div className="pb-3 border-b border-[#E4E0D8] dark:border-white/10">
+          <ExpandableText
+            text={goal.description}
+            className="text-xs leading-relaxed text-muted-foreground"
+            buttonClassName="text-primary hover:underline"
+          />
+        </div>
+      )}
+
+      <div className="p-4 rounded-xl bg-muted/40 border border-[#E4E0D8]/60 dark:border-white/5 space-y-2">
+        <div className="flex items-baseline justify-between">
+          <span className="text-xs text-muted-foreground font-medium">Ahorrado</span>
+          <span className="text-2xl font-bold font-mono-tabular tracking-tight text-foreground">
+            {fmt(goal.saved)}
+          </span>
+        </div>
+        <div className="h-2 rounded-full bg-muted overflow-hidden">
+          <div
+            style={{ width: `${pct}%` }}
+            className={`h-full rounded-full transition-all duration-500 ${
+              completed ? "bg-emerald-600" : "bg-primary"
+            }`}
+          />
+        </div>
+        <div className="flex justify-between text-[11px] text-muted-foreground pt-1">
+          <span>
+            Objetivo: <span className="font-mono-tabular font-medium text-foreground">{fmt(goal.target)}</span>
+          </span>
+          <span>
+            Falta: <span className="font-mono-tabular font-medium text-foreground">{fmt(remaining)}</span> (
+            {pct.toFixed(0)}%)
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <span className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground flex items-center gap-1.5">
+          <Target className="size-3.5 text-primary" />
+          Hitos del Sueño
+        </span>
+        <div className="grid grid-cols-4 gap-1.5">
+          {milestones.map((m) => (
+            <div
+              key={m.label}
+              className={`p-2 rounded-xl border text-center transition ${
+                m.reached
+                  ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-800 dark:text-emerald-300"
+                  : "bg-muted/20 border-[#E4E0D8]/50 dark:border-white/5 text-muted-foreground"
+              }`}
+            >
+              <div className="flex items-center justify-center gap-1 mb-0.5">
+                <span className="text-xs font-bold font-mono-tabular">{m.label}</span>
+                {m.reached && <CheckCircle2 className="size-2.5 text-emerald-600" />}
+              </div>
+              <span className="text-[10px] font-mono-tabular block truncate">{fmt(m.value)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {pace && (
+        <div className="p-3.5 rounded-xl bg-amber-500/[0.08] border border-amber-500/20 space-y-1.5 text-xs">
+          <div className="flex items-center justify-between text-amber-900 dark:text-amber-200 font-semibold">
+            <span className="flex items-center gap-1">
+              <Clock className="size-3.5" /> Ahorro mensual sugerido
+              <span className="sr-only">Ritmo de Ahorro</span>
+            </span>
+            <span className="font-mono-tabular text-sm">{fmt(pace.perMonth)}/mes</span>
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-amber-800/80 dark:text-amber-300/80">
+            <span>
+              Ahorro semanal sugerido: <span className="font-mono-tabular font-medium">{fmt(pace.perWeek)}</span>
+            </span>
+            <span>
+              Días restantes: <span className="font-mono-tabular font-medium">{pace.days}d</span>
+            </span>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={handleContributeSubmit} className="space-y-3 pt-1">
+        <span className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground flex items-center gap-1">
+          <Sparkles className="size-3.5 text-primary" />
+          Aportación Rápida
+        </span>
+
+        <div className="grid grid-cols-4 gap-1.5">
+          {[100, 250, 500, 1000].map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => handleQuickAdd(d)}
+              className="py-1 px-2 rounded-lg text-xs font-mono-tabular font-semibold border border-[#E4E0D8] dark:border-white/10 bg-muted/30 hover:bg-muted/70 active:scale-95 transition text-foreground"
+            >
+              +{d}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <Label className="text-[11px]">Monto a aportar</Label>
+            <Input
+              type="number"
+              step="any"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="0.00"
+              className="h-9 font-mono-tabular text-sm font-semibold rounded-lg"
+            />
+          </div>
+          <div>
+            <Label className="text-[11px]">Cuenta origen</Label>
+            <Select value={accountId} onValueChange={setAccountId}>
+              <SelectTrigger className="h-9 text-xs rounded-lg">
+                <SelectValue placeholder="Seleccionar" />
+              </SelectTrigger>
+              <SelectContent>
+                {accounts.map((a) => (
+                  <SelectItem key={a.id} value={a.id} className="text-xs">
+                    {a.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="flex gap-2 items-center">
+          <div className="flex-1">
+            <Label className="text-[11px]">Fecha</Label>
+            <Input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="h-9 text-xs rounded-lg"
+            />
+          </div>
+          <div className="flex-1 pt-4">
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full h-9 rounded-lg gradient-primary text-primary-foreground font-medium text-xs border-0 shadow-glow"
+            >
+              {isSubmitting ? "Aportando..." : "Aportar ahora"}
+            </Button>
+          </div>
+        </div>
+      </form>
+
+      <div className="space-y-2 pt-2 border-t border-[#E4E0D8] dark:border-white/10">
+        <span className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground flex items-center justify-between">
+          <span>Aportaciones registradas</span>
+          <span className="font-mono-tabular text-[10px]">{(goal.contributions ?? []).length} aportes</span>
+        </span>
+
+        {!goal.contributions || goal.contributions.length === 0 ? (
+          <p className="text-xs text-muted-foreground text-center py-4 bg-muted/20 rounded-xl">
+            Sin aportaciones registradas aún
+          </p>
+        ) : (
+          <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+            {goal.contributions
+              .slice()
+              .reverse()
+              .map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between p-2.5 rounded-xl bg-muted/30 border border-[#E4E0D8]/40 dark:border-white/5"
+                >
+                  <div>
+                    <p className="text-xs font-bold font-mono-tabular text-foreground">+{fmt(c.amount)}</p>
+                    <p className="text-[10px] text-muted-foreground">{fmtDate(c.date)}</p>
+                  </div>
+                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded-md">
+                    Aporte
+                  </span>
+                </div>
+              ))}
+          </div>
+        )}
+      </div>
+
+      <div className="pt-2 border-t border-[#E4E0D8] dark:border-white/10">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onDelete}
+          className="w-full h-8 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg justify-center"
+        >
+          <Trash2 className="size-3.5 mr-1.5" />
+          <span>Eliminar meta de ahorro</span>
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -369,7 +369,6 @@ export async function decryptData(encryptedB64: string, userId?: string): Promis
         });
         const decrypted = await tryDecrypt(encryptedB64, key);
         if (decrypted !== null) {
-          console.info('Decrypted legacy state; it will be re-encrypted with the v2 pepper key on next save.');
           return decrypted;
         }
       } catch {
@@ -629,7 +628,6 @@ export async function loadReceipt(key: string): Promise<string | undefined> {
       } catch {
         // Migration: if decryption fails, assume it's legacy unencrypted data
         if (typeof stored === 'string' && stored.startsWith('data:')) {
-          console.log(`Migrating unencrypted receipt ${key} to encrypted storage`);
           // Re-encrypt and save back
           try {
             const encrypted = await encryptData(stored);
@@ -801,9 +799,6 @@ export async function migrateReceiptsToEncrypted(): Promise<{ migrated: number; 
           console.error(`Failed to migrate receipt ${key}:`, e);
           errors++;
         }
-      }
-      if (migrated > 0) {
-        console.log(`Migrated ${migrated} receipts to encrypted storage`);
       }
       resolve({ migrated, errors });
     };

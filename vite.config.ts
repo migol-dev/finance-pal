@@ -145,11 +145,11 @@ export default defineConfig(({ mode, command }) => {
       }),
       command === "serve" && createMcpDevPlugin(_env),
       mode === "development" && componentTagger(),
-      // Optimización: Generar reporte visual del bundle (solo producción o con ANALYZE=true)
-      (mode === "production" || process.env.ANALYZE === "true") &&
+      // Optimización: Generar reporte visual del bundle solo bajo demanda (SEC-021 / F9-E: nunca en dist/)
+      process.env.ANALYZE === "true" &&
         visualizer({
           open: false,
-          filename: "dist/stats.html",
+          filename: ".agent/audit/2.4.0/bundle-stats.html",
           gzipSize: true,
           brotliSize: true,
         }),

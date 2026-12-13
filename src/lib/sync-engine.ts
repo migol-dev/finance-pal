@@ -14,7 +14,7 @@ type SyncMutation = {
 };
 
 const ALLOWED_TABLES = new Set([
-  'accounts', 'transactions', 'fixed_items', 'goals', 'debts', 'debt_payments', 'goal_folders',
+  'accounts', 'transactions', 'fixed_items', 'goals', 'debts', 'debt_payments', 'goal_folders', 'budgets',
 ]);
 
 const MAX_RETRIES = 3;
@@ -81,7 +81,7 @@ export async function processSyncQueue(): Promise<void> {
   const rateLimitResult = await rateLimiter.checkLimit(clientId, 'sync');
 
   if (!rateLimitResult.allowed) {
-    logger.warn('Sync rate limited, retry after: ' + rateLimitResult.retryAfter, { clientId });
+    logger.warn('Sync rate limited, retry after: ' + rateLimitResult.retryAfter);
     if (rateLimitResult.retryAfter) {
       setTimeout(() => processSyncQueue(), rateLimitResult.retryAfter * 1000);
     }

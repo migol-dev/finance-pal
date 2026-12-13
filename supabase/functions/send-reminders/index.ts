@@ -42,7 +42,7 @@ const DEFAULT_PREFS = {
   quietHours: { start: "22:00", end: "08:00" },
   soundEnabled: true,
   vibrationEnabled: true,
-  hideAmountsInNotifications: false,
+  hideAmountsInNotifications: true,
 };
 
 function mergePrefs(raw: any) {

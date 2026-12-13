@@ -7,15 +7,22 @@ import {
   Transaction,
   NotificationPreferences,
   NotificationPermissionState,
-  NotificationRepeatFrequency,
-  startOfDay,
-  parseDateLocal,
-  parseGoalDeadline,
-  paceForGoal,
-  statusForGoal,
-  getUpcomingOccurrencesForFixedItem,
 } from "./finance";
 import { sanitizeNotificationPrefs } from "./sanitizers";
+import { computeBudgetNotifications, type Budget } from "./budgets";
+import {
+  ANDROID_CHANNEL_ID,
+  hashCode,
+  type ScheduledNotification,
+} from "./notifications/types";
+import {
+  applyPreferredTimeAndQuietHours,
+  hasNotificationBeenDelivered,
+  isDateInQuietHours,
+  markNotificationDelivered,
+} from "./notifications/delivery-log";
+import { computeGoalNotifications } from "./notifications/goal-alerts";
+import { computeFixedItemNotifications } from "./notifications/fixed-alerts";
 import { toast } from "sonner";
 
 // Re-export obligatorio para mantener compatibilidad con consumidores y tests existentes
@@ -25,29 +32,22 @@ export {
   type NotificationRepeatFrequency,
   DEFAULT_NOTIFICATION_PREFS,
 } from "./finance";
-
-export type NotificationType =
-  | "goal_deadline_upcoming"
-  | "goal_overdue"
-  | "goal_behind_pace"
-  | "fixed_item_due"
-  | "new_login";
-
-export interface ScheduledNotification {
-  id: string;
-  dedupeKey?: string;
-  type: NotificationType;
-  entityId: string;
-  title: string;
-  body: string;
-  scheduledAt: Date;
-  url?: string;
-  payload?: Record<string, unknown>;
-}
-
-export const ANDROID_CHANNEL_ID = "finance_pal_reminders";
-const DELIVERY_LOG_KEY = "finance-pal-notif-delivery-log-v1";
-const DELIVERY_LOG_TTL_MS = 45 * 24 * 60 * 60 * 1000; // 45 días
+export {
+  ANDROID_CHANNEL_ID,
+  hashCode,
+  formatCurrency,
+  type NotificationType,
+  type ScheduledNotification,
+} from "./notifications/types";
+export {
+  hasNotificationBeenDelivered,
+  markNotificationDelivered,
+  clearDeliveredNotificationsLog,
+  isDateInQuietHours,
+  applyPreferredTimeAndQuietHours,
+} from "./notifications/delivery-log";
+export { computeGoalNotifications } from "./notifications/goal-alerts";
+export { computeFixedItemNotifications } from "./notifications/fixed-alerts";
 
 let channelCreated = false;
 
@@ -57,143 +57,6 @@ const webNotificationTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const recentImmediateAndroidIds = new Map<number, number>();
 // Cola de serialización para evitar que dos llamadas concurrentes a scheduleAllNotifications se pisen
 let scheduleQueuePromise: Promise<unknown> = Promise.resolve();
-
-function pad2(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-function toYMD(d: Date): string {
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-}
-
-function parseTimeHHMM(value: string | undefined, fallbackH: number, fallbackM: number): [number, number] {
-  if (!value || typeof value !== "string") return [fallbackH, fallbackM];
-  const m = value.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
-  if (!m) return [fallbackH, fallbackM];
-  return [Number(m[1]), Number(m[2])];
-}
-
-export function hashCode(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash |= 0;
-  }
-  return (hash & 0x7fffffff) || 1;
-}
-
-function generateNotificationId(type: NotificationType, entityId: string, extra?: string): string {
-  const base = `${type}_${entityId}`;
-  return extra ? `${base}_${extra}` : base;
-}
-
-/* ─────────────────────────  Deduplicación Persistente  ───────────────────────── */
-
-function readDeliveryLog(): Record<string, number> {
-  if (typeof window === "undefined" || typeof localStorage === "undefined") return {};
-  try {
-    const raw = localStorage.getItem(DELIVERY_LOG_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return parsed as Record<string, number>;
-  } catch {
-    return {};
-  }
-}
-
-function writeDeliveryLog(log: Record<string, number>, nowMs: number = Date.now()): void {
-  if (typeof window === "undefined" || typeof localStorage === "undefined") return;
-  try {
-    const pruned: Record<string, number> = {};
-    for (const [k, ts] of Object.entries(log)) {
-      if (typeof ts === "number" && Number.isFinite(ts) && nowMs - ts <= DELIVERY_LOG_TTL_MS) {
-        pruned[k] = ts;
-      }
-    }
-    localStorage.setItem(DELIVERY_LOG_KEY, JSON.stringify(pruned));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-export function hasNotificationBeenDelivered(dedupeKey: string): boolean {
-  if (!dedupeKey) return false;
-  const log = readDeliveryLog();
-  const ts = log[dedupeKey];
-  if (typeof ts !== "number" || !Number.isFinite(ts)) return false;
-  return Date.now() - ts <= DELIVERY_LOG_TTL_MS;
-}
-
-export function markNotificationDelivered(dedupeKey: string, deliveredAt: Date = new Date()): void {
-  if (!dedupeKey) return;
-  const log = readDeliveryLog();
-  log[dedupeKey] = deliveredAt.getTime();
-  writeDeliveryLog(log, deliveredAt.getTime());
-}
-
-export function clearDeliveredNotificationsLog(): void {
-  if (typeof window === "undefined" || typeof localStorage === "undefined") return;
-  try {
-    localStorage.removeItem(DELIVERY_LOG_KEY);
-  } catch {
-    // Ignore
-  }
-}
-
-/* ─────────────────────────  Horario Preferido y Silencioso  ───────────────────────── */
-
-export function isDateInQuietHours(date: Date, rawPrefs: Partial<NotificationPreferences>): boolean {
-  const prefs = sanitizeNotificationPrefs(rawPrefs);
-  if (!prefs.quietHoursEnabled) return false;
-
-  const [startH, startM] = parseTimeHHMM(prefs.quietHours.start, 22, 0);
-  const [endH, endM] = parseTimeHHMM(prefs.quietHours.end, 8, 0);
-
-  const startMins = startH * 60 + startM;
-  const endMins = endH * 60 + endM;
-  if (startMins === endMins) return false;
-
-  const currentMins = date.getHours() * 60 + date.getMinutes();
-
-  if (startMins < endMins) {
-    return currentMins >= startMins && currentMins < endMins;
-  }
-  // Cruza medianoche (ej. 22:00 a 08:00)
-  return currentMins >= startMins || currentMins < endMins;
-}
-
-export function applyPreferredTimeAndQuietHours(
-  targetDate: Date,
-  rawPrefs: Partial<NotificationPreferences>,
-  preserveTargetTime: boolean = false,
-): Date {
-  const prefs = sanitizeNotificationPrefs(rawPrefs);
-  const result = new Date(targetDate);
-
-  if (!preserveTargetTime) {
-    const [prefH, prefM] = parseTimeHHMM(prefs.preferredTime, 9, 0);
-    result.setHours(prefH, prefM, 0, 0);
-  }
-
-  if (!isDateInQuietHours(result, prefs)) {
-    return result;
-  }
-
-  const [startH, startM] = parseTimeHHMM(prefs.quietHours.start, 22, 0);
-  const [endH, endM] = parseTimeHHMM(prefs.quietHours.end, 8, 0);
-  const startMins = startH * 60 + startM;
-  const endMins = endH * 60 + endM;
-  const currentMins = result.getHours() * 60 + result.getMinutes();
-
-  if (startMins > endMins && currentMins >= startMins) {
-    // Está en el tramo nocturno antes de medianoche -> posponer a endH:endM del día siguiente
-    result.setDate(result.getDate() + 1);
-  }
-  result.setHours(endH, endM, 0, 0);
-  return result;
-}
 
 /* ─────────────────────────  Permisos y Canales (Web + Android)  ───────────────────────── */
 
@@ -248,7 +111,11 @@ export async function requestNotificationPermissions(
       try {
         const perm = await Notification.requestPermission();
         if (perm === "granted" && pushEnabled) {
-          import("./web-push").then((m) => m.subscribeToWebPush()).catch(console.warn);
+          import("./web-push")
+            .then((m) => m.subscribeToWebPush())
+            .catch((err) => {
+              console.warn("[Notifications] Web Push subscription skipped:", err instanceof Error ? err.message : "unknown_error");
+            });
         }
         return {
           display: perm === "granted" ? "granted" : perm === "denied" ? "denied" : "prompt",
@@ -592,252 +459,6 @@ export async function sendTestNotification(
   throw new Error("Este navegador no soporta notificaciones del sistema");
 }
 
-/* ─────────────────────────  Cálculo de Alertas de Metas  ───────────────────────── */
-
-function buildRepeatWindowKey(repeat: NotificationRepeatFrequency, today: Date): string {
-  const dayMs = startOfDay(today).getTime();
-  switch (repeat) {
-    case "once":
-      return "once";
-    case "daily":
-      return toYMD(today);
-    case "every_3_days":
-      return `d3_${Math.floor(dayMs / (86400000 * 3))}`;
-    case "weekly":
-    default:
-      return `w_${Math.floor(dayMs / (86400000 * 7))}`;
-  }
-}
-
-export function computeGoalNotifications(
-  goal: Goal,
-  rawPrefs: Partial<NotificationPreferences>,
-  now: Date = new Date(),
-): ScheduledNotification[] {
-  const prefs = sanitizeNotificationPrefs(rawPrefs);
-  if (!prefs.enabled || (!prefs.localEnabled && !prefs.inAppToastEnabled)) return [];
-  if (!goal || !goal.deadline) return [];
-  if (goal.saved >= goal.target) return [];
-
-  const deadline = parseGoalDeadline(goal.deadline) ?? parseDateLocal(goal.deadline);
-  if (!deadline || isNaN(deadline.getTime())) return [];
-
-  const notifications: ScheduledNotification[] = [];
-  const today = startOfDay(now);
-  const dlDay = startOfDay(deadline);
-  const pace = paceForGoal(goal, now);
-  const status = statusForGoal(goal, prefs.behindPaceTolerancePct, now);
-  const remaining = Math.max(0, goal.target - goal.saved);
-  const fmtAmt = (n: number) => (prefs.hideAmountsInNotifications ? "$•••" : formatCurrency(n));
-
-  // 1. Cercanía de fecha límite (upcomingDays, incluyendo 0 = hoy)
-  if (prefs.goalDeadlineReminders && prefs.upcomingDays.length > 0 && !pace?.overdue) {
-    for (const daysBefore of prefs.upcomingDays) {
-      const targetDay = new Date(
-        dlDay.getFullYear(),
-        dlDay.getMonth(),
-        dlDay.getDate() - daysBefore,
-        12,
-        0,
-        0,
-      );
-      if (startOfDay(targetDay) >= today) {
-        const scheduledAt = applyPreferredTimeAndQuietHours(targetDay, prefs);
-        const id = generateNotificationId("goal_deadline_upcoming", goal.id, `${daysBefore}d`);
-        const dedupeKey = `${id}_${toYMD(targetDay)}`;
-        const whenLabel =
-          daysBefore === 0
-            ? "vence hoy"
-            : daysBefore === 1
-              ? "vence mañana"
-              : `Faltan ${daysBefore} días para tu meta`;
-
-        const body =
-          daysBefore <= 1
-            ? `Tu meta "${goal.name}" ${whenLabel}. Te faltan ${fmtAmt(remaining)} para completarla.`
-            : `${whenLabel}. Te faltan ${fmtAmt(remaining)} para completar "${goal.name}".`;
-
-        notifications.push({
-          id,
-          dedupeKey,
-          type: "goal_deadline_upcoming",
-          entityId: goal.id,
-          title: `Meta: ${goal.name}`,
-          body,
-          scheduledAt,
-          url: "/metas",
-          payload: { goalId: goal.id, daysBefore },
-        });
-      }
-    }
-  }
-
-  // 2. Meta vencida (overdueAlert + overdueRepeat)
-  if (prefs.overdueAlert && pace?.overdue && goal.saved < goal.target) {
-    const winKey = buildRepeatWindowKey(prefs.overdueRepeat, today);
-    const id = generateNotificationId("goal_overdue", goal.id);
-    const dedupeKey = `${id}_${winKey}`;
-    if (!hasNotificationBeenDelivered(dedupeKey)) {
-      const scheduledAt = applyPreferredTimeAndQuietHours(today, prefs);
-      notifications.push({
-        id,
-        dedupeKey,
-        type: "goal_overdue",
-        entityId: goal.id,
-        title: `Meta vencida: ${goal.name}`,
-        body: `La fecha límite pasó. Te faltan ${fmtAmt(remaining)} para completar la meta.`,
-        scheduledAt,
-        url: "/metas",
-        payload: { goalId: goal.id, repeat: prefs.overdueRepeat },
-      });
-    }
-  }
-
-  // 3. Atraso según el plan lineal (behindPaceAlert + behindPaceRepeat + behindPaceTolerancePct)
-  if (prefs.behindPaceAlert && !pace?.overdue && status?.kind === "behind" && pace) {
-    const winKey = buildRepeatWindowKey(prefs.behindPaceRepeat, today);
-    const id = generateNotificationId("goal_behind_pace", goal.id);
-    const dedupeKey = `${id}_${winKey}`;
-    if (!hasNotificationBeenDelivered(dedupeKey)) {
-      const scheduledAt = applyPreferredTimeAndQuietHours(today, prefs);
-      const deficit = Math.max(0, Math.round(status.ideal - status.actual));
-      const perDayAmt = fmtAmt(Math.ceil(pace.perDay));
-      notifications.push({
-        id,
-        dedupeKey,
-        type: "goal_behind_pace",
-        entityId: goal.id,
-        title: `Te estás atrasando: ${goal.name}`,
-        body: `Vas ${fmtAmt(deficit)} por debajo del plan. Necesitas ahorrar ${perDayAmt}/día para llegar a tiempo.`,
-        scheduledAt,
-        url: "/metas",
-        payload: {
-          goalId: goal.id,
-          deficit,
-          perDay: pace.perDay,
-          repeat: prefs.behindPaceRepeat,
-        },
-      });
-    }
-  }
-
-  return notifications;
-}
-
-/* ─────────────────────────  Cálculo de Conceptos Fijos / Recurrentes  ───────────────────────── */
-
-export function computeFixedItemNotifications(
-  item: FixedItem,
-  rawPrefs: Partial<NotificationPreferences>,
-  transactions: Transaction[] = [],
-  now: Date = new Date(),
-): ScheduledNotification[] {
-  const prefs = sanitizeNotificationPrefs(rawPrefs);
-  if (!prefs.enabled || (!prefs.localEnabled && !prefs.inAppToastEnabled) || !prefs.fixedItemReminders) {
-    return [];
-  }
-  if (!item || !item.active) return [];
-
-  // Filtrar por tipo configurado por el usuario
-  if (
-    (item.type === "expense_fixed" || item.type === "expense_variable") &&
-    !prefs.notifyFixedExpenses
-  ) {
-    return [];
-  }
-  if (item.type === "income_fixed" && !prefs.notifyFixedIncomes) {
-    return [];
-  }
-  if (item.type === "saving_fixed" && !prefs.notifyFixedSavings) {
-    return [];
-  }
-
-  const today = startOfDay(now);
-  const maxDaysBefore =
-    prefs.fixedUpcomingDays.length > 0 ? Math.max(0, ...prefs.fixedUpcomingDays) : 0;
-  const minOccurrences =
-    item.frequency === "weekly"
-      ? Math.max(2, Math.ceil(maxDaysBefore / 7) + 2)
-      : item.frequency === "biweekly"
-        ? Math.max(2, Math.ceil(maxDaysBefore / 14) + 2)
-        : Math.max(2, Math.ceil(maxDaysBefore / 28) + 2);
-
-  const occurrences = getUpcomingOccurrencesForFixedItem(
-    item,
-    transactions,
-    now,
-    minOccurrences,
-  );
-  if (occurrences.length === 0) return [];
-
-  const fmtAmt = (n: number) => (prefs.hideAmountsInNotifications ? "$•••" : formatCurrency(n));
-  const kindLabel =
-    item.type === "income_fixed"
-      ? "Ingreso"
-      : item.type === "saving_fixed"
-        ? "Ahorro"
-        : "Gasto";
-
-  const titlePrefix =
-    item.type === "income_fixed"
-      ? "Ingreso próximo"
-      : item.type === "saving_fixed"
-        ? "Ahorro programado"
-        : "Pago próximo";
-
-  const notifications: ScheduledNotification[] = [];
-
-  for (const occ of occurrences) {
-    // Si ya fue registrado manualmente, omitir esa ocurrencia pero conservar el siguiente ciclo
-    if (occ.alreadyRecorded && prefs.skipIfAlreadyRecorded && !occ.autoRecordedToday) {
-      continue;
-    }
-
-    for (const daysBefore of prefs.fixedUpcomingDays) {
-      const triggerDay = new Date(
-        occ.dueDate.getFullYear(),
-        occ.dueDate.getMonth(),
-        occ.dueDate.getDate() - daysBefore,
-        12,
-        0,
-        0,
-      );
-      if (startOfDay(triggerDay) < today) {
-        continue;
-      }
-
-      const scheduledAt = applyPreferredTimeAndQuietHours(triggerDay, prefs);
-      const id = generateNotificationId("fixed_item_due", item.id, `${occ.dueISO}_${daysBefore}d`);
-      const dedupeKey = id;
-      const whenLabel =
-        daysBefore === 0
-          ? "hoy"
-          : daysBefore === 1
-            ? "mañana"
-            : `en ${daysBefore} días`;
-
-      notifications.push({
-        id,
-        dedupeKey,
-        type: "fixed_item_due",
-        entityId: item.id,
-        title: `${titlePrefix}: ${item.concept}`,
-        body: `${kindLabel} de ${fmtAmt(item.amount)} ${whenLabel}.`,
-        scheduledAt,
-        url: "/ajustes?seccion=fijos",
-        payload: {
-          fixedItemId: item.id,
-          dueISO: occ.dueISO,
-          daysBefore,
-          frequency: item.frequency,
-        },
-      });
-    }
-  }
-
-  return notifications;
-}
-
 /* ─────────────────────────  Orquestador Principal  ───────────────────────── */
 
 async function executeScheduleAllNotifications(
@@ -846,6 +467,8 @@ async function executeScheduleAllNotifications(
   rawPrefs: Partial<NotificationPreferences>,
   transactions: Transaction[] = [],
   now: Date = new Date(),
+  budgets: Budget[] = [],
+  accountIds?: ReadonlySet<string> | string[],
 ): Promise<ScheduledNotification[]> {
   await cancelAllLocalNotifications();
 
@@ -862,6 +485,12 @@ async function executeScheduleAllNotifications(
 
   for (const item of fixedItems) {
     allNotifications.push(...computeFixedItemNotifications(item, prefs, transactions, now));
+  }
+
+  if (budgets.length > 0) {
+    allNotifications.push(
+      ...computeBudgetNotifications(budgets, transactions, prefs, now, accountIds),
+    );
   }
 
   const nowMs = now.getTime();
@@ -926,18 +555,22 @@ export async function scheduleAllNotifications(
   rawPrefs: Partial<NotificationPreferences>,
   transactions: Transaction[] = [],
   now: Date = new Date(),
+  budgets: Budget[] = [],
+  accountIds?: ReadonlySet<string> | string[],
 ): Promise<ScheduledNotification[]> {
   const nextRun = scheduleQueuePromise
     .catch(() => {})
-    .then(() => executeScheduleAllNotifications(goals, fixedItems, rawPrefs, transactions, now));
+    .then(() =>
+      executeScheduleAllNotifications(
+        goals,
+        fixedItems,
+        rawPrefs,
+        transactions,
+        now,
+        budgets,
+        accountIds,
+      ),
+    );
   scheduleQueuePromise = nextRun;
   return nextRun;
-}
-
-export function formatCurrency(n: number): string {
-  return n.toLocaleString("es-MX", {
-    style: "currency",
-    currency: "MXN",
-    maximumFractionDigits: 0,
-  });
 }

@@ -25,7 +25,7 @@ let mockState = {
   activeYear: 2026,
   activeMonth: 9, // Octubre
   profile: { name: "Valeria Gómez" },
-  appSettings: { uiVersion: "v2", accentColor: "emerald" },
+  appSettings: { accentColor: "emerald" },
 };
 
 vi.mock("@/hooks/useFinanceData", () => ({
@@ -39,7 +39,6 @@ vi.mock("@/hooks/useFinanceData", () => ({
     activeMonth: mockState.activeMonth,
     profile: mockState.profile,
     appSettings: mockState.appSettings,
-    uiVersion: mockState.appSettings?.uiVersion ?? "v2",
     ensureScheduledTransactions: mockEnsureScheduledTransactions,
     setActive: vi.fn(),
   }),
@@ -139,14 +138,12 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
       activeYear: 2026,
       activeMonth: 9, // Octubre
       profile: { name: "Valeria Gómez" },
-      appSettings: { uiVersion: "v2", accentColor: "emerald" },
+      appSettings: { accentColor: "emerald" },
     };
   });
 
-  describe("Despachador Dual en Dashboard.tsx", () => {
-    it("renderiza DashboardV2 cuando uiVersion es 'v2'", () => {
-      mockState.appSettings.uiVersion = "v2";
-
+  describe("Dashboard.tsx V2 wrapper", () => {
+    it("renderiza DashboardV2", () => {
       render(
         <MemoryRouter>
           <Dashboard />
@@ -159,35 +156,6 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
       expect(screen.getByText("Movimientos Recientes")).toBeInTheDocument();
       expect(screen.getByText("v2")).toBeInTheDocument();
       expect(screen.getByText("Hola, Valeria")).toBeInTheDocument();
-    });
-
-    it("renderiza DashboardClassic cuando uiVersion es 'classic'", () => {
-      mockState.appSettings.uiVersion = "classic";
-
-      render(
-        <MemoryRouter>
-          <Dashboard />
-        </MemoryRouter>
-      );
-
-      // Debe contener elementos del Dashboard clásico
-      expect(screen.getByText("Neto acumulado")).toBeInTheDocument();
-      expect(screen.getByText("Tasa de ahorro")).toBeInTheDocument();
-      expect(screen.queryByText("Patrimonio Neto Total")).not.toBeInTheDocument();
-    });
-
-    it("preserva DashboardClassic si appSettings es undefined (compatibilidad de snapshots)", () => {
-      // @ts-expect-error simulación de mock sin appSettings
-      mockState.appSettings = undefined;
-
-      render(
-        <MemoryRouter>
-          <Dashboard />
-        </MemoryRouter>
-      );
-
-      expect(screen.getByText("Neto acumulado")).toBeInTheDocument();
-      expect(screen.queryByText("Patrimonio Neto Total")).not.toBeInTheDocument();
     });
   });
 

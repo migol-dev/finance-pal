@@ -23,6 +23,7 @@ type AuditAction =
   | 'auth.mfa_verified'
   | 'auth.password_changed' 
   | 'auth.email_changed'
+  | 'auth.account_deleted'
   | 'data.export'
   | 'data.import'
   | 'data.delete_all'
@@ -379,6 +380,9 @@ export const audit = {
   
   emailChanged: (userId: string, details: Record<string, unknown> = {}) => 
     logAudit({ userId, action: 'auth.email_changed', resource: 'credentials', details }),
+
+  accountDeleted: (userId: string, details: Record<string, unknown> = {}) =>
+    logAudit({ userId, action: 'auth.account_deleted', resource: 'account', details }),
   
   dataExported: (userId: string, scopes: string[], details: Record<string, unknown> = {}) => 
     logAudit({ userId, action: 'data.export', resource: 'export', details: { scopes, ...details } }),

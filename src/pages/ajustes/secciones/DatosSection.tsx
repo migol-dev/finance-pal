@@ -15,8 +15,10 @@ import { isSupabaseEnabled, setSyncEnabled } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { showUserError } from "@/lib/app-error";
+import { MAX_IMPORT_BYTES, safeParseImportJson } from "@/lib/import";
 import { audit } from "@/lib/audit-logger";
 import { ElegantConfirm } from "@/components/app/ElegantConfirm";
+import { ExportDialog } from "@/components/export/ExportDialog";
 
 const SCOPE_LABELS: { key: keyof Required<ExportScopes>; label: string; desc: string }[] = [
   { key: "accounts", label: "Cuentas", desc: "Bancos, efectivo y otros" },
@@ -24,9 +26,21 @@ const SCOPE_LABELS: { key: keyof Required<ExportScopes>; label: string; desc: st
   { key: "transactions", label: "Movimientos", desc: "Todos los registros del día a día" },
   { key: "goals", label: "Metas", desc: "Incluye aportes, link y fecha" },
   { key: "debts", label: "Deudas", desc: "Personas, montos y abonos" },
+  { key: "budgets", label: "Presupuestos", desc: "Límites mensuales por categoría" },
   { key: "changeLog", label: "Historial", desc: "Bitácora de ediciones" },
   { key: "profile", label: "Perfil", desc: "Nombre, foto, moneda" },
   { key: "theme", label: "Apariencia", desc: "Tema claro u oscuro" },
+];
+
+const PRIVACY_LABELS: {
+  key: "excludeEmail" | "excludeBankDetails" | "excludeReceipts" | "anonymizeSensitiveFields";
+  label: string;
+  desc: string;
+}[] = [
+  { key: "excludeEmail", label: "Omitir correo electrónico", desc: "Protege tu dirección de email en el archivo" },
+  { key: "excludeBankDetails", label: "Omitir datos bancarios", desc: "Excluye CLABE, banco, titular y beneficiarios" },
+  { key: "excludeReceipts", label: "Omitir comprobantes adjuntos", desc: "Reduce el tamaño y evita incluir imágenes de recibos" },
+  { key: "anonymizeSensitiveFields", label: "Anonimizar cuentas, contactos y notas", desc: "Reemplaza nombres propios por alias genéricos y elimina notas" },
 ];
 
 function ScopePicker({
@@ -35,15 +49,17 @@ function ScopePicker({
   confirmLabel,
   confirmIcon,
   destructive,
+  mode = "import",
 }: {
   available: Required<ExportScopes>;
   onConfirm: (scopes: ExportScopes) => void;
   confirmLabel: string;
   confirmIcon?: React.ReactNode;
   destructive?: boolean;
+  mode?: "export" | "import";
 }) {
   const [scopes, setScopes] = useState<Required<ExportScopes>>(() => ({ ...available }));
-  const allOn = Object.values(scopes).every(Boolean);
+  const allOn = SCOPE_LABELS.every(({ key }) => !available[key] || Boolean(scopes[key]));
   const toggle = (k: keyof ExportScopes) => setScopes((s) => ({ ...s, [k]: !s[k] }));
   const setAll = (v: boolean) =>
     setScopes((s) => {
@@ -53,7 +69,7 @@ function ScopePicker({
       });
       return next;
     });
-  const someSelected = Object.entries(scopes).some(([k, v]) => v && (available as any)[k]);
+  const someSelected = SCOPE_LABELS.some(({ key }) => Boolean(available[key]) && Boolean(scopes[key]));
 
   return (
     <div className="space-y-3">
@@ -81,6 +97,35 @@ function ScopePicker({
             </label>
           );
         })}
+        {mode === "export" && (
+          <div className="pt-2 space-y-1.5 border-t border-border/70">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-1 pt-1">
+              Privacidad del respaldo
+            </p>
+            {PRIVACY_LABELS.map(({ key, label, desc }) => {
+              const checked = Boolean(scopes[key]);
+              return (
+                <label
+                  key={key}
+                  className={`flex items-start gap-3 rounded-2xl border p-3 transition cursor-pointer ${
+                    checked ? "border-primary/50 bg-primary/5" : "border-border bg-card hover:bg-muted/40"
+                  }`}
+                >
+                  <Checkbox
+                    checked={checked}
+                    onCheckedChange={() => toggle(key)}
+                    aria-label={label}
+                    className="mt-0.5"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm">{label}</p>
+                    <p className="text-[11px] text-muted-foreground">{desc}</p>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        )}
       </div>
       <Button
         type="button"
@@ -173,6 +218,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
   const [receiptsOpen, setReceiptsOpen] = useState(false);
   const [orphanList, setOrphanList] = useState<string[] | null>(null);
   const [receiptsLoading, setReceiptsLoading] = useState(false);
+  const [reportsOpen, setReportsOpen] = useState(false);
   const [syncEnabled, setSyncEnabledState] = useState(isSupabaseEnabled);
 
   const downloadFallback = (content: string, filename: string) => {
@@ -195,10 +241,11 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
     if (Capacitor.isNativePlatform()) {
       try {
         const result = await Filesystem.writeFile({
-          path: filename,
+          path: `exports/${filename}`,
           data: json,
           directory: Directory.Cache,
           encoding: Encoding.UTF8,
+          recursive: true,
         });
         await Share.share({
           title: "Exportación de datos - Finance Pal",
@@ -237,18 +284,17 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
 
   const handleImportFile = async (file: File) => {
     try {
-      if (file.size > 20 * 1024 * 1024) {
-        toast.error("El archivo es demasiado grande (máx 20 MB)");
+      if (file.size > MAX_IMPORT_BYTES) {
+        toast.error("El archivo es demasiado grande (máx 10 MB)");
         return;
       }
       const text = await file.text();
-      let parsed: any;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        toast.error("El archivo no es un JSON válido");
+      const parsedRes = safeParseImportJson(text);
+      if (!parsedRes.ok) {
+        toast.error(parsedRes.error);
         return;
       }
+      const parsed = parsedRes.data as Record<string, any>;
       const raw = parsed?.data ?? parsed ?? {};
       const data = (normalizeImportKeys(raw) ?? {}) as Record<string, any>;
       const available: Required<ExportScopes> = {
@@ -258,6 +304,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
         goals: Array.isArray(data.goals) && data.goals.length >= 0,
         goalFolders: Array.isArray(data.goalFolders) && data.goalFolders.length >= 0,
         debts: Array.isArray(data.debts) && data.debts.length >= 0,
+        budgets: Array.isArray(data.budgets) && data.budgets.length >= 0,
         changeLog: Array.isArray(data.changeLog),
         theme: data.theme === "dark" || data.theme === "light",
         profile: !!data.profile,
@@ -265,13 +312,14 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
         excludeBankDetails: false,
         excludeEmail: false,
         excludeReceipts: false,
+        anonymizeSensitiveFields: false,
       };
       setPendingFile(file);
       setPendingPayload(text);
       setPendingAvailable(available);
       setImportOpen(true);
-    } catch (e: any) {
-      toast.error(e?.message ?? "No se pudo leer el archivo");
+    } catch {
+      toast.error("No se pudo leer el archivo de respaldo");
     }
   };
 
@@ -368,6 +416,16 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
             }}
           />
         </div>
+
+        <Button
+          type="button"
+          onClick={() => setReportsOpen(true)}
+          variant="outline"
+          className="w-full rounded-2xl h-11 font-semibold flex items-center justify-center gap-2 text-xs"
+        >
+          <Download className="size-4 text-primary" />
+          <span>Reportes CSV / PDF</span>
+        </Button>
       </div>
 
       {/* Receipt Cleaner */}
@@ -407,6 +465,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
           </DialogHeader>
           <ScopePicker
             available={ALL_SCOPES}
+            mode="export"
             onConfirm={(sc) => {
               doExport(sc);
               setExportOpen(false);
@@ -478,6 +537,13 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
         onConfirm={handleImportConfirm}
         icon={Upload}
         iconColor="gradient-primary"
+      />
+
+      <ExportDialog
+        open={reportsOpen}
+        onOpenChange={setReportsOpen}
+        defaultFormat="pdf"
+        defaultScope="month"
       />
     </div>
   );

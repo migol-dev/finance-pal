@@ -63,7 +63,7 @@ const mockState = {
     },
   ] as GoalFolder[],
   accounts: [{ id: "acc-1", name: "Efectivo", type: "cash", initialBalance: 5000 }] as Account[],
-  appSettings: { uiVersion: "v2", accentColor: "emerald" } as AppSettings | undefined,
+  appSettings: { accentColor: "emerald" } as AppSettings | undefined,
 };
 
 vi.mock("@/hooks/useFinanceData", () => ({
@@ -74,7 +74,6 @@ vi.mock("@/hooks/useFinanceData", () => ({
     goalFolders: mockState.goalFolders,
     accounts: mockState.accounts,
     appSettings: mockState.appSettings,
-    uiVersion: "v2",
     profile: { name: "Usuario Móvil" },
     addTx: mockAddTx,
     addGoal: mockAddGoal,
@@ -92,7 +91,6 @@ describe("Sprint 7 — Mobile Usability & WCAG AAA Verification Suite", () => {
     vi.clearAllMocks();
     act(() => {
       useQuickTxModal.getState().closeQuickTx();
-      useFinance.getState().setUIVersion("v2");
     });
   });
 

@@ -53,11 +53,9 @@
         try {
           var raw = localStorage.getItem('fp-theme-pref');
           var theme = 'system';
-          var uiVersion = 'v2';
           if (raw) {
             var parsed = JSON.parse(raw);
             if (parsed.theme) theme = parsed.theme;
-            if (parsed.uiVersion) uiVersion = parsed.uiVersion;
           }
           var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           var root = document.documentElement;
@@ -66,13 +64,8 @@
           } else {
             root.classList.remove('dark');
           }
-          if (uiVersion === 'classic') {
-            root.classList.add('ui-classic');
-            root.classList.remove('ui-v2');
-          } else {
-            root.classList.add('ui-v2');
-            root.classList.remove('ui-classic');
-          }
+          root.classList.add('ui-v2');
+          root.classList.remove('ui-classic');
           root.style.backgroundColor = isDark ? '#0C0C0B' : '#FAF8F5';
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', isDark ? '#0C0C0B' : '#FAF8F5');

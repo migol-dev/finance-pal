@@ -23,6 +23,15 @@ export default defineConfig({
           include: ["api/**/*.{test,spec}.ts"],
         },
       },
+      {
+        extends: true,
+        test: {
+          name: "tooling",
+          environment: "node",
+          setupFiles: [],
+          include: ["scripts/**/*.{test,spec}.{js,mjs,ts}"],
+        },
+      },
     ],
     env: {
       VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || "https://mock.supabase.co",
@@ -30,8 +39,8 @@ export default defineConfig({
     },
     coverage: {
       provider: "v8",
-      reporter: ["text", "json", "html"],
-      exclude: ["src/test/**", "src/assets/**", "**/*.d.ts", "**/*.test.*", "**/*.spec.*"],
+      reporter: ["text", "json", "json-summary", "html"],
+      exclude: ["src/test/**", "src/assets/**", "scripts/**", "**/*.d.ts", "**/*.test.*", "**/*.spec.*"],
       // Recalibrado tras migrar a Vitest 4 (ast-v8-to-istanbul mide nodos AST con mayor precisión que v8-to-istanbul)
       thresholds: {
         lines: 58,

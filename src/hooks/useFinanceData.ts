@@ -11,12 +11,15 @@ import { useFixedItemsQuery } from '@/hooks/queries/useFixedItemsQuery';
 import { useGoalsQuery } from '@/hooks/queries/useGoalsQuery';
 import { useGoalFoldersQuery } from '@/hooks/queries/useGoalFoldersQuery';
 import { useDebtsQuery } from '@/hooks/queries/useDebtsQuery';
+import { useBudgetsQuery } from '@/hooks/queries/useBudgetsQuery';
 import { useAccountMutations } from '@/hooks/mutations/useAccountMutations';
 import { useTransactionMutations } from '@/hooks/mutations/useTransactionMutations';
 import { useFixedItemMutations } from '@/hooks/mutations/useFixedItemMutations';
 import { useGoalMutations } from '@/hooks/mutations/useGoalMutations';
 import { useGoalFolderMutations } from '@/hooks/mutations/useGoalFolderMutations';
 import { useDebtMutations } from '@/hooks/mutations/useDebtMutations';
+import { useBudgetMutations } from '@/hooks/mutations/useBudgetMutations';
+import type { NewBudgetInput } from '@/store/slices/budget-slice';
 import { useCloudSyncMutations } from '@/hooks/mutations/useCloudSyncMutations';
 import { useReceiptMutations } from '@/hooks/mutations/useReceiptMutations';
 import type {
@@ -34,12 +37,12 @@ import {
   type GoalFolder,
   type Debt,
   type DebtPayment,
+  type Budget,
   type ThemeMode,
   type UserProfile,
   type ChangeLogEntry,
   type AppSettings,
   type AccentColor,
-  type UIVersion,
   type NotificationPreferences,
   type AccessibilitySettings,
   type CustomCategory,
@@ -59,6 +62,7 @@ type UiSelection = {
   goals: Goal[];
   goalFolders: GoalFolder[];
   debts: Debt[];
+  budgets: Budget[];
   theme: ThemeMode;
   profile: UserProfile;
   activeYear: number;
@@ -66,7 +70,6 @@ type UiSelection = {
   syncFiltersToURL: boolean;
   changeLog: ChangeLogEntry[];
   appSettings: AppSettings;
-  uiVersion: UIVersion;
   setTheme: (t: ThemeMode) => void;
   toggleTheme: () => void;
   setProfile: (p: Partial<UserProfile>) => void;
@@ -74,8 +77,6 @@ type UiSelection = {
   resetToToday: () => void;
   ensureScheduledTransactions: () => void;
   setSyncFiltersToURL: (v: boolean) => void;
-  setUIVersion: (v: UIVersion) => void;
-  toggleUIVersion: () => void;
   setAccentColor: (color: AccentColor) => void;
   setCompactMode: (compact: boolean) => void;
   setGlassEffect: (glass: boolean) => void;
@@ -109,6 +110,7 @@ export function useFinanceData() {
   const goalsQuery = useGoalsQuery();
   const goalFoldersQuery = useGoalFoldersQuery();
   const debtsQuery = useDebtsQuery();
+  const budgetsQuery = useBudgetsQuery();
 
   // --- Mutations (escritura) ---
   const accountM = useAccountMutations();
@@ -117,6 +119,7 @@ export function useFinanceData() {
   const goalM = useGoalMutations();
   const folderM = useGoalFolderMutations();
   const debtM = useDebtMutations();
+  const budgetM = useBudgetMutations();
   const cloudSyncM = useCloudSyncMutations();
   const receiptM = useReceiptMutations();
 
@@ -129,6 +132,7 @@ export function useFinanceData() {
       goals: state.goals,
       goalFolders: state.goalFolders,
       debts: state.debts,
+      budgets: state.budgets,
       theme: state.theme,
       profile: state.profile,
       activeYear: state.activeYear,
@@ -136,7 +140,6 @@ export function useFinanceData() {
       syncFiltersToURL: state.syncFiltersToURL,
       changeLog: state.changeLog,
       appSettings: state.appSettings,
-      uiVersion: state.appSettings?.uiVersion ?? 'v2',
       setTheme: state.setTheme,
       toggleTheme: state.toggleTheme,
       setProfile: state.setProfile,
@@ -144,8 +147,6 @@ export function useFinanceData() {
       resetToToday: state.resetToToday,
       ensureScheduledTransactions: state.ensureScheduledTransactions,
       setSyncFiltersToURL: state.setSyncFiltersToURL,
-      setUIVersion: state.setUIVersion,
-      toggleUIVersion: state.toggleUIVersion,
       setAccentColor: state.setAccentColor,
       setCompactMode: state.setCompactMode,
       setGlassEffect: state.setGlassEffect,
@@ -233,6 +234,11 @@ export function useFinanceData() {
     return ui.debts;
   }, [isSupabase, debtsQuery.data, ui.debts]);
 
+  const budgets = useMemo((): Budget[] => {
+    if (isSupabase && budgetsQuery.data) return budgetsQuery.data;
+    return ui.budgets;
+  }, [isSupabase, budgetsQuery.data, ui.budgets]);
+
   // --- Reconciliación de transacciones programadas (Zustand + Supabase) ---
   const reconcileScheduledTransactions = useCallback(() => {
     if (!isSupabase) {
@@ -299,7 +305,8 @@ export function useFinanceData() {
       fixedItemsQuery.isLoading ||
       goalsQuery.isLoading ||
       goalFoldersQuery.isLoading ||
-      debtsQuery.isLoading);
+      debtsQuery.isLoading ||
+      budgetsQuery.isLoading);
 
   const isError =
     isSupabase &&
@@ -308,7 +315,8 @@ export function useFinanceData() {
       fixedItemsQuery.isError ||
       goalsQuery.isError ||
       goalFoldersQuery.isError ||
-      debtsQuery.isError);
+      debtsQuery.isError ||
+      budgetsQuery.isError);
 
   const error =
     accountsQuery.error ||
@@ -317,6 +325,7 @@ export function useFinanceData() {
     goalsQuery.error ||
     goalFoldersQuery.error ||
     debtsQuery.error ||
+    budgetsQuery.error ||
     null;
 
   const refetchAll = () => {
@@ -326,6 +335,7 @@ export function useFinanceData() {
     goalsQuery.refetch();
     goalFoldersQuery.refetch();
     debtsQuery.refetch();
+    budgetsQuery.refetch();
   };
 
   return {
@@ -336,6 +346,7 @@ export function useFinanceData() {
     goals,
     goalFolders,
     debts,
+    budgets,
 
     // --- Estado de carga del servidor ---
     isLoading,
@@ -402,6 +413,14 @@ export function useFinanceData() {
     removeDebtPayment: (debtId: string, paymentId: string) =>
       debtM.removeDebtPayment.mutateAsync({ debtId, paymentId }),
 
+    // budgets
+    addBudget: (b: NewBudgetInput) => budgetM.addBudget.mutateAsync(b),
+    updateBudget: (id: string, p: Partial<Budget>) =>
+      budgetM.updateBudget.mutateAsync({ id, patch: p }),
+    removeBudget: (id: string) => budgetM.removeBudget.mutateAsync(id),
+    archiveBudget: (id: string, archived: boolean) =>
+      budgetM.archiveBudget.mutateAsync({ id, archived }),
+
     // --- Estado de UI (Zustand — NO toca la red) ---
     theme: ui.theme,
     setTheme: ui.setTheme,
@@ -414,9 +433,6 @@ export function useFinanceData() {
     resetToToday: ui.resetToToday,
     syncFiltersToURL: ui.syncFiltersToURL,
     setSyncFiltersToURL: ui.setSyncFiltersToURL,
-    uiVersion: ui.uiVersion,
-    setUIVersion: ui.setUIVersion,
-    toggleUIVersion: ui.toggleUIVersion,
     changeLog: ui.changeLog,
     clearChangeLog: ui.clearChangeLog,
     appSettings: ui.appSettings,

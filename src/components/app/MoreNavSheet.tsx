@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import {
   BarChart3,
   History,
+  PieChart,
   Settings,
   Sun,
   Moon,
@@ -29,6 +30,14 @@ interface MoreNavSheetProps {
 }
 
 const MORE_NAV_LINKS = [
+  {
+    to: "/presupuestos",
+    label: "Presupuestos Mensuales",
+    description: "Límites por categoría y progreso del mes",
+    icon: PieChart,
+    color: "text-[#D9730D] dark:text-amber-400",
+    bg: "bg-[#D9730D]/10",
+  },
   {
     to: "/anual",
     label: "Balance Anual",

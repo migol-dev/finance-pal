@@ -1,0 +1,133 @@
+{
+  "version": "2.3.0",
+  "targetVersion": "2.4.0",
+  "capturedAt": "2026-12-12T19:45:22.420Z",
+  "baseCommit": "b47c97235d2faa98c71e097370b8ae9af4db4272",
+  "coverage": {
+    "lines": 58.51,
+    "statements": 55.37,
+    "functions": 51.51,
+    "branches": 48.17
+  },
+  "bundle": {
+    "entryJsFile": "index-BLex6FS8.js",
+    "entryJsBytes": 234379,
+    "entryJsGzipBytes": 56679,
+    "totalJsBytes": 2120943,
+    "totalJsGzipBytes": 592384,
+    "totalCssBytes": 126341,
+    "chunkCount": 39
+  },
+  "files": {
+    "totalProdFiles": 232,
+    "maxEffLines": 1822,
+    "maxEffFile": "src/components/movimientos/MovimientosV2.tsx",
+    "pctUnder400Eff": 86.64,
+    "over1000Eff": [
+      {
+        "file": "src/components/movimientos/MovimientosV2.tsx",
+        "eff": 1822,
+        "raw": 2007
+      },
+      {
+        "file": "src/components/deudas/DeudasV2.tsx",
+        "eff": 1152,
+        "raw": 1264
+      },
+      {
+        "file": "src/components/metas/MetasV2.tsx",
+        "eff": 1054,
+        "raw": 1178
+      }
+    ],
+    "over1000Raw": [
+      {
+        "file": "src/components/movimientos/MovimientosV2.tsx",
+        "eff": 1822,
+        "raw": 2007
+      },
+      {
+        "file": "src/components/deudas/DeudasV2.tsx",
+        "eff": 1152,
+        "raw": 1264
+      },
+      {
+        "file": "src/components/metas/MetasV2.tsx",
+        "eff": 1054,
+        "raw": 1178
+      },
+      {
+        "file": "src/components/anual/AnualV2.tsx",
+        "eff": 970,
+        "raw": 1047
+      },
+      {
+        "file": "src/lib/finance.ts",
+        "eff": 929,
+        "raw": 1088
+      }
+    ],
+    "over800Eff": [
+      {
+        "file": "src/components/movimientos/MovimientosV2.tsx",
+        "eff": 1822,
+        "raw": 2007
+      },
+      {
+        "file": "src/components/deudas/DeudasV2.tsx",
+        "eff": 1152,
+        "raw": 1264
+      },
+      {
+        "file": "src/components/metas/MetasV2.tsx",
+        "eff": 1054,
+        "raw": 1178
+      },
+      {
+        "file": "src/components/anual/AnualV2.tsx",
+        "eff": 970,
+        "raw": 1047
+      },
+      {
+        "file": "src/pages/MovimientosClassic.tsx",
+        "eff": 940,
+        "raw": 982
+      },
+      {
+        "file": "src/lib/finance.ts",
+        "eff": 929,
+        "raw": 1088
+      },
+      {
+        "file": "src/components/dashboard/DashboardV2.tsx",
+        "eff": 886,
+        "raw": 971
+      },
+      {
+        "file": "api/oauth.ts",
+        "eff": 820,
+        "raw": 908
+      },
+      {
+        "file": "src/lib/notifications.ts",
+        "eff": 814,
+        "raw": 944
+      }
+    ]
+  },
+  "tests": {
+    "files": 67,
+    "passed": 472
+  },
+  "security": {
+    "highVulns": 0,
+    "criticalVulns": 0
+  },
+  "thresholds": {
+    "maxEffectiveLines": 1000,
+    "maxBundleGrowthPct": 5,
+    "coverageTolerancePct": 0.05,
+    "minAuditScore": 85,
+    "allowlistMaxLines": []
+  }
+}

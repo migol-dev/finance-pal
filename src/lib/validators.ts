@@ -5,6 +5,7 @@ import {
   Currency, ThemeMode, NotificationRepeatFrequency, NotificationPreferences
 } from '@/lib/finance';
 import { isSafeExternalHttpsUrl, isSafeImageDataUrl, normalizeSafePurchaseUrl } from '@/lib/url-safety';
+import { sanitizeForLog as sanitizeLogValue } from '@/lib/log-sanitizer';
 
 // Global icon schema: images may be local data URLs or safe external HTTPS URLs.
 // The per-kind limits are enforced in a discriminated union so an external URL
@@ -50,7 +51,7 @@ const prioritySchema = z.enum(['low', 'medium', 'high']) satisfies z.ZodEnum<{ [
 const accountTypeSchema = z.enum(['bank', 'cash', 'other']) satisfies z.ZodEnum<{ [K in AccountType]: K }>;
 const transactionTypeSchema = z.enum(['income', 'expense', 'saving', 'transfer']);
 const changeActionSchema = z.enum(['create', 'update', 'delete']) satisfies z.ZodEnum<{ [K in ChangeAction]: K }>;
-const changeEntitySchema = z.enum(['transaction', 'fixed', 'goal', 'debt']) satisfies z.ZodEnum<{ [K in ChangeEntity]: K }>;
+const changeEntitySchema = z.enum(['transaction', 'fixed', 'goal', 'debt', 'budget']) satisfies z.ZodEnum<{ [K in ChangeEntity]: K }>;
 const currencySchema = z.enum(['MXN', 'USD', 'EUR', 'COP', 'ARS', 'CLP', 'PEN', 'BRL']) satisfies z.ZodEnum<{ [K in Currency]: K }>;
 const themeModeSchema = z.enum(['light', 'dark', 'system']) satisfies z.ZodEnum<{ [K in ThemeMode]: K }>;
 
@@ -250,6 +251,18 @@ export const notificationPreferencesSchema: z.ZodType<NotificationPreferences> =
   soundEnabled: z.boolean(),
   vibrationEnabled: z.boolean(),
   hideAmountsInNotifications: z.boolean(),
+  budgetAlertsEnabled: z.boolean().optional(),
+}).strict();
+
+export const budgetSchema = z.object({
+  id: z.string().uuid({ message: 'Invalid budget ID format' }),
+  category: z.string().trim().min(1, 'Category required').max(80, 'Category too long'),
+  amount: z.number().positive().finite().max(1e12),
+  period: z.literal('monthly'),
+  alertThresholds: z.array(z.number().int().min(1).max(500)).min(1).max(10),
+  archived: z.boolean(),
+  createdAt: z.string().datetime({ offset: true }),
+  updatedAt: z.string().datetime({ offset: true }),
 }).strict();
 
 export const exportDataSchema = z.object({
@@ -286,7 +299,10 @@ export function validateEntity<T>(schema: z.ZodType<T>, data: unknown): { succes
 
 export function sanitizeForLog(data: unknown, maxLength: number = 200): string {
   try {
-    const str = JSON.stringify(data);
+    // Preserve circularity failure signal expected by unit tests before redacting PII/secrets.
+    JSON.stringify(data);
+    const sanitized = sanitizeLogValue(data);
+    const str = typeof sanitized === 'string' ? sanitized : JSON.stringify(sanitized);
     if (str.length <= maxLength) return str;
     return str.slice(0, maxLength) + '... [truncated]';
   } catch {
@@ -302,6 +318,7 @@ export const validationSchemas = {
   goalFolder: goalFolderSchema,
   debt: debtSchema,
   debtPayment: debtPaymentSchema,
+  budget: budgetSchema,
   changeLogEntry: changeLogEntrySchema,
   userProfile: userProfileSchema,
   notificationPreferences: notificationPreferencesSchema,
