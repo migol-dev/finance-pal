@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { MONTHS, Transaction, fmt } from "@/lib/finance";
+import { ExportDialog } from "@/components/export/ExportDialog";
 import { Header } from "@/components/app/Header";
 import { MonthSwitcher } from "@/components/app/MonthSwitcher";
 import { ElegantConfirm } from "@/components/app/ElegantConfirm";
@@ -21,7 +23,6 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { Download, Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
-import { buildTransactionsCsv, deliverExportFile } from "@/lib/export";
 import { useMovimientosState } from "./hooks/useMovimientosState";
 import { MovimientosToolbar } from "./MovimientosToolbar";
 import { MovimientosList } from "./MovimientosList";
@@ -80,18 +81,7 @@ export function MovimientosV2() {
     handleSelectRow,
     handleOpenNew,
   } = useMovimientosState();
-
-  const handleExportView = async () => {
-    const csv = buildTransactionsCsv(filtered as Transaction[], accounts);
-    const filename = `movimientos-${activeYear}-${String(activeMonth + 1).padStart(2, "0")}.csv`;
-    await deliverExportFile({
-      filename,
-      mimeType: "text/csv;charset=utf-8;",
-      content: csv,
-      title: `Movimientos ${MONTHS[activeMonth]} ${activeYear}`,
-    });
-    toast.success(`Exportado ${filename}`);
-  };
+  const [exportOpen, setExportOpen] = useState(false);
 
   return (
     <div className="min-h-screen pb-24 lg:pb-12 text-foreground font-sans">
@@ -103,7 +93,7 @@ export function MovimientosV2() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => void handleExportView()}
+              onClick={() => setExportOpen(true)}
               aria-label="Exportar vista"
               className="h-9 px-2.5 sm:px-3 rounded-lg border-[#E4E0D8] dark:border-white/10 text-xs font-medium flex items-center gap-1.5 shrink-0"
             >
@@ -419,6 +409,13 @@ export function MovimientosV2() {
             toast.success("Movimiento eliminado");
           }
         }}
+      />
+      <ExportDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        defaultFormat="csv"
+        defaultScope="filtered"
+        filteredTransactions={filtered as Transaction[]}
       />
     </div>
   );

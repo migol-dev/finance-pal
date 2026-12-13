@@ -18,6 +18,7 @@ import { showUserError } from "@/lib/app-error";
 import { MAX_IMPORT_BYTES, safeParseImportJson } from "@/lib/import";
 import { audit } from "@/lib/audit-logger";
 import { ElegantConfirm } from "@/components/app/ElegantConfirm";
+import { ExportDialog } from "@/components/export/ExportDialog";
 
 const SCOPE_LABELS: { key: keyof Required<ExportScopes>; label: string; desc: string }[] = [
   { key: "accounts", label: "Cuentas", desc: "Bancos, efectivo y otros" },
@@ -217,6 +218,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
   const [receiptsOpen, setReceiptsOpen] = useState(false);
   const [orphanList, setOrphanList] = useState<string[] | null>(null);
   const [receiptsLoading, setReceiptsLoading] = useState(false);
+  const [reportsOpen, setReportsOpen] = useState(false);
   const [syncEnabled, setSyncEnabledState] = useState(isSupabaseEnabled);
 
   const downloadFallback = (content: string, filename: string) => {
@@ -414,6 +416,16 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
             }}
           />
         </div>
+
+        <Button
+          type="button"
+          onClick={() => setReportsOpen(true)}
+          variant="outline"
+          className="w-full rounded-2xl h-11 font-semibold flex items-center justify-center gap-2 text-xs"
+        >
+          <Download className="size-4 text-primary" />
+          <span>Reportes CSV / PDF</span>
+        </Button>
       </div>
 
       {/* Receipt Cleaner */}
@@ -525,6 +537,13 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
         onConfirm={handleImportConfirm}
         icon={Upload}
         iconColor="gradient-primary"
+      />
+
+      <ExportDialog
+        open={reportsOpen}
+        onOpenChange={setReportsOpen}
+        defaultFormat="pdf"
+        defaultScope="month"
       />
     </div>
   );

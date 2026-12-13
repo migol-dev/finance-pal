@@ -17,13 +17,9 @@ const { mockDeliver } = vi.hoisted(() => ({
   mockDeliver: vi.fn(async (_req: DeliverExportRequest) => "downloaded" as const),
 }));
 
-vi.mock("@/lib/export", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/lib/export")>();
-  return {
-    ...mod,
-    deliverExportFile: mockDeliver,
-  };
-});
+vi.mock("@/lib/export/deliver", () => ({
+  deliverExportFile: mockDeliver,
+}));
 
 const mockState = {
   accounts: [
@@ -58,6 +54,7 @@ const mockState = {
   activeYear: 2026,
   activeMonth: 9,
   customCategories: [],
+  profile: { name: "Test" },
 };
 
 vi.mock("@/hooks/useFinanceData", () => ({
@@ -74,24 +71,23 @@ vi.mock("@/hooks/useFinanceData", () => ({
   }),
 }));
 
-describe("F4.3 — Exportación CSV en Movimientos y Anual", () => {
+describe("F4.3 / F4.5 — Exportación CSV desde ExportDialog en Movimientos y Anual", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("MovimientosV2 exporta únicamente los movimientos filtrados y neutraliza fórmulas", async () => {
+  it("MovimientosV2 abre ExportDialog preseleccionado en vista filtrada y neutraliza fórmulas", async () => {
     render(
       <MemoryRouter>
         <MovimientosV2 />
       </MemoryRouter>,
     );
 
-    // Filtrar por "HYPERLINK" / "Café"
     const search = screen.getByPlaceholderText(/Buscar por concepto/i);
     fireEvent.change(search, { target: { value: "HYPERLINK" } });
 
-    const exportBtn = screen.getByRole("button", { name: /Exportar vista/i });
-    fireEvent.click(exportBtn);
+    fireEvent.click(screen.getByRole("button", { name: /Exportar vista/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Exportar archivo/i }));
 
     await waitFor(() => {
       expect(mockDeliver).toHaveBeenCalledTimes(1);
@@ -103,15 +99,15 @@ describe("F4.3 — Exportación CSV en Movimientos y Anual", () => {
     expect(String(req.content)).not.toContain("Nómina mensual");
   });
 
-  it("AnualV2 delega exportación CSV a la librería compartida con BOM UTF-8 y RFC 4180", async () => {
+  it("AnualV2 abre ExportDialog en resumen anual y entrega CSV RFC 4180 con BOM UTF-8", async () => {
     render(
       <MemoryRouter>
         <AnualV2 />
       </MemoryRouter>,
     );
 
-    const exportBtn = screen.getByRole("button", { name: /Exportar CSV/i });
-    fireEvent.click(exportBtn);
+    fireEvent.click(screen.getByRole("button", { name: /Exportar CSV/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Exportar archivo/i }));
 
     await waitFor(() => {
       expect(mockDeliver).toHaveBeenCalledTimes(1);
