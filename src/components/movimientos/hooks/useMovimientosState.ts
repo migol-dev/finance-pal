@@ -205,7 +205,7 @@ export function useMovimientosState() {
 
     return allRows
       .filter((t) => filter === "all" || t.type === filter)
-      .filter((t) => accountFilter === "all" || t.accountId === accountFilter)
+      .filter((t) => accountFilter === "all" || t.accountId === accountFilter || t.transferToAccountId === accountFilter)
       .filter((t) => categoryFilter === "all" || t.category === categoryFilter)
       .filter((t) => {
         if (!q) return true;
@@ -308,6 +308,7 @@ export function useMovimientosState() {
     removeDebtPayment,
     syncInlineReceipt,
     query,
+    filtered,
     setQuery,
     filter,
     setFilter,

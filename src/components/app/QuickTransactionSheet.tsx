@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef, memo } from "react";
 import { toast } from "sonner";
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   Check,
   ChevronDown,
@@ -25,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { CategorySelectWithCreate } from "@/components/app/CategorySelectWithCreate";
 import { ReceiptPreview } from "@/components/app/ReceiptPreview";
 import { BudgetImpactBadge } from "@/components/presupuestos/BudgetImpactBadge";
+import { QuickTransferFields } from "@/components/app/QuickTransferFields";
 import { AppIcon } from "@/components/icons/AppIcon";
 import {
   Account,
@@ -38,8 +40,10 @@ import {
   buildExternalPayee,
   isAutoCashAccount,
   resolvePaymentMethodForAccount,
+  resolveTransferPaymentMethod,
   supportsTransferDetails,
   validateClabeOrLast4,
+  validateTransferAccounts,
 } from "@/lib/payment-method-rules";
 import { prepareReceiptImage, type PreparedReceipt } from "@/lib/receipt-pipeline";
 import { generateSecureId } from "@/lib/sanitizers";
@@ -60,12 +64,13 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
   const saveTx = addTransaction ?? addTx;
 
   const prevOpenRef = useRef(false);
-  const [type, setType] = useState<"expense" | "income">(defaultType);
+  const [type, setType] = useState<"expense" | "income" | "transfer">(defaultType);
   const [concept, setConcept] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [category, setCategory] = useState("Alimentación");
   const [accountId, setAccountId] = useState<string>("");
+  const [transferToAccountId, setTransferToAccountId] = useState<string>("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
   const [date, setDate] = useState<string>(getTodayDateString);
 
@@ -94,13 +99,21 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
   useEffect(() => {
     if (isOpen && !prevOpenRef.current) {
       const initialAcc = accounts?.[0];
+      const secondAcc = accounts?.find((a) => a.id !== initialAcc?.id);
       setType(defaultType);
       setConcept("");
       setAmount("");
       setNote("");
-      setCategory(defaultType === "income" ? "Trabajo / Sueldo" : "Alimentación");
+      setCategory(
+        defaultType === "income"
+          ? "Trabajo / Sueldo"
+          : defaultType === "transfer"
+          ? "Traspaso"
+          : "Alimentación"
+      );
       setDate(getTodayDateString());
       setAccountId(initialAcc?.id ?? "");
+      setTransferToAccountId(secondAcc?.id ?? "");
       setPaymentMethod(resolvePaymentMethodForAccount(initialAcc));
       setDetailsOpen(false);
       setPayeeName("");
@@ -120,6 +133,10 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
     setPaymentMethod(nextMethod);
     if (!supportsTransferDetails(nextMethod)) {
       setDetailsOpen(false);
+    }
+    if (nextAccountId === transferToAccountId) {
+      const alt = accounts?.find((a) => a.id !== nextAccountId);
+      setTransferToAccountId(alt?.id ?? "");
     }
   };
 
@@ -169,7 +186,19 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
     }
 
     const resolvedMethod = resolvePaymentMethodForAccount(selectedAccount, paymentMethod);
-    if (supportsTransferDetails(resolvedMethod) && !clabeCheck.valid) {
+    let transferMeta: { from: Account; to: Account } | null = null;
+    if (type === "transfer") {
+      const check = validateTransferAccounts(
+        accounts ?? [],
+        selectedAccount?.id ?? accountId,
+        transferToAccountId
+      );
+      if (!check.valid) {
+        toast.error(check.error);
+        return;
+      }
+      transferMeta = { from: check.from, to: check.to };
+    } else if (supportsTransferDetails(resolvedMethod) && !clabeCheck.valid) {
       setDetailsOpen(true);
       toast.error(clabeCheck.error ?? "Verifica los dígitos de cuenta/CLABE");
       return;
@@ -186,31 +215,35 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
       }
 
       const txId = generateSecureId();
-      const externalPayee = supportsTransferDetails(resolvedMethod)
-        ? buildExternalPayee({
-            name: payeeName,
-            bank: payeeBank,
-            clabe: payeeClabe,
-          })
-        : undefined;
+      const externalPayee =
+        type !== "transfer" && supportsTransferDetails(resolvedMethod)
+          ? buildExternalPayee({
+              name: payeeName,
+              bank: payeeBank,
+              clabe: payeeClabe,
+            })
+          : undefined;
 
       const payload: Omit<Transaction, "id"> & { id?: string } = {
         id: txId,
         type,
         concept: concept.trim(),
         amount: parsedAmount,
-        category,
+        category: type === "transfer" ? "Traspaso" : category,
         date: txDate.toISOString(),
-        accountId: selectedAccount?.id || accounts?.[0]?.id || undefined,
-        paymentMethod: resolvedMethod,
+        accountId: transferMeta ? transferMeta.from.id : selectedAccount?.id || accounts?.[0]?.id || undefined,
+        ...(transferMeta ? { transferToAccountId: transferMeta.to.id } : {}),
+        paymentMethod: transferMeta
+          ? resolveTransferPaymentMethod(transferMeta.from, transferMeta.to)
+          : resolvedMethod,
         note: note.trim() || undefined,
         ...(externalPayee ? { externalPayee } : {}),
-        ...(preparedReceipt ? { receipt: preparedReceipt.dataUrl } : {}),
+        ...(type !== "transfer" && preparedReceipt ? { receipt: preparedReceipt.dataUrl } : {}),
       };
 
       const createdId = (await saveTx(payload as Omit<Transaction, "id">)) || txId;
 
-      if (preparedReceipt && uploadReceipt && isSupabaseEnabled) {
+      if (type !== "transfer" && preparedReceipt && uploadReceipt && isSupabaseEnabled) {
         void uploadReceipt({
           transactionId: createdId,
           file: preparedReceipt.blob,
@@ -221,7 +254,11 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
       }
 
       toast.success(
-        type === "expense" ? "Gasto registrado con éxito" : "Ingreso registrado con éxito"
+        type === "expense"
+          ? "Gasto registrado con éxito"
+          : type === "transfer"
+          ? "Traspaso registrado con éxito"
+          : "Ingreso registrado con éxito"
       );
       closeQuickTx();
     } catch {
@@ -255,8 +292,13 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
         </DrawerHeader>
 
         <form onSubmit={handleSave} className="space-y-3 overflow-y-auto pr-0.5 flex-1">
-          {/* Selector de Tipo (Gasto vs Ingreso) */}
-          <div className="grid grid-cols-2 p-1 bg-muted/50 rounded-xl border border-border/50 text-xs font-semibold">
+          {/* Selector de Tipo (Gasto / Ingreso / Traspaso) */}
+          <div
+            className={cn(
+              "grid p-1 bg-muted/50 rounded-xl border border-border/50 text-xs font-semibold",
+              accounts && accounts.length >= 2 ? "grid-cols-3" : "grid-cols-2"
+            )}
+          >
             <button
               type="button"
               onClick={() => {
@@ -289,6 +331,29 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
               <ArrowUpRight className="size-4" strokeWidth={2} />
               Ingreso
             </button>
+            {accounts && accounts.length >= 2 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setType("transfer");
+                  setCategory("Traspaso");
+                  const fromId = selectedAccount?.id ?? accountId;
+                  if (!transferToAccountId || transferToAccountId === fromId) {
+                    const alt = accounts.find((a) => a.id !== fromId);
+                    setTransferToAccountId(alt?.id ?? "");
+                  }
+                }}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all active:scale-[0.98]",
+                  type === "transfer"
+                    ? "bg-card text-primary shadow-sm font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <ArrowLeftRight className="size-4" strokeWidth={2} />
+                Traspaso
+              </button>
+            )}
           </div>
 
           {/* Monto Héroe en JetBrains Mono */}
@@ -340,8 +405,18 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
             />
           </div>
 
-          {/* Categoría y Cuenta (1 col <360px, 2 col >=360px) */}
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
+          {type === "transfer" ? (
+            <QuickTransferFields
+              accounts={accounts ?? []}
+              fromId={selectedAccount?.id ?? accountId}
+              toId={transferToAccountId}
+              onFromChange={handleAccountChange}
+              onToChange={setTransferToAccountId}
+            />
+          ) : (
+            <>
+              {/* Categoría y Cuenta (1 col <360px, 2 col >=360px) */}
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
             <div className="space-y-1">
               <label className="text-[11px] font-semibold text-muted-foreground tracking-wide uppercase">
                 Categoría
@@ -596,6 +671,8 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
               </div>
             )}
           </div>
+            </>
+          )}
 
           {/* Fecha y Nota Opcional */}
           <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
@@ -645,7 +722,7 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
               )}
             >
               <Check className="size-4 mr-2" strokeWidth={2} />
-              Guardar {type === "expense" ? "Gasto" : "Ingreso"}
+              Guardar {type === "expense" ? "Gasto" : type === "transfer" ? "Traspaso" : "Ingreso"}
             </Button>
           </DrawerFooter>
         </form>
