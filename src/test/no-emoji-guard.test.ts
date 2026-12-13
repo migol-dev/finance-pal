@@ -20,6 +20,7 @@ function listNonClassicUiAndNotifFiles(): string[] {
   const candidates = [
     ...walkTsFiles(path.join(SRC_ROOT, "components")),
     ...walkTsFiles(path.join(SRC_ROOT, "pages")),
+    ...walkTsFiles(path.join(SRC_ROOT, "lib", "notifications")),
     path.join(SRC_ROOT, "lib", "notifications.ts"),
   ];
   return candidates.filter(
