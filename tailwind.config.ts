@@ -23,8 +23,15 @@ export default {
         "5.5": "1.375rem",
         "8.5": "2.125rem",
       },
+      fontFamily: {
+        display: ["Fraunces", "Plus Jakarta Sans", "serif"],
+        sans: ["Plus Jakarta Sans", "system-ui", "-apple-system", "sans-serif"],
+        mono: ["JetBrains Mono", "monospace"],
+      },
       colors: {
         border: "hsl(var(--border))",
+        "border-subtle": "hsl(var(--border-subtle))",
+        "surface-subtle": "hsl(var(--surface-subtle))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",

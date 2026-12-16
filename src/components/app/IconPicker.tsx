@@ -103,7 +103,7 @@ export function IconPicker({ value, onChange }: Props) {
       </button>
 
       <Dialog open={open} onOpenChange={setOpen} modal={false}>
-        <DialogContent className="rounded-3xl max-w-md max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="rounded-xl max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Elige un icono</DialogTitle>
           </DialogHeader>

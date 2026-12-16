@@ -84,6 +84,7 @@ CLAUDE.md
 .codex/
 .cursor/
 .windsurf/
+.impeccable/
 
 # Cloud credentials, local deploy state & secrets
 .env*

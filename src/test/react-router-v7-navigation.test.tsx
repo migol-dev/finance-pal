@@ -85,6 +85,7 @@ describe("React Router v7 Navigation Compatibility", () => {
         <Routes>
           <Route path="/" element={<div data-testid="route-body">Home</div>} />
           <Route path="/movimientos" element={<div data-testid="route-body">Movimientos</div>} />
+          <Route path="/presupuestos" element={<div data-testid="route-body">Presupuestos</div>} />
           <Route path="/metas" element={<div data-testid="route-body">Metas</div>} />
           <Route path="/deudas" element={<div data-testid="route-body">Deudas</div>} />
         </Routes>
@@ -92,9 +93,9 @@ describe("React Router v7 Navigation Compatibility", () => {
     );
 
     expect(screen.getByLabelText("Inicio")).toHaveAttribute("aria-current", "page");
-    fireEvent.click(screen.getByLabelText("Metas"));
-    expect(screen.getByTestId("route-body")).toHaveTextContent("Metas");
-    expect(screen.getByLabelText("Metas")).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByLabelText("Presupuestos"));
+    expect(screen.getByTestId("route-body")).toHaveTextContent("Presupuestos");
+    expect(screen.getByLabelText("Presupuestos")).toHaveAttribute("aria-current", "page");
     expect(screen.getByLabelText("Inicio")).not.toHaveAttribute("aria-current", "page");
   });
 

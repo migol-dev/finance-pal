@@ -4,7 +4,7 @@ import { BottomNavV2 } from "./BottomNavV2";
 import { DesktopSidebarV2 } from "./DesktopSidebarV2";
 import { CommandPalette } from "./CommandPalette";
 import { QuickTransactionSheet } from "./QuickTransactionSheet";
-import { MOBILE_PRIMARY_ROUTES_V2 } from "./nav-items";
+import { MOBILE_SWIPE_ROUTES } from "./nav-items";
 import { useFinanceData } from "@/hooks/useFinanceData";
 import { useSystemTheme } from "@/hooks/useSystemTheme";
 import { useNotificationScheduler } from "@/hooks/useNotificationScheduler";
@@ -13,6 +13,7 @@ import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { toast } from "sonner";
 import { getAccentPalette, AccentColor } from "@/lib/accent-palette";
+import { syncThemeColorMeta } from "@/lib/theme-sync";
 import { isSupabaseEnabled } from "@/lib/supabase";
 
 function applyAccentVars(root: HTMLElement, color: AccentColor) {
@@ -61,7 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const compactMode = appSettings.compactMode;
   const glassEffect = appSettings.glassEffect;
   const a11y = appSettings.accessibility;
-  const activeSwipeRoutes: readonly string[] = MOBILE_PRIMARY_ROUTES_V2;
+  const activeSwipeRoutes: readonly string[] = MOBILE_SWIPE_ROUTES;
 
   // Activar motor reactivo autónomo de notificaciones
   useNotificationScheduler();
@@ -91,10 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     root.className.split(" ").filter(c => c.startsWith("accent-")).forEach(c => root.classList.remove(c));
     root.classList.add(`accent-${accentColor}`);
 
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute("content", resolvedTheme === "dark" ? "#0C0C0B" : "#FAF8F5");
-    }
+    syncThemeColorMeta();
     applyAccentVars(root, accentColor);
   }, [resolvedTheme, accentColor]);
 

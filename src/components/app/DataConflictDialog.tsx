@@ -192,11 +192,11 @@ export function DataConflictDialog({ onUpload, onDownload }: Props) {
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="max-w-sm w-full rounded-3xl bg-card border border-border shadow-2xl p-5 sm:p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        className="max-w-sm w-full rounded-xl bg-card border border-border shadow-2xl p-5 sm:p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <div className="text-center space-y-1.5">
-          <div className="mx-auto size-12 sm:size-14 rounded-2xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
-            <AlertTriangle className="size-6 sm:size-7 text-amber-600 dark:text-amber-500" />
+          <div className="mx-auto size-12 rounded-xl bg-warning/15 flex items-center justify-center">
+            <AlertTriangle className="size-6 text-warning" strokeWidth={1.75} />
           </div>
           <h2 className="text-base sm:text-lg font-extrabold">Datos en conflicto</h2>
           <p className="text-xs text-muted-foreground">
@@ -221,7 +221,7 @@ export function DataConflictDialog({ onUpload, onDownload }: Props) {
           <Button
             onClick={handleUpload}
             disabled={!!loading}
-            className="w-full h-auto min-h-14 py-2.5 px-3 rounded-2xl gradient-primary text-primary-foreground border-0 shadow-glow font-bold flex items-center gap-3 text-left whitespace-normal"
+            className="w-full h-auto min-h-14 py-2.5 px-3 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-semibold flex items-center gap-3 text-left whitespace-normal"
           >
             {loading === "upload" ? (
               <Loader2 className="size-5 animate-spin shrink-0" />
@@ -238,7 +238,7 @@ export function DataConflictDialog({ onUpload, onDownload }: Props) {
             onClick={handleDownload}
             disabled={!!loading}
             variant="outline"
-            className="w-full h-auto min-h-14 py-2.5 px-3 rounded-2xl border-border font-bold flex items-center gap-3 text-left whitespace-normal"
+            className="w-full h-auto min-h-14 py-2.5 px-3 rounded-xl border-border font-semibold flex items-center gap-3 text-left whitespace-normal"
           >
             {loading === "download" ? (
               <Loader2 className="size-5 animate-spin shrink-0" />
@@ -258,7 +258,7 @@ export function DataConflictDialog({ onUpload, onDownload }: Props) {
             }}
             disabled={!!loading}
             variant="outline"
-            className="w-full h-auto min-h-14 py-2.5 px-3 rounded-2xl border border-primary/30 bg-primary/5 text-primary font-bold flex items-center gap-3 text-left whitespace-normal"
+            className="w-full h-auto min-h-14 py-2.5 px-3 rounded-xl border border-primary/30 bg-primary/5 text-primary font-semibold flex items-center gap-3 text-left whitespace-normal"
           >
             <CloudUpload className="size-5 shrink-0" />
             <div className="text-left min-w-0">
