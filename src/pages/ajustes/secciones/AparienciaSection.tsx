@@ -19,7 +19,7 @@ function ThemeSelector() {
   ];
 
   return (
-    <div className="rounded-2xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-3">
+    <div className="rounded-xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-3">
       <div className="flex items-center gap-2.5">
         <div className="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
           {themePreference === "system" ? <Monitor className="size-4.5" /> : resolvedTheme === "dark" ? <Moon className="size-4.5" /> : <Sun className="size-4.5" />}
@@ -38,7 +38,7 @@ function ThemeSelector() {
           <button
             key={opt.value}
             onClick={() => setTheme(opt.value)}
-            className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border transition-all text-xs font-medium min-h-[56px] ${
+            className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none text-xs font-medium min-h-[56px] ${
               themePreference === opt.value
                 ? "bg-primary/10 border-primary text-primary ring-1 ring-primary/30 font-bold shadow-sm"
                 : "bg-muted/30 border-border text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -67,11 +67,11 @@ export const AparienciaSection = memo(function AparienciaSection({ onBack }: Sec
   const setGlassEffect = useFinance((s) => s.setGlassEffect);
 
   const accentConfig: Record<string, { bg: string; label: string }> = {
-    emerald: { bg: "bg-[#1F7A5A] dark:bg-[#34D399]", label: "Esmeralda Botánico" },
-    amber: { bg: "bg-[#C86446] dark:bg-[#F59E0B]", label: "Terracota Editorial" },
-    blue: { bg: "bg-[#2383E2] dark:bg-[#60A5FA]", label: "Cobalto Precisión" },
-    rose: { bg: "bg-[#B84A62] dark:bg-[#FB7185]", label: "Arcilla Botánica" },
-    violet: { bg: "bg-[#5B46E5] dark:bg-[#A78BFA]", label: "Índigo Editorial" },
+    emerald: { bg: "bg-emerald-600", label: "Esmeralda Botánico" },
+    amber: { bg: "bg-red-700", label: "Terracota Editorial" },
+    blue: { bg: "bg-blue-600", label: "Cobalto Precisión" },
+    rose: { bg: "bg-rose-600", label: "Arcilla Botánica" },
+    violet: { bg: "bg-violet-600", label: "Índigo Editorial" },
   };
 
   return (
@@ -80,7 +80,7 @@ export const AparienciaSection = memo(function AparienciaSection({ onBack }: Sec
         title="Apariencia y Estilo"
         description="Personaliza los colores, contraste y densidad visual de la aplicación"
         icon={Palette}
-        iconColorClass="bg-amber-500/10 text-amber-500"
+        iconColorClass="bg-warning/10 text-warning"
         onBack={onBack}
       />
 
@@ -88,7 +88,7 @@ export const AparienciaSection = memo(function AparienciaSection({ onBack }: Sec
       <ThemeSelector />
 
       {/* Accent Color Palette */}
-      <div className="rounded-2xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-3">
+      <div className="rounded-xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-bold text-sm text-foreground">Color de acento principal</h3>
@@ -109,7 +109,7 @@ export const AparienciaSection = memo(function AparienciaSection({ onBack }: Sec
                 title={item.label}
                 aria-label={`Seleccionar acento ${item.label}`}
                 aria-pressed={accentColor === c}
-                className={`size-10 sm:size-11 rounded-xl ${item.bg} transition-all flex items-center justify-center ${
+                className={`size-10 sm:size-11 rounded-xl ${item.bg} transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none flex items-center justify-center ${
                   accentColor === c ? "ring-2 ring-offset-2 ring-offset-background ring-foreground scale-110 shadow-md" : "opacity-60 hover:opacity-100"
                 }`}
               >
@@ -121,7 +121,7 @@ export const AparienciaSection = memo(function AparienciaSection({ onBack }: Sec
       </div>
 
       {/* Visual Density & Glass Effects */}
-      <div className="rounded-2xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-4">
+      <div className="rounded-xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-4">
         <h3 className="font-bold text-sm text-foreground">Comportamiento visual</h3>
 
         <div className="flex items-center justify-between gap-3">

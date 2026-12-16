@@ -273,7 +273,7 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
       <DrawerContent className="max-w-lg mx-auto max-h-[92dvh] bg-card border-t border-border text-foreground px-4 pb-6 rounded-t-2xl flex flex-col">
         <DrawerHeader className="text-left px-0 pb-2 shrink-0">
           <div className="flex items-center justify-between gap-2">
-            <DrawerTitle className="text-base sm:text-lg font-bold font-display-v2 tracking-tight text-foreground">
+            <DrawerTitle className="text-base sm:text-lg font-bold font-display tracking-tight text-foreground">
               Registro Rápido de Movimiento
             </DrawerTitle>
             <DrawerClose asChild>
@@ -306,7 +306,7 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
                 setCategory("Alimentación");
               }}
               className={cn(
-                "flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all active:scale-[0.98]",
+                "flex items-center justify-center gap-1.5 py-2 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]",
                 type === "expense"
                   ? "bg-card text-destructive shadow-sm font-bold"
                   : "text-muted-foreground hover:text-foreground"
@@ -322,7 +322,7 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
                 setCategory("Trabajo / Sueldo");
               }}
               className={cn(
-                "flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all active:scale-[0.98]",
+                "flex items-center justify-center gap-1.5 py-2 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]",
                 type === "income"
                   ? "bg-card text-emerald-600 dark:text-emerald-400 shadow-sm font-bold"
                   : "text-muted-foreground hover:text-foreground"
@@ -344,7 +344,7 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
                   }
                 }}
                 className={cn(
-                  "flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all active:scale-[0.98]",
+                  "flex items-center justify-center gap-1.5 py-2 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]",
                   type === "transfer"
                     ? "bg-card text-primary shadow-sm font-bold"
                     : "text-muted-foreground hover:text-foreground"
@@ -516,7 +516,7 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
                       aria-checked={selected}
                       onClick={() => handlePaymentMethodChange(method)}
                       className={cn(
-                        "h-9 px-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]",
+                        "h-9 px-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]",
                         selected
                           ? "bg-card text-foreground font-semibold shadow-xs border border-border/70"
                           : "text-muted-foreground hover:text-foreground"
@@ -715,7 +715,7 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
               type="submit"
               disabled={isSaving || isProcessingReceipt}
               className={cn(
-                "w-full h-11 text-sm font-semibold rounded-xl text-primary-foreground shadow-md transition-all active:scale-[0.98]",
+                "w-full h-11 text-sm font-semibold rounded-xl text-primary-foreground shadow-md transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]",
                 type === "expense"
                   ? "bg-destructive hover:bg-destructive/90"
                   : "bg-primary hover:bg-primary/90"

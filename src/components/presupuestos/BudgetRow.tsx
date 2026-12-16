@@ -18,15 +18,15 @@ interface BudgetRowProps {
 const STATUS_BADGE: Record<BudgetProgress["status"], { text: string; cls: string }> = {
   ok: {
     text: "En orden",
-    cls: "bg-[#1F7A5A]/10 text-[#1F7A5A] dark:text-emerald-400 border-[#1F7A5A]/20",
+    cls: "bg-success/10 text-success text-success border-success/20",
   },
   warning: {
     text: "En alerta",
-    cls: "bg-[#D9730D]/10 text-[#D9730D] dark:text-amber-400 border-[#D9730D]/20",
+    cls: "bg-warning/10 text-warning text-warning border-warning/20",
   },
   exceeded: {
     text: "Excedido",
-    cls: "bg-[#C86446]/10 text-[#C86446] dark:text-rose-400 border-[#C86446]/25",
+    cls: "bg-destructive/10 text-destructive text-destructive border-destructive/25",
   },
 };
 
@@ -101,7 +101,7 @@ export const BudgetRow = memo(function BudgetRow({
     <article className="py-4 sm:py-5 flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="size-10 rounded-xl border border-[#E4E0D8] dark:border-white/10 bg-[#FAF8F5] dark:bg-white/[0.04] flex items-center justify-center shrink-0">
+          <div className="size-10 rounded-xl border border-border-subtle bg-surface-subtle flex items-center justify-center shrink-0">
             <AppIcon name={categoryIcon ?? "tag"} className="size-4 text-foreground" />
           </div>
           <div className="min-w-0">
@@ -111,7 +111,7 @@ export const BudgetRow = memo(function BudgetRow({
                 {badge.text}
               </span>
               {isOrphanCategory && (
-                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-warning/30 bg-warning/10 text-warning">
                   <AlertTriangle className="size-3" strokeWidth={1.75} />
                   Categoría sin catálogo
                 </span>

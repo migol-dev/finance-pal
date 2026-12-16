@@ -3,12 +3,12 @@
 exports[`PillTabs > regression: rendered DOM structure (snapshot) 1`] = `
 <div
   aria-label="test"
-  class="w-full flex gap-1.5 rounded-2xl bg-[#F2EFE9] dark:bg-[#141413] border border-[#E4E0D8] dark:border-white/10 p-1.5 text-xs font-semibold"
+  class="w-full flex gap-1.5 rounded-xl bg-surface-subtle border border-border-subtle p-1.5 text-xs font-semibold overflow-x-auto no-scrollbar"
   role="tablist"
 >
   <button
     aria-selected="true"
-    class="flex-1 min-h-[38px] px-3.5 py-2 rounded-xl transition text-center select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary bg-white dark:bg-[#1C1C1A] text-[#191918] dark:text-[#EDEDED] border border-[#E4E0D8] dark:border-white/15 shadow-xs font-bold"
+    class="flex-1 shrink-0 min-h-[48px] sm:min-h-[40px] px-3.5 py-2 rounded-lg whitespace-nowrap transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] text-center select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary bg-card text-foreground border border-border-subtle shadow-xs font-bold"
     role="tab"
     type="button"
   >
@@ -16,7 +16,7 @@ exports[`PillTabs > regression: rendered DOM structure (snapshot) 1`] = `
   </button>
   <button
     aria-selected="false"
-    class="flex-1 min-h-[38px] px-3.5 py-2 rounded-xl transition text-center select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-[#6E6A63] dark:text-[#A09E97] hover:text-[#191918] dark:hover:text-[#EDEDED] hover:bg-white/50 dark:hover:bg-white/[0.03] border border-transparent"
+    class="flex-1 shrink-0 min-h-[48px] sm:min-h-[40px] px-3.5 py-2 rounded-lg whitespace-nowrap transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] text-center select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-muted-foreground hover:text-foreground hover:bg-card/60 border border-transparent"
     role="tab"
     type="button"
   >
@@ -24,7 +24,7 @@ exports[`PillTabs > regression: rendered DOM structure (snapshot) 1`] = `
   </button>
   <button
     aria-selected="false"
-    class="flex-1 min-h-[38px] px-3.5 py-2 rounded-xl transition text-center select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-[#6E6A63] dark:text-[#A09E97] hover:text-[#191918] dark:hover:text-[#EDEDED] hover:bg-white/50 dark:hover:bg-white/[0.03] border border-transparent"
+    class="flex-1 shrink-0 min-h-[48px] sm:min-h-[40px] px-3.5 py-2 rounded-lg whitespace-nowrap transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] text-center select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-muted-foreground hover:text-foreground hover:bg-card/60 border border-transparent"
     role="tab"
     type="button"
   >
@@ -35,9 +35,9 @@ exports[`PillTabs > regression: rendered DOM structure (snapshot) 1`] = `
 
 exports[`PillTabs > regression: shared style constants stay in sync (snapshot) 1`] = `
 {
-  "active": "bg-white dark:bg-[#1C1C1A] text-[#191918] dark:text-[#EDEDED] border border-[#E4E0D8] dark:border-white/15 shadow-xs font-bold",
-  "base": "flex-1 min-h-[38px] px-3.5 py-2 rounded-xl transition text-center select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-  "container": "w-full flex gap-1.5 rounded-2xl bg-[#F2EFE9] dark:bg-[#141413] border border-[#E4E0D8] dark:border-white/10 p-1.5 text-xs font-semibold",
-  "inactive": "text-[#6E6A63] dark:text-[#A09E97] hover:text-[#191918] dark:hover:text-[#EDEDED] hover:bg-white/50 dark:hover:bg-white/[0.03] border border-transparent",
+  "active": "bg-card text-foreground border border-border-subtle shadow-xs font-bold",
+  "base": "flex-1 shrink-0 min-h-[48px] sm:min-h-[40px] px-3.5 py-2 rounded-lg whitespace-nowrap transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] text-center select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+  "container": "w-full flex gap-1.5 rounded-xl bg-surface-subtle border border-border-subtle p-1.5 text-xs font-semibold overflow-x-auto no-scrollbar",
+  "inactive": "text-muted-foreground hover:text-foreground hover:bg-card/60 border border-transparent",
 }
 `;

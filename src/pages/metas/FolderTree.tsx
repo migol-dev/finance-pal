@@ -35,15 +35,15 @@ export function FolderTree({
         type="button"
         onClick={() => onSelectFolder(null)}
         className={cn(
-          "w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition text-left focus:outline-none",
+          "w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-[13px] font-medium transition text-left focus:outline-none",
           selectedFolderId === null
             ? "border-l-4 border-primary bg-primary/10 text-primary font-bold shadow-soft"
             : "hover:bg-muted/60 text-foreground"
         )}
       >
-        <FolderOpen className="size-5 shrink-0" />
+        <FolderOpen className="size-4 shrink-0" />
         <span className="flex-1 truncate">Todas las metas</span>
-        <span className="text-xs opacity-70 px-1.5 py-0.5 rounded-full bg-muted/50 tabular-nums">
+        <span className="shrink-0 text-xs opacity-70 px-1.5 py-0.5 rounded-full bg-muted/50 tabular-nums">
           {goals.length}
         </span>
       </button>
@@ -52,15 +52,15 @@ export function FolderTree({
         type="button"
         onClick={() => onSelectFolder("uncategorized")}
         className={cn(
-          "w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition text-left focus:outline-none",
+          "w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-[13px] font-medium transition text-left focus:outline-none",
           selectedFolderId === "uncategorized"
             ? "border-l-4 border-primary bg-primary/10 text-primary font-bold shadow-soft"
             : "hover:bg-muted/60 text-foreground"
         )}
       >
-        <FolderOpen className="size-5 opacity-50 shrink-0" />
+        <FolderOpen className="size-4 opacity-50 shrink-0" />
         <span className="flex-1 truncate">Sin carpeta</span>
-        <span className="text-xs opacity-70 px-1.5 py-0.5 rounded-full bg-muted/50 tabular-nums">
+        <span className="shrink-0 text-xs opacity-70 px-1.5 py-0.5 rounded-full bg-muted/50 tabular-nums">
           {uncategorizedCount}
         </span>
       </button>

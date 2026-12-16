@@ -34,7 +34,7 @@ function renderWithProviders(initialEntry: string) {
       <MemoryRouter initialEntries={[initialEntry]}>
         <Ajustes />
       </MemoryRouter>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -44,36 +44,42 @@ describe("Ajustes Modular Page", () => {
     window.scrollTo = vi.fn();
   });
 
-  it("renders the Ajustes Hub with all category cards by default", () => {
+  it("agrupa las 8 secciones en 3 bloques semánticos sin numeración decorativa", () => {
     renderWithProviders("/ajustes");
 
-    // Verify main header and section cards
     expect(screen.getByRole("heading", { name: "Ajustes" })).toBeInTheDocument();
-    expect(screen.getByText("Perfil y Cuenta")).toBeInTheDocument();
-    expect(screen.getByText("Cuentas y Efectivo")).toBeInTheDocument();
-    expect(screen.getByText("Conceptos Fijos")).toBeInTheDocument();
-    expect(screen.getByText("Apariencia")).toBeInTheDocument();
-    expect(screen.getByText("Accesibilidad")).toBeInTheDocument();
-    expect(screen.getByText("Notificaciones")).toBeInTheDocument();
-    expect(screen.getByText("Nube y Respaldos")).toBeInTheDocument();
-    expect(screen.getByText("Seguridad y Sistema")).toBeInTheDocument();
-    expect(screen.getByText("Conectores IA (MCP)")).toBeInTheDocument();
+    expect(screen.getByText("Tu cuenta y organización")).toBeInTheDocument();
+    expect(screen.getByText("Apariencia y experiencia")).toBeInTheDocument();
+    expect(screen.getByText("Datos y sistema")).toBeInTheDocument();
+
+    const nav = screen.getByRole("navigation", { name: "Secciones de ajustes" });
+    const buttons = nav.querySelectorAll("button");
+    expect(buttons).toHaveLength(8);
+    ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"].forEach((code) => {
+      expect(screen.queryByText(code)).not.toBeInTheDocument();
+    });
   });
 
-  it("navigates into Accesibilidad section when clicking on its card", async () => {
+  it("renderiza PerfilSection por defecto en escritorio cuando no hay sección", () => {
     renderWithProviders("/ajustes");
 
-    const a11yCard = screen.getByText("Accesibilidad");
-    fireEvent.click(a11yCard);
+    expect(screen.getByRole("heading", { name: "Perfil y Cuenta" })).toBeInTheDocument();
+    const perfilButton = screen.getByRole("button", { name: /Perfil y Cuenta/ });
+    expect(perfilButton).toHaveAttribute("aria-current", "page");
+  });
 
-    // Section header should now be visible with back button
+  it("navega a Accesibilidad y muestra sus controles", async () => {
+    renderWithProviders("/ajustes");
+
+    fireEvent.click(screen.getByRole("button", { name: /Accesibilidad/ }));
+
     expect(await screen.findByRole("button", { name: /Volver al menú de Ajustes/i })).toBeInTheDocument();
     expect(screen.getByText("Tamaño del texto")).toBeInTheDocument();
     expect(screen.getByText("Alto contraste (WCAG AAA)")).toBeInTheDocument();
     expect(screen.getByText("Tipografía adaptada para dislexia")).toBeInTheDocument();
   });
 
-  it("returns back to Ajustes Hub when clicking back button", async () => {
+  it("vuelve al índice general al pulsar el botón de regresar", async () => {
     renderWithProviders("/ajustes?seccion=accesibilidad");
 
     const backButton = screen.getByRole("button", { name: /Volver al menú de Ajustes/i });
@@ -81,11 +87,13 @@ describe("Ajustes Modular Page", () => {
 
     fireEvent.click(backButton);
 
-    // Should return to Hub
-    expect(await screen.findByText("Categorías de configuración")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("navigation", { name: "Secciones de ajustes" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Perfil y Cuenta" })).toBeInTheDocument();
   });
 
-  it("navigates into Notificaciones section and renders granular customization cards", async () => {
+  it("navega a Notificaciones y renderiza personalización granular", async () => {
     renderWithProviders("/ajustes?seccion=notificaciones");
 
     expect(await screen.findByText("Notificaciones y Avisos")).toBeInTheDocument();
@@ -97,29 +105,4 @@ describe("Ajustes Modular Page", () => {
       screen.getByRole("button", { name: /Enviar notificación de prueba ahora/i }),
     ).toBeInTheDocument();
   });
-
-  it("preselecciona tipo 'cash' y nombre 'Efectivo' al hacer clic en 'Crear cuenta de efectivo'", async () => {
-    // Asegurar que no hay cuenta cash
-    useFinance.setState({ accounts: [] });
-
-    renderWithProviders("/ajustes?seccion=cuentas");
-
-    const btnCrearCash = await screen.findByRole("button", { name: /Crear cuenta de efectivo/i });
-    expect(btnCrearCash).toBeInTheDocument();
-
-    fireEvent.click(btnCrearCash);
-
-    // Modal de Nueva cuenta
-    expect(await screen.findByRole("heading", { name: "Nueva cuenta" })).toBeInTheDocument();
-
-    // El input de nombre debe tener "Efectivo"
-    const nameInput = screen.getByPlaceholderText(/Ej\. BBVA Débito/i) as HTMLInputElement;
-    expect(nameInput.value).toBe("Efectivo");
-
-    // El desglose de efectivo debe estar activo (no el placeholder de no disponible)
-    expect(screen.getByText("Desglose de efectivo (opcional)")).toBeInTheDocument();
-    expect(screen.queryByText("Desglose disponible solo para cuentas de efectivo.")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Agregar denominación/i })).toBeInTheDocument();
-  });
 });
-

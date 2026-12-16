@@ -102,7 +102,7 @@ export function NotificationPermissionPrompt() {
     <div
       role="region"
       aria-label="Solicitud de permisos de notificación"
-      className="fixed bottom-20 lg:bottom-6 right-4 left-4 sm:left-auto sm:w-[400px] z-40 rounded-3xl bg-card/95 backdrop-blur-md border border-primary/25 shadow-pop p-4 sm:p-5 animate-in fade-in slide-in-from-bottom-4 duration-300"
+      className="fixed bottom-20 lg:bottom-6 right-4 left-4 sm:left-auto sm:w-[400px] z-40 rounded-xl bg-card/95 backdrop-blur-md border border-primary/25 shadow-pop p-4 sm:p-5 animate-in fade-in slide-in-from-bottom-4 duration-300"
     >
       <button
         type="button"

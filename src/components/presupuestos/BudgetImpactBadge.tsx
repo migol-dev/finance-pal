@@ -86,7 +86,7 @@ export const BudgetImpactBadge = memo(function BudgetImpactBadge({
         "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium",
         isExceeded
           ? "border-destructive/30 bg-destructive/10 text-destructive"
-          : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+          : "border-warning/30 bg-warning/10 text-warning",
         className,
       )}
     >

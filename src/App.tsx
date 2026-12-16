@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState, useRef } from "react";
+import React, { Suspense, lazy, useEffect, useRef } from "react";
 import { queryClient } from "@/lib/queryClient";
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
@@ -8,7 +8,6 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "@/components/app/AppShell";
-import { SplashScreen } from "@/components/app/SplashScreen";
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { DataConflictDialog } from '@/components/app/DataConflictDialog';
 import { UpdateNotification } from '@/components/app/UpdateNotification';
@@ -23,6 +22,8 @@ const Ajustes = lazy(() => import("./pages/Ajustes"));
 const Deudas = lazy(() => import("./pages/Deudas"));
 const Historial = lazy(() => import("./pages/Historial"));
 const Presupuestos = lazy(() => import("./pages/Presupuestos"));
+const Cuentas = lazy(() => import("./pages/Cuentas"));
+const Fijos = lazy(() => import("./pages/Fijos"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 const Login = lazy(() => import("./pages/Login"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
@@ -86,6 +87,20 @@ import { PageSkeleton } from '@/components/app/PageSkeleton';
 
 const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 
+const APP_ROUTES = [
+  "/",
+  "/movimientos",
+  "/metas",
+  "/deudas",
+  "/presupuestos",
+  "/cuentas",
+  "/fijos",
+  "/anual",
+  "/historial",
+  "/ajustes",
+  "/migracion",
+] as const;
+
 function AnimatedRoutes() {
   const location = useLocation();
 
@@ -109,7 +124,7 @@ function AnimatedRoutes() {
     );
   }
 
-  if (location.pathname === "/404" || !["/", "/movimientos", "/metas", "/deudas", "/presupuestos", "/anual", "/historial", "/ajustes", "/migracion"].includes(location.pathname)) {
+  if (location.pathname === "/404" || !(APP_ROUTES as readonly string[]).includes(location.pathname)) {
     return (
       <Suspense fallback={<PageSkeleton />}>
         <Routes location={location}>
@@ -129,6 +144,8 @@ function AnimatedRoutes() {
             <Route path="/metas" element={<PageFade><Metas /></PageFade>} />
             <Route path="/deudas" element={<PageFade><Deudas /></PageFade>} />
             <Route path="/presupuestos" element={<PageFade><Presupuestos /></PageFade>} />
+            <Route path="/cuentas" element={<PageFade><Cuentas /></PageFade>} />
+            <Route path="/fijos" element={<PageFade><Fijos /></PageFade>} />
             <Route path="/anual" element={<PageFade><Anual /></PageFade>} />
             <Route path="/historial" element={<PageFade><Historial /></PageFade>} />
             <Route path="/ajustes" element={<PageFade><Ajustes /></PageFade>} />
@@ -137,6 +154,56 @@ function AnimatedRoutes() {
         </Suspense>
       </AnimatePresence>
     </AppShell>
+  );
+}
+
+interface SessionModalProps {
+  icon: React.ReactNode;
+  title: string;
+  tone?: "default" | "danger";
+  actionLabel?: string;
+  onAction?: () => void;
+  children: React.ReactNode;
+}
+
+function SessionModal({
+  icon,
+  title,
+  tone = "default",
+  actionLabel,
+  onAction,
+  children,
+}: SessionModalProps) {
+  return (
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-label={title}
+      className={`fixed inset-0 z-[100] flex items-center justify-center px-4 backdrop-blur-md ${
+        tone === "danger" ? "bg-destructive/80" : "bg-background/90"
+      }`}
+    >
+      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 text-center shadow-lg">
+        <div
+          className={`mx-auto size-12 rounded-lg border border-border-subtle bg-surface-subtle flex items-center justify-center ${
+            tone === "danger" ? "text-destructive" : "text-primary"
+          }`}
+        >
+          {icon}
+        </div>
+        <h2 className="mt-4 text-lg font-bold text-foreground">{title}</h2>
+        <div className="mt-2 space-y-2 text-sm text-muted-foreground">{children}</div>
+        {actionLabel && onAction && (
+          <button
+            type="button"
+            onClick={onAction}
+            className="mt-5 w-full min-h-[48px] rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 active:scale-[0.98] transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          >
+            {actionLabel}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -315,83 +382,68 @@ function AuthGuard() {
   return (
     <>
       {sessionState === 'paused' && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-md">
-          <div className="rounded-3xl bg-card border border-border shadow-soft p-8 max-w-sm mx-4 text-center space-y-4">
-            <div className="size-16 mx-auto rounded-[28px] bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
-              <svg className="size-8 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m0 0v2m0-2h2m-2 0H10m9.364-7.364A9 9 0 1112 3a9 9 0 017.364 4.636z" />
-              </svg>
-            </div>
-            <h2 className="text-lg font-bold text-foreground">Sesión Terminada</h2>
-            <p className="text-sm text-muted-foreground">
-              Tu cuenta está siendo usada en otro dispositivo. Se guardaron tus datos y esta sesión se ha cerrado.
-            </p>
-            <button
-              onClick={resume}
-              className="w-full h-12 rounded-2xl gradient-primary text-primary-foreground border-0 shadow-glow font-bold"
-            >
-              Volver a entrar aquí
-            </button>
-          </div>
-        </div>
+        <SessionModal
+          title="Sesión Terminada"
+          actionLabel="Volver a entrar aquí"
+          onAction={resume}
+          icon={
+            <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m0 0v2m0-2h2m-2 0H10m9.364-7.364A9 9 0 1112 3a9 9 0 017.364 4.636z" />
+            </svg>
+          }
+        >
+          <p>
+            Tu cuenta está siendo usada en otro dispositivo. Se guardaron tus datos y esta sesión se ha cerrado.
+          </p>
+        </SessionModal>
       )}
 
       {sessionState === 'pendingTakeover' && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-md">
-          <div className="rounded-3xl bg-card border border-border shadow-soft p-8 max-w-sm mx-4 text-center space-y-4">
-            <div className="size-16 mx-auto rounded-[28px] bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-              <svg className="size-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <h2 className="text-lg font-bold text-foreground">Sesión Activa</h2>
-            <p className="text-sm text-muted-foreground">
-              Tienes una sesión activa en <strong>{otherDevice?.name}</strong>. ¿Deseas iniciar sesión aquí y cerrar la otra?
-            </p>
-            <button
-              onClick={requestTakeover}
-              className="w-full h-12 rounded-2xl gradient-primary text-primary-foreground border-0 shadow-glow font-bold"
-            >
-              Sí, iniciar sesión aquí
-            </button>
-          </div>
-        </div>
+        <SessionModal
+          title="Sesión Activa"
+          actionLabel="Sí, iniciar sesión aquí"
+          onAction={requestTakeover}
+          icon={
+            <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          }
+        >
+          <p>
+            Tienes una sesión activa en <strong className="text-foreground">{otherDevice?.name}</strong>. ¿Deseas iniciar sesión aquí y cerrar la otra?
+          </p>
+        </SessionModal>
       )}
 
       {sessionState === 'takingOver' && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-md">
-          <div className="rounded-3xl bg-card border border-border shadow-soft p-8 max-w-sm mx-4 text-center space-y-4">
-            <div className="size-16 mx-auto rounded-[28px] bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center animate-pulse">
-              <svg className="size-8 text-indigo-600 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-            </div>
-            <h2 className="text-lg font-bold text-foreground">Sincronizando...</h2>
-            <p className="text-sm text-muted-foreground">
-              Esperando a que el otro dispositivo guarde sus cambios para no perder información...
-            </p>
-          </div>
-        </div>
+        <SessionModal
+          title="Sincronizando..."
+          icon={
+            <svg className="size-6 motion-safe:animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            </svg>
+          }
+        >
+          <p>Esperando a que el otro dispositivo guarde sus cambios para no perder información...</p>
+        </SessionModal>
       )}
 
       {sessionState === 'syncingAndClosing' && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-destructive/90 backdrop-blur-md">
-          <div className="rounded-3xl bg-card border border-border shadow-soft p-8 max-w-sm mx-4 text-center space-y-4 animate-in zoom-in-95">
-            <div className="size-16 mx-auto rounded-[28px] bg-red-100 dark:bg-red-900/30 flex items-center justify-center animate-pulse">
-              <svg className="size-8 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
-            <h2 className="text-xl font-bold text-foreground">¡Aviso Importante!</h2>
-            <p className="text-base text-muted-foreground">
-              Se ha iniciado sesión en otro dispositivo. Estamos subiendo tus últimos cambios a la nube para evitar perder información.
-            </p>
-            <p className="text-sm font-semibold text-primary">
-              Por favor, no cierres esta ventana.
-            </p>
-          </div>
-        </div>
+        <SessionModal
+          title="¡Aviso Importante!"
+          tone="danger"
+          icon={
+            <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          }
+        >
+          <p>
+            Se ha iniciado sesión en otro dispositivo. Estamos subiendo tus últimos cambios a la nube para evitar perder información.
+          </p>
+          <p className="font-semibold text-primary">Por favor, no cierres esta ventana.</p>
+        </SessionModal>
       )}
 
       <AnimatedRoutes />
@@ -446,17 +498,6 @@ function containsImplicitTokens(url: string): boolean {
 }
 
 const App = () => {
-  const isOAuthConsent =
-    typeof window !== 'undefined' && window.location.pathname === '/oauth/consent';
-  const [booting, setBooting] = useState(!isOAuthConsent);
-
-  useEffect(() => {
-    if (isOAuthConsent) return;
-    // 1.5s (1500ms) boot screen timeout per Warm Editorial Wealth Labor Illusion
-    const t = setTimeout(() => setBooting(false), 1500);
-    return () => clearTimeout(t);
-  }, [isOAuthConsent]);
-
   useEffect(() => {
     if (isSupabaseEnabled) {
       setupSyncListener();
@@ -497,7 +538,6 @@ const App = () => {
           <AuthProvider>
             <Toaster />
             <Sonner />
-            {booting && <SplashScreen />}
             <BrowserRouter>
               <AuthGuard />
               {/* Update notification - non-intrusive, checks GitHub releases on Android */}

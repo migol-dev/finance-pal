@@ -85,7 +85,7 @@ function ScopePicker({
           return (
             <label
               key={key}
-              className={`flex items-start gap-3 rounded-2xl border p-3 transition cursor-pointer ${
+              className={`flex items-start gap-3 rounded-xl border p-3 transition cursor-pointer ${
                 checked ? "border-primary bg-primary/5" : "border-border bg-card"
               } ${!enabled ? "opacity-40 cursor-not-allowed" : "hover:bg-muted/40"}`}
             >
@@ -107,7 +107,7 @@ function ScopePicker({
               return (
                 <label
                   key={key}
-                  className={`flex items-start gap-3 rounded-2xl border p-3 transition cursor-pointer ${
+                  className={`flex items-start gap-3 rounded-xl border p-3 transition cursor-pointer ${
                     checked ? "border-primary/50 bg-primary/5" : "border-border bg-card hover:bg-muted/40"
                   }`}
                 >
@@ -131,8 +131,8 @@ function ScopePicker({
         type="button"
         disabled={!someSelected}
         onClick={() => onConfirm(scopes)}
-        className={`w-full h-12 rounded-2xl font-bold border-0 shadow-glow ${
-          destructive ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : "gradient-primary text-primary-foreground"
+        className={`w-full h-12 rounded-xl font-bold border-0 ${
+          destructive ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : "bg-primary text-primary-foreground"
         }`}
       >
         {confirmIcon}
@@ -164,17 +164,17 @@ function SyncAllButton({ syncAllToCloud, queryClient }: { syncAllToCloud: () => 
     <button
       onClick={handleClick}
       disabled={state === "syncing"}
-      className={`w-full rounded-2xl border p-4 flex items-center gap-3 transition-all duration-300 group ${
+      className={`w-full rounded-xl border p-4 flex items-center gap-3 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none group ${
         state === "idle" ? "bg-card border-border hover:bg-primary/5 hover:border-primary/30" : ""
       } ${state === "syncing" ? "bg-primary/5 border-primary/30" : ""} ${
-        state === "done" ? "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-700" : ""
+        state === "done" ? "bg-success/5 border-success/30" : ""
       }`}
     >
       <div
-        className={`size-10 rounded-xl flex items-center justify-center transition-all duration-300 ${
+        className={`size-10 rounded-xl flex items-center justify-center transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           state === "idle" ? "bg-primary/10 text-primary group-hover:bg-primary/20" : ""
         } ${state === "syncing" ? "bg-primary/20 text-primary" : ""} ${
-          state === "done" ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400" : ""
+          state === "done" ? "bg-success/10 text-success" : ""
         }`}
       >
         {state === "idle" && <Cloud className="size-5 transition-transform duration-300 group-hover:scale-110" />}
@@ -349,7 +349,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
       />
 
       {/* Cloud Sync Status */}
-      <div className="rounded-2xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-4">
+      <div className="rounded-xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-4">
         <h3 className="font-bold text-sm text-foreground">Sincronización en la nube</h3>
 
         <button
@@ -361,7 +361,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
             toast.success(next ? "Sincronización con la nube activada" : "Sincronización desactivada");
             if (session?.user?.id) audit.syncToggled(session.user.id, next);
           }}
-          className={`flex items-center gap-3 w-full rounded-2xl border p-4 transition text-left ${
+          className={`flex items-center gap-3 w-full rounded-xl border p-4 transition text-left ${
             syncEnabled ? "border-primary/40 bg-primary/5" : "border-border bg-card hover:bg-muted/30"
           }`}
         >
@@ -382,7 +382,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
       </div>
 
       {/* Export / Import Data */}
-      <div className="rounded-2xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-4">
+      <div className="rounded-xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-4">
         <h3 className="font-bold text-sm text-foreground">Copias de seguridad</h3>
         <p className="text-xs text-muted-foreground">Exporta un archivo JSON con tus registros o restaura un respaldo previo</p>
 
@@ -390,7 +390,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
           <Button
             onClick={() => setExportOpen(true)}
             variant="outline"
-            className="rounded-2xl h-12 font-bold flex items-center justify-center gap-2"
+            className="rounded-xl h-12 font-bold flex items-center justify-center gap-2"
           >
             <Download className="size-4.5 text-primary" />
             <span>Exportar respaldo</span>
@@ -399,7 +399,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
           <Button
             onClick={() => fileInputRef.current?.click()}
             variant="outline"
-            className="rounded-2xl h-12 font-bold flex items-center justify-center gap-2"
+            className="rounded-xl h-12 font-bold flex items-center justify-center gap-2"
           >
             <Upload className="size-4.5 text-primary" />
             <span>Importar respaldo</span>
@@ -421,7 +421,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
           type="button"
           onClick={() => setReportsOpen(true)}
           variant="outline"
-          className="w-full rounded-2xl h-11 font-semibold flex items-center justify-center gap-2 text-xs"
+          className="w-full rounded-xl h-11 font-semibold flex items-center justify-center gap-2 text-xs"
         >
           <Download className="size-4 text-primary" />
           <span>Reportes CSV / PDF</span>
@@ -429,7 +429,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
       </div>
 
       {/* Receipt Cleaner */}
-      <div className="rounded-2xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-3">
+      <div className="rounded-xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-bold text-sm text-foreground">Comprobantes y Recibos</h3>
@@ -458,7 +458,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
 
       {/* Dialogs */}
       <Dialog open={exportOpen} onOpenChange={setExportOpen}>
-        <DialogContent className="rounded-3xl max-w-md">
+        <DialogContent className="rounded-xl max-w-md">
           <DialogHeader>
             <DialogTitle>¿Qué deseas exportar?</DialogTitle>
             <DialogDescription className="sr-only">Selecciona las secciones para el archivo de respaldo</DialogDescription>
@@ -477,7 +477,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
       </Dialog>
 
       <Dialog open={importOpen} onOpenChange={setImportOpen}>
-        <DialogContent className="rounded-3xl max-w-md">
+        <DialogContent className="rounded-xl max-w-md">
           <DialogHeader>
             <DialogTitle>¿Qué deseas importar?</DialogTitle>
             <DialogDescription className="sr-only">Selecciona las secciones a importar desde el archivo</DialogDescription>
@@ -498,7 +498,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
       </Dialog>
 
       <Dialog open={receiptsOpen} onOpenChange={setReceiptsOpen}>
-        <DialogContent className="rounded-3xl max-w-md">
+        <DialogContent className="rounded-xl max-w-md">
           <DialogHeader><DialogTitle>Limpieza de recibos</DialogTitle></DialogHeader>
           <div className="space-y-3 pt-2">
             {receiptsLoading && <p className="text-sm text-muted-foreground">Analizando almacenamiento local...</p>}
@@ -536,7 +536,7 @@ export const DatosSection = memo(function DatosSection({ onBack }: SectionProps)
         description="Esta acción reemplazará los datos seleccionados con los del archivo de respaldo. ¿Deseas continuar?"
         onConfirm={handleImportConfirm}
         icon={Upload}
-        iconColor="gradient-primary"
+        iconColor="bg-primary"
       />
 
       <ExportDialog

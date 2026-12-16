@@ -119,7 +119,7 @@ export function UpdateNotification({
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         className="fixed top-[max(0.75rem,env(safe-area-inset-top))] inset-x-3 sm:left-auto sm:right-4 sm:w-[400px] z-[90] pointer-events-auto"
       >
-        <div className="rounded-xl bg-popover/95 dark:bg-[#141413]/95 backdrop-blur-md text-foreground border border-border dark:border-white/10 dark:border-t-white/15 shadow-lg shadow-black/10 dark:shadow-black/40 overflow-hidden">
+        <div className="rounded-xl bg-popover/95 backdrop-blur-md text-foreground border border-border dark:border-t-white/15 shadow-lg shadow-black/10 dark:shadow-black/40 overflow-hidden">
           <div className="p-4 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0 flex-1 flex-wrap">
@@ -147,7 +147,7 @@ export function UpdateNotification({
             </div>
 
             <div className="min-w-0">
-              <h2 className="font-display-v2 text-base font-bold tracking-tight text-foreground leading-snug">
+              <h2 className="font-display text-base font-bold tracking-tight text-foreground leading-snug">
                 Actualización disponible
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">

@@ -8,7 +8,7 @@ import { HeaderMoreButton } from "@/components/app/HeaderMoreButton";
 import { BottomNavV2 } from "@/components/app/BottomNavV2";
 import { MovimientosV2 } from "@/components/movimientos/MovimientosV2";
 import { MetasV2 } from "@/components/metas/MetasV2";
-import { Header } from "@/components/app/Header";
+import { PageHeader } from "@/components/app/PageHeader";
 import { IconDisplay } from "@/components/app/IconDisplay";
 import { useQuickTxModal } from "@/store/ui-quick-tx-store";
 import { useFinance } from "@/store/finance-store";
@@ -95,7 +95,7 @@ describe("Sprint 7 — Mobile Usability & WCAG AAA Verification Suite", () => {
   });
 
   describe("MoreNavSheet Component", () => {
-    it("renders navigation shortcuts and accessibility touch targets >= 44px", () => {
+    it("renders grouped navigation shortcuts and accessible touch targets >= 48px", () => {
       const handleOpenChange = vi.fn();
       render(
         <MemoryRouter>
@@ -103,23 +103,27 @@ describe("Sprint 7 — Mobile Usability & WCAG AAA Verification Suite", () => {
         </MemoryRouter>
       );
 
-      // Verify header and secondary links (Deudas was promoted to primary bottom nav)
       expect(screen.getByText("Más opciones")).toBeInTheDocument();
-      expect(screen.queryByText("Deudas y Préstamos")).not.toBeInTheDocument();
+      expect(screen.getByText("Tu Dinero y Planificación")).toBeInTheDocument();
+      expect(screen.getByText("Análisis y Sistema")).toBeInTheDocument();
+      expect(screen.getByText("Cuentas")).toBeInTheDocument();
+      expect(screen.getByText("Conceptos Fijos")).toBeInTheDocument();
+      expect(screen.getByText("Metas")).toBeInTheDocument();
+      expect(screen.getByText("Deudas")).toBeInTheDocument();
       expect(screen.getByText("Balance Anual")).toBeInTheDocument();
-      expect(screen.getByText("Historial de Actividades")).toBeInTheDocument();
-      expect(screen.getByText("Ajustes y Personalización")).toBeInTheDocument();
+      expect(screen.getByText("Historial")).toBeInTheDocument();
+      expect(screen.getByText("Ajustes")).toBeInTheDocument();
 
       // Verify theme buttons exist
       expect(screen.getByRole("button", { name: "Claro" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Oscuro" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Sistema" })).toBeInTheDocument();
 
-      // Verify touch targets: all navigation buttons must satisfy min-h-[44px]
+      // Verify touch targets: all navigation buttons satisfy min-h-[48px]
       const anualButton = screen.getByText("Balance Anual").closest("button");
       expect(anualButton).toHaveClass("min-h-[52px]");
 
-      const ajustesButton = screen.getByText("Ajustes y Personalización").closest("button");
+      const ajustesButton = screen.getByText("Ajustes").closest("button");
       expect(ajustesButton).toHaveClass("min-h-[52px]");
 
       // Clicking navigation button triggers onOpenChange(false)
@@ -129,7 +133,7 @@ describe("Sprint 7 — Mobile Usability & WCAG AAA Verification Suite", () => {
   });
 
   describe("BottomNavV2 5-Item Navigation Hierarchy", () => {
-    it("renders 5 primary touch controls [Inicio, Movimientos, (+), Metas, Deudas]", () => {
+    it("renders 5 primary touch controls [Inicio, Movimientos, (+), Presupuestos, Más]", () => {
       render(
         <MemoryRouter>
           <BottomNavV2 />
@@ -139,9 +143,17 @@ describe("Sprint 7 — Mobile Usability & WCAG AAA Verification Suite", () => {
       expect(screen.getByLabelText("Inicio")).toBeInTheDocument();
       expect(screen.getByLabelText("Movimientos")).toBeInTheDocument();
       expect(screen.getByLabelText("Registrar movimiento rápido")).toBeInTheDocument();
-      expect(screen.getByLabelText("Metas")).toBeInTheDocument();
-      expect(screen.getByLabelText("Deudas")).toBeInTheDocument();
-      expect(screen.queryByLabelText("Más opciones")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Presupuestos")).toBeInTheDocument();
+      const moreButton = screen.getByLabelText("Más");
+      expect(moreButton).toBeInTheDocument();
+      expect(moreButton).toHaveClass("min-h-[48px]");
+      expect(screen.queryByLabelText("Metas")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Deudas")).not.toBeInTheDocument();
+
+      // Más opens MoreNavSheet
+      fireEvent.click(moreButton);
+      expect(moreButton).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByText("Más opciones")).toBeInTheDocument();
 
       // Test elevated FAB
       const fab = screen.getByLabelText("Registrar movimiento rápido");
@@ -153,7 +165,7 @@ describe("Sprint 7 — Mobile Usability & WCAG AAA Verification Suite", () => {
   });
 
   describe("HeaderMoreButton Component", () => {
-    it("renders compact header trigger with >=44px touch target and opens MoreNavSheet", () => {
+    it("renders compact header trigger with >=48px touch target and opens MoreNavSheet", () => {
       render(
         <MemoryRouter initialEntries={["/anual"]}>
           <HeaderMoreButton />
@@ -161,15 +173,15 @@ describe("Sprint 7 — Mobile Usability & WCAG AAA Verification Suite", () => {
       );
 
       const moreBtn = screen.getByTestId("header-more-button");
-      expect(moreBtn).toHaveClass("min-h-[44px]", "min-w-[44px]");
+      expect(moreBtn).toHaveClass("min-h-[48px]", "min-w-[48px]");
       expect(moreBtn).toHaveAttribute("aria-expanded", "false");
 
       fireEvent.click(moreBtn);
       expect(moreBtn).toHaveAttribute("aria-expanded", "true");
       expect(screen.getByText("Más opciones")).toBeInTheDocument();
       expect(screen.getByText("Balance Anual")).toBeInTheDocument();
-      expect(screen.getByText("Historial de Actividades")).toBeInTheDocument();
-      expect(screen.getByText("Ajustes y Personalización")).toBeInTheDocument();
+      expect(screen.getByText("Historial")).toBeInTheDocument();
+      expect(screen.getByText("Ajustes")).toBeInTheDocument();
     });
   });
 
@@ -301,20 +313,43 @@ describe("Sprint 7 — Mobile Usability & WCAG AAA Verification Suite", () => {
     });
   });
 
-  describe("Mobile Header & IconDisplay Accessibility", () => {
-    it("renders accessible mobile settings shortcut in Header with touch target >= 44px", () => {
+  describe("PageHeader Component", () => {
+    it("renders the unified view heading without duplicated mobile settings actions", () => {
+      const onBack = vi.fn();
       render(
         <MemoryRouter>
-          <Header title="Prueba Header" subtitle="Subtítulo accesible" />
+          <PageHeader
+            title="Cuentas"
+            subtitle="Administra tus saldos y efectivo"
+            backTo={{ label: "Volver", onClick: onBack }}
+            actions={<button type="button">Nueva cuenta</button>}
+          />
         </MemoryRouter>
       );
 
-      const settingsLink = screen.getByRole("link", { name: "Ir a Ajustes y Perfil" });
-      expect(settingsLink).toBeInTheDocument();
-      expect(settingsLink).toHaveAttribute("href", "/ajustes");
-      expect(settingsLink).toHaveClass("min-h-[44px]");
-      expect(settingsLink).toHaveClass("min-w-[44px]");
+      expect(screen.getByRole("heading", { level: 1, name: "Cuentas" })).toBeInTheDocument();
+      expect(screen.getByText("Administra tus saldos y efectivo")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Nueva cuenta" })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /Ajustes/i })).not.toBeInTheDocument();
+      expect(screen.queryByTestId("header-more-button")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Volver" }));
+      expect(onBack).toHaveBeenCalledTimes(1);
     });
+
+    it("renders the shared month switcher when requested", () => {
+      render(
+        <MemoryRouter>
+          <PageHeader title="Presupuestos" subtitle="Control mensual" showMonthSwitcher />
+        </MemoryRouter>
+      );
+
+      expect(screen.getByRole("button", { name: "Mes anterior" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mes siguiente" })).toBeInTheDocument();
+    });
+  });
+
+  describe("Mobile Header & IconDisplay Accessibility", () => {
 
     it("renders IconDisplay with size xs applying size-6 text-xs properly without undefined", () => {
       const { container } = render(

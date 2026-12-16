@@ -278,7 +278,7 @@ export const ConectoresSection = memo(function ConectoresSection({ onBack }: Sec
         title="Conectores IA (MCP)"
         description="Enlaza Claude, ChatGPT o Gemini CLI mediante OAuth 2.1 sin compartir tu contraseña ni datos personales"
         icon={Bot}
-        iconColorClass="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+        iconColorClass="bg-success/10 text-success"
         onBack={onBack}
       />
 
@@ -301,7 +301,7 @@ export const ConectoresSection = memo(function ConectoresSection({ onBack }: Sec
             className="gap-1.5 font-mono-tabular"
           >
             {copiedUrl ? (
-              <Check className="w-3.5 h-3.5 text-emerald-600" strokeWidth={1.5} />
+              <Check className="w-3.5 h-3.5 text-success" strokeWidth={1.5} />
             ) : (
               <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
             )}
@@ -375,7 +375,7 @@ export const ConectoresSection = memo(function ConectoresSection({ onBack }: Sec
 
       {!cloudReady ? (
         <section className="rounded-xl border border-border p-5 flex items-start gap-3 text-xs text-muted-foreground">
-          <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" strokeWidth={1.5} />
+          <ShieldAlert className="w-4 h-4 text-warning shrink-0 mt-0.5" strokeWidth={1.5} />
           <p className="leading-relaxed">
             Activa la sincronización en nube e inicia sesión con tu cuenta en Ajustes › Nube y
             Respaldos para vincular asistentes IA y gestionar tu papelera de recuperación.
@@ -389,7 +389,7 @@ export const ConectoresSection = memo(function ConectoresSection({ onBack }: Sec
               <div className="flex items-center gap-2">
                 <Power
                   className={`w-4 h-4 ${
-                    mcpEnabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
+                    mcpEnabled ? 'text-success' : 'text-destructive'
                   }`}
                   strokeWidth={1.5}
                 />
@@ -429,7 +429,7 @@ export const ConectoresSection = memo(function ConectoresSection({ onBack }: Sec
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.5} />
+                <ShieldCheck className="w-4 h-4 text-success" strokeWidth={1.5} />
                 <h3 className="text-sm font-semibold text-foreground">
                   Conectores Activos ({grants.length} / 5)
                 </h3>
@@ -491,9 +491,9 @@ export const ConectoresSection = memo(function ConectoresSection({ onBack }: Sec
                       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
                         <div className="flex items-center gap-2">
                           {grant.read_only ? (
-                            <Eye className="w-3.5 h-3.5 text-emerald-600" strokeWidth={1.5} />
+                            <Eye className="w-3.5 h-3.5 text-success" strokeWidth={1.5} />
                           ) : (
-                            <Lock className="w-3.5 h-3.5 text-amber-600" strokeWidth={1.5} />
+                            <Lock className="w-3.5 h-3.5 text-warning" strokeWidth={1.5} />
                           )}
                           <span>Solo Lectura</span>
                           <Switch
@@ -530,7 +530,7 @@ export const ConectoresSection = memo(function ConectoresSection({ onBack }: Sec
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Trash2 className="w-4 h-4 text-[#C86446]" strokeWidth={1.5} />
+                <Trash2 className="w-4 h-4 text-destructive" strokeWidth={1.5} />
                 <h3 className="text-sm font-semibold text-foreground">
                   Papelera de Recuperación (30 días)
                 </h3>
@@ -639,7 +639,7 @@ export const ConectoresSection = memo(function ConectoresSection({ onBack }: Sec
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] uppercase ${
                           log.status === 'success'
-                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                            ? 'bg-success/10 text-success'
                             : 'bg-destructive/10 text-destructive'
                         }`}
                       >

@@ -83,7 +83,7 @@ export function TransactionDetailView({
       </div>
 
       {ext && (ext.name || ext.bank || ext.clabe) && (
-        <div className="p-3 rounded-xl bg-muted/40 space-y-1.5 border border-[#E4E0D8]/60 dark:border-white/5">
+        <div className="p-3 rounded-xl bg-muted/40 space-y-1.5 border border-border-subtle">
           <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">
             Beneficiario externo
           </span>
@@ -106,7 +106,7 @@ export function TransactionDetailView({
       )}
 
       {row.note && (
-        <div className="p-3 rounded-xl bg-muted/30 border border-[#E4E0D8]/60 dark:border-white/5 space-y-1">
+        <div className="p-3 rounded-xl bg-muted/30 border border-border-subtle space-y-1">
           <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">
             Nota
           </span>
@@ -124,8 +124,8 @@ export function TransactionDetailView({
       )}
 
       {isVirtual && (
-        <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/40 space-y-2">
-          <p className="text-purple-900 dark:text-purple-200 text-xs">
+        <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 space-y-2">
+          <p className="text-foreground text-xs">
             Este movimiento está vinculado al módulo de Deudas. Puedes gestionarlo o abonar directamente desde allí.
           </p>
           <Button
@@ -135,7 +135,7 @@ export function TransactionDetailView({
               if (onCloseDrawer) onCloseDrawer();
               navigate(`/deudas?id=${row._debtId}`);
             }}
-            className="w-full text-xs gap-1 border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300"
+            className="w-full text-xs gap-1 border-primary/30 text-primary"
           >
             <ExternalLink className="size-3" />
             Ver en Deudas
@@ -148,7 +148,7 @@ export function TransactionDetailView({
           variant="ghost"
           size="sm"
           onClick={onDelete}
-          className="w-full text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg gap-1.5"
+          className="w-full text-xs text-destructive hover:bg-destructive/10 rounded-lg gap-1.5"
         >
           <Trash2 className="size-3.5" strokeWidth={1.5} />
           {row._virtual

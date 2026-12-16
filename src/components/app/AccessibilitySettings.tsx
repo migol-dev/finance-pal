@@ -122,7 +122,7 @@ export const AccessibilitySettings = memo(function AccessibilitySettings() {
         </div>
 
         {/* Live Preview Sample */}
-        <div className="rounded-xl border border-border/80 bg-muted/30 p-3.5 space-y-1.5 transition-all">
+        <div className="rounded-xl border border-border/80 bg-muted/30 p-3.5 space-y-1.5 transition-colors duration-150">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             <Sparkles className="size-3 text-primary" />
             <span>Vista previa en vivo</span>

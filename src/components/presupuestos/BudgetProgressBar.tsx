@@ -11,9 +11,9 @@ interface BudgetProgressBarProps {
 }
 
 const FILL_BY_STATUS: Record<BudgetStatus, string> = {
-  ok: "bg-[#1F7A5A] dark:bg-emerald-500",
-  warning: "bg-[#D9730D] dark:bg-amber-500",
-  exceeded: "bg-[#C86446] dark:bg-rose-500",
+  ok: "bg-success",
+  warning: "bg-warning",
+  exceeded: "bg-destructive",
 };
 
 export const BudgetProgressBar = memo(function BudgetProgressBar({
@@ -35,13 +35,13 @@ export const BudgetProgressBar = memo(function BudgetProgressBar({
       aria-valuemax={100}
       aria-valuenow={roundedVal}
       className={cn(
-        "relative w-full overflow-hidden rounded-full bg-[#E4E0D8]/60 dark:bg-white/[0.08]",
+        "relative w-full overflow-hidden rounded-full bg-surface-subtle",
         compact ? "h-1.5" : "h-2",
       )}
     >
       <div
         className={cn(
-          "h-full rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "h-full rounded-full transition-[width,max-height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
           FILL_BY_STATUS[status],
         )}
         style={{ width: `${clampedWidth}%` }}
@@ -49,7 +49,7 @@ export const BudgetProgressBar = memo(function BudgetProgressBar({
       {thresholdMark > 0 && thresholdMark < 100 && (
         <span
           aria-hidden="true"
-          className="absolute inset-y-0 w-px bg-[#191918]/25 dark:bg-white/30"
+          className="absolute inset-y-0 w-px bg-foreground/25"
           style={{ left: `${thresholdMark}%` }}
         />
       )}

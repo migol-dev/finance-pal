@@ -336,16 +336,16 @@ export default function OAuthConsent() {
 
   if (!requestValid) {
     return (
-      <main className="min-h-screen bg-[#FAF8F5] dark:bg-[#0B0B0A] text-[#191918] dark:text-[#EDEDED] px-6 py-16">
+      <main className="min-h-screen bg-background text-foreground px-6 py-16">
         <div className="max-w-lg mx-auto space-y-6">
-          <div className="flex items-center gap-2.5 text-xs uppercase tracking-[0.14em] text-[#6E6A63] dark:text-[#8E8D8A] font-mono-tabular">
+          <div className="flex items-center gap-2.5 text-xs uppercase tracking-[0.14em] text-muted-foreground font-mono-tabular">
             <ShieldAlert className="w-4 h-4 text-destructive" strokeWidth={1.5} />
             <span>OAuth 2.1 · Solicitud inválida</span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Parámetros de autorización incompletos
           </h1>
-          <p className="text-sm text-[#6E6A63] dark:text-[#8E8D8A] leading-relaxed">
+          <p className="text-sm text-muted-foreground leading-relaxed">
             La aplicación externa no envió los parámetros PKCE (`S256`), `client_id` o `redirect_uri`
             válidos requeridos por Finance Pal MCP.
           </p>
@@ -358,28 +358,28 @@ export default function OAuthConsent() {
   }
 
   return (
-    <main className="min-h-screen bg-[#FAF8F5] dark:bg-[#0B0B0A] text-[#191918] dark:text-[#EDEDED] px-5 py-10 md:py-16">
+    <main className="min-h-screen bg-background text-foreground px-5 py-10 md:py-16">
       <div className="max-w-2xl mx-auto space-y-8">
         {/* Editorial Header */}
-        <header className="space-y-4 border-b border-[#E4E0D8] dark:border-white/10 pb-6">
+        <header className="space-y-4 border-b border-border-subtle pb-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-[#6E6A63] dark:text-[#8E8D8A] font-mono-tabular">
-              <Bot className="w-4 h-4 text-[#C86446] dark:text-emerald-400" strokeWidth={1.5} />
+            <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-muted-foreground font-mono-tabular">
+              <Bot className="w-4 h-4 text-primary" strokeWidth={1.5} />
               <span>Finance Pal · Autorización MCP OAuth 2.1</span>
             </div>
             {user?.email && (
-              <span className="text-xs text-[#6E6A63] dark:text-[#8E8D8A] font-mono-tabular">
+              <span className="text-xs text-muted-foreground font-mono-tabular">
                 {user.email}
               </span>
             )}
           </div>
 
-          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight leading-tight">
-            Conectar <span className="text-[#C86446] dark:text-emerald-400">{clientName}</span> con
+          <h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight leading-tight">
+            Conectar <span className="text-primary">{clientName}</span> con
             tu cuenta
           </h1>
 
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#6E6A63] dark:text-[#8E8D8A] font-mono-tabular">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground font-mono-tabular">
             <span>Cliente: {clientId}</span>
             <span>Retorno: {redirectHost}</span>
             {clientUri && (
@@ -397,18 +397,18 @@ export default function OAuthConsent() {
         </header>
 
         {/* Primary Focal Control: Read-Only Mode */}
-        <section className="bg-[#F2EFE9] dark:bg-[#141413] border border-[#E4E0D8] dark:border-white/10 rounded-[6px] p-5 space-y-3">
+        <section className="bg-surface-subtle border border-border-subtle rounded-lg p-5 space-y-3">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 {readOnly ? (
-                  <Eye className="w-4 h-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.5} />
+                  <Eye className="w-4 h-4 text-primary" strokeWidth={1.5} />
                 ) : (
-                  <Lock className="w-4 h-4 text-[#C86446]" strokeWidth={1.5} />
+                  <Lock className="w-4 h-4 text-warning" strokeWidth={1.5} />
                 )}
                 <h2 className="text-sm font-semibold">Modo Solo Lectura (Recomendado)</h2>
               </div>
-              <p className="text-xs text-[#6E6A63] dark:text-[#8E8D8A] max-w-[60ch] leading-relaxed">
+              <p className="text-xs text-muted-foreground max-w-[60ch] leading-relaxed">
                 {readOnly
                   ? 'Activo: la IA únicamente puede consultar resúmenes, saldos, movimientos, metas, carpetas, deudas y papelera. No puede crear, modificar ni enviar registros a la papelera.'
                   : 'Desactivado: habilitaste permisos de escritura granular. Siempre puedes volver a Solo Lectura al instante en Ajustes.'}
@@ -429,7 +429,7 @@ export default function OAuthConsent() {
               <KeyRound className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" strokeWidth={1.5} />
               <div className="space-y-1">
                 <h2 className="text-sm font-semibold">Verificación 2FA requerida (AAL2)</h2>
-                <p className="text-xs text-[#6E6A63] dark:text-[#8E8D8A]">
+                <p className="text-xs text-muted-foreground">
                   Tu cuenta tiene autenticación de dos factores activa. Ingresa tu código TOTP actual
                   para autorizar este conector externo.
                 </p>
@@ -455,15 +455,15 @@ export default function OAuthConsent() {
         {/* Granular Permissions Hairline List */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs uppercase tracking-[0.14em] text-[#6E6A63] dark:text-[#8E8D8A] font-mono-tabular">
+            <h2 className="text-xs uppercase tracking-[0.14em] text-muted-foreground font-mono-tabular">
               Permisos solicitados ({selectedScopes.size} activos)
             </h2>
-            <span className="text-xs text-[#6E6A63] dark:text-[#8E8D8A]">
+            <span className="text-xs text-muted-foreground">
               Expira tras inactividad o revocación manual
             </span>
           </div>
 
-          <div className="divide-y divide-[#E4E0D8] dark:divide-white/10 border-y border-[#E4E0D8] dark:border-white/10">
+          <div className="divide-y divide-border-subtle border-y border-border-subtle">
             {SCOPE_CATALOG.map((scope) => {
               const isLockedByReadOnly = readOnly && scope.kind !== 'read';
               const isChecked = !isLockedByReadOnly && selectedScopes.has(scope.id);
@@ -482,11 +482,11 @@ export default function OAuthConsent() {
                         <Trash2 className="w-3.5 h-3.5 text-destructive shrink-0" strokeWidth={1.5} />
                       )}
                       <span className="text-sm font-medium">{scope.label}</span>
-                      <code className="text-[11px] font-mono-tabular text-[#6E6A63] dark:text-[#8E8D8A]">
+                      <code className="text-[11px] font-mono-tabular text-muted-foreground">
                         {scope.id}
                       </code>
                     </div>
-                    <p className="text-xs text-[#6E6A63] dark:text-[#8E8D8A] max-w-[58ch]">
+                    <p className="text-xs text-muted-foreground max-w-[58ch]">
                       {scope.description}
                     </p>
                   </div>
@@ -497,7 +497,7 @@ export default function OAuthConsent() {
                     disabled={isLockedByReadOnly}
                     checked={isChecked}
                     onChange={() => toggleScope(scope.id)}
-                    className="mt-1 h-4 w-4 accent-[#C86446] dark:accent-emerald-500 rounded-[2px]"
+                    className="mt-1 h-4 w-4 accent-primary rounded-[2px]"
                   />
                 </label>
               );
@@ -519,8 +519,8 @@ export default function OAuthConsent() {
         )}
 
         {/* Privacy Notice (Zero PII) */}
-        <div className="flex items-start gap-3 text-xs text-[#6E6A63] dark:text-[#8E8D8A] leading-relaxed">
-          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" strokeWidth={1.5} />
+        <div className="flex items-start gap-3 text-xs text-muted-foreground leading-relaxed">
+          <ShieldCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" strokeWidth={1.5} />
           <p>
             Privacidad LFPDPPP / GDPR: tu correo, contraseña, 2FA, tokens de sesión, comprobantes
             adjuntos y archivos privados nunca se exponen vía MCP. Los datos bancarios de referencia
@@ -548,7 +548,7 @@ export default function OAuthConsent() {
         )}
 
         {/* Explicit Action Buttons */}
-        <footer className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 pt-2 border-t border-[#E4E0D8] dark:border-white/10">
+        <footer className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 pt-2 border-t border-border-subtle">
           <Button
             type="button"
             variant="outline"
@@ -563,7 +563,7 @@ export default function OAuthConsent() {
             type="button"
             disabled={submitting !== null || mfaLoading || requiresAal2 || selectedScopes.size === 0}
             onClick={() => void submitDecision('approve')}
-            className="gap-2 bg-[#191918] text-[#FAF8F5] hover:bg-[#191918]/90 dark:bg-emerald-500 dark:text-[#0B0B0A] dark:hover:bg-emerald-400"
+            className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <Check className="w-4 h-4" strokeWidth={1.5} />
             {submitting === 'approve' ? 'Autorizando...' : 'Autorizar conector'}

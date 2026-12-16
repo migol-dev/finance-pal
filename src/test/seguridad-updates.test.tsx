@@ -3,7 +3,6 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { SeguridadSection } from "@/pages/ajustes/secciones/SeguridadSection";
 import { AjustesV2 } from "@/pages/ajustes/AjustesV2";
-import { AjustesHub } from "@/pages/ajustes/AjustesHub";
 import type { VersionInfo } from "@/lib/version-check";
 
 const mockCheckAuto = vi.fn();
@@ -232,7 +231,7 @@ describe("SeguridadSection y Ajustes — Actualizaciones APK V2", () => {
     expect(mockDownloadUpdate).toHaveBeenCalledWith(sampleUpdateInfo);
   });
 
-  it("AjustesV2 muestra badge destacado 'Actualización v2.1.0' en 09 Seguridad y Sistema en Android", () => {
+  it("AjustesV2 muestra badge destacado 'Actualización v2.1.0' en Seguridad y Sistema en Android", () => {
     mockUpdateState = createBaseState({
       isNativeAndroid: true,
       currentVersion: "2.0.0",
@@ -245,8 +244,8 @@ describe("SeguridadSection y Ajustes — Actualizaciones APK V2", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText("09")).toBeInTheDocument();
     expect(screen.getByText("Seguridad y Sistema")).toBeInTheDocument();
+    expect(screen.queryByText("09")).toBeNull();
 
     const badge = screen.getByText("Actualización v2.1.0");
     expect(badge).toBeInTheDocument();
@@ -256,7 +255,7 @@ describe("SeguridadSection y Ajustes — Actualizaciones APK V2", () => {
     expect(screen.getByText("Finance Pal v2.0.0")).toBeInTheDocument();
   });
 
-  it("AjustesV2 muestra 'v2.0.0' en 09 Seguridad y Sistema en Web/PC sin actualización", () => {
+  it("AjustesV2 muestra 'v2.0.0' en Seguridad y Sistema en Web/PC sin actualización", () => {
     mockUpdateState = createBaseState({
       isNativeAndroid: false,
       currentVersion: "2.0.0",
@@ -272,43 +271,5 @@ describe("SeguridadSection y Ajustes — Actualizaciones APK V2", () => {
     expect(screen.queryByText("Actualización v2.1.0")).toBeNull();
     expect(screen.getByText("v2.0.0")).toBeInTheDocument();
     expect(screen.getByText("Finance Pal v2.0.0")).toBeInTheDocument();
-  });
-
-  it("AjustesHub muestra badge 'Actualización v2.1.0' cuando hay actualización en Android", () => {
-    mockUpdateState = createBaseState({
-      isNativeAndroid: true,
-      currentVersion: "2.0.0",
-      updateInfo: sampleUpdateInfo,
-    });
-
-    render(
-      <MemoryRouter initialEntries={["/ajustes"]}>
-        <AjustesHub onSelectSection={vi.fn()} />
-      </MemoryRouter>
-    );
-
-    const badge = screen.getByText("Actualización v2.1.0");
-    expect(badge).toBeInTheDocument();
-    expect(badge.className).toContain("text-primary");
-    expect(
-      screen.getByText(/Finance Pal v2\.0\.0 • Todos tus datos son seguros y locales/)
-    ).toBeInTheDocument();
-  });
-
-  it("AjustesHub muestra badge 'v2.0.0' en Web/PC sin actualización", () => {
-    mockUpdateState = createBaseState({
-      isNativeAndroid: false,
-      currentVersion: "2.0.0",
-      updateInfo: sampleUpdateInfo,
-    });
-
-    render(
-      <MemoryRouter initialEntries={["/ajustes"]}>
-        <AjustesHub onSelectSection={vi.fn()} />
-      </MemoryRouter>
-    );
-
-    expect(screen.queryByText("Actualización v2.1.0")).toBeNull();
-    expect(screen.getByText("v2.0.0")).toBeInTheDocument();
   });
 });

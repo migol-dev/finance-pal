@@ -36,6 +36,19 @@ export function readInitialThemePref(): ThemePrefPayload {
 }
 
 /**
+ * Sincroniza el color de barra del navegador con el token `--background` activo.
+ */
+export function syncThemeColorMeta() {
+  if (typeof document === "undefined") return;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) return;
+  const background = getComputedStyle(document.documentElement)
+    .getPropertyValue("--background")
+    .trim();
+  if (background) meta.setAttribute("content", `hsl(${background})`);
+}
+
+/**
  * Escribe la preferencia de tema en localStorage y sincroniza documentElement de inmediato.
  */
 export function writeThemePref(patch: Partial<ThemePrefPayload>) {
@@ -55,12 +68,7 @@ export function writeThemePref(patch: Partial<ThemePrefPayload>) {
     root.classList.toggle("dark", isDark);
     root.classList.add("ui-v2");
     root.classList.remove("ui-classic");
-    root.style.backgroundColor = isDark ? "#0C0C0B" : "#FAF8F5";
-
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute("content", isDark ? "#0C0C0B" : "#FAF8F5");
-    }
+    syncThemeColorMeta();
   } catch {
     /* ignore storage errors */
   }

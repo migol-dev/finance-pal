@@ -47,7 +47,7 @@ function FormatToggle({
             "flex items-center justify-center gap-2 h-10 rounded-xl border text-xs font-semibold transition active:scale-[0.98]",
             format === "csv"
               ? "border-primary bg-primary/10 text-primary"
-              : "border-[#E4E0D8] dark:border-white/10 text-muted-foreground hover:text-foreground"
+              : "border-border-subtle text-muted-foreground hover:text-foreground"
           )}
         >
           <FileSpreadsheet className="size-4" strokeWidth={1.75} />
@@ -60,7 +60,7 @@ function FormatToggle({
             "flex items-center justify-center gap-2 h-10 rounded-xl border text-xs font-semibold transition active:scale-[0.98]",
             format === "pdf"
               ? "border-primary bg-primary/10 text-primary"
-              : "border-[#E4E0D8] dark:border-white/10 text-muted-foreground hover:text-foreground"
+              : "border-border-subtle text-muted-foreground hover:text-foreground"
           )}
         >
           <FileText className="size-4" strokeWidth={1.75} />
@@ -104,7 +104,7 @@ function ScopeSelector({
                 "px-3 py-1.5 rounded-lg border text-xs font-medium transition active:scale-[0.98]",
                 scope === opt.key
                   ? "border-primary bg-primary text-primary-foreground"
-                  : "border-[#E4E0D8] dark:border-white/10 text-muted-foreground hover:text-foreground"
+                  : "border-border-subtle text-muted-foreground hover:text-foreground"
               )}
             >
               {opt.label}
@@ -129,7 +129,7 @@ function PdfSectionsToggle({
   ];
 
   return (
-    <div className="space-y-2 border-t border-[#E4E0D8] dark:border-white/10 pt-3">
+    <div className="space-y-2 border-t border-border-subtle pt-3">
       <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Secciones del PDF</p>
       {rows.map((row) => (
         <label key={row.key} className="flex items-center gap-2.5 text-xs text-foreground cursor-pointer">
@@ -170,7 +170,7 @@ function PrivacyToggles({
   };
 
   return (
-    <div className="space-y-2 border-t border-[#E4E0D8] dark:border-white/10 pt-3">
+    <div className="space-y-2 border-t border-border-subtle pt-3">
       <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Privacidad</p>
       {items.map((item) => (
         <label key={item.key} className="flex items-center gap-2.5 text-xs text-foreground cursor-pointer">
@@ -203,9 +203,9 @@ export function ExportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-card p-6">
+      <DialogContent className="max-w-md rounded-xl border border-border-subtle bg-card p-6">
         <DialogHeader>
-          <DialogTitle className="font-display-v2 text-xl font-normal">Exportar reporte</DialogTitle>
+          <DialogTitle className="font-display text-xl font-normal">Exportar reporte</DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             Periodo activo: {MONTHS[state.activeMonth]} {state.activeYear}
           </DialogDescription>

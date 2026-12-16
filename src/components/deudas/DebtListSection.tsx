@@ -24,9 +24,9 @@ export function DebtListSection({
   return (
     <section className="lg:col-span-7 space-y-3" aria-label="Lista de deudas">
       {totalDebtsCount === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#E4E0D8] dark:border-white/10 p-10 text-center flex flex-col items-center justify-center">
+        <div className="rounded-xl border border-dashed border-border-subtle p-10 text-center flex flex-col items-center justify-center">
           <HandCoins className="size-8 text-muted-foreground mb-3" strokeWidth={1.5} />
-          <h3 className="font-display-v2 text-lg font-semibold tracking-tight text-foreground mb-1">
+          <h3 className="font-semibold text-lg font-semibold tracking-tight text-foreground mb-1">
             Sin deudas ni préstamos
           </h3>
           <p className="text-xs text-muted-foreground max-w-sm mb-4 leading-relaxed">
@@ -34,13 +34,13 @@ export function DebtListSection({
           </p>
           <Button
             onClick={onOpenNew}
-            className="rounded-xl gradient-primary text-primary-foreground border-0 shadow-glow h-9 text-xs font-medium"
+            className="rounded-xl text-primary-foreground border-0 h-9 text-xs font-medium"
           >
             Registrar primera deuda
           </Button>
         </div>
       ) : visibleDebts.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#E4E0D8] dark:border-white/10 p-8 text-center flex flex-col items-center justify-center">
+        <div className="rounded-xl border border-dashed border-border-subtle p-8 text-center flex flex-col items-center justify-center">
           <p className="text-xs text-muted-foreground mb-3">
             No se encontraron deudas con los filtros seleccionados.
           </p>
@@ -58,10 +58,10 @@ export function DebtListSection({
             <div
               key={d.id}
               onClick={() => onSelectDebt(d)}
-              className={`group cursor-pointer rounded-2xl border p-4 transition-all duration-200 active:scale-[0.99] ${
+              className={`group cursor-pointer rounded-xl border p-4 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-[0.99] ${
                 isSelected
                   ? "border-primary bg-primary/[0.03] ring-1 ring-primary shadow-xs"
-                  : "border-[#E4E0D8] dark:border-white/10 bg-card hover:border-primary/40 hover:bg-muted/10"
+                  : "border-border-subtle bg-card hover:border-primary/40 hover:bg-muted/10"
               }`}
             >
               <div className="flex items-start justify-between gap-3 mb-2.5">
@@ -79,8 +79,8 @@ export function DebtListSection({
                       <span
                         className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border flex items-center gap-1 ${
                           isOwe
-                            ? "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20"
-                            : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+                            ? "bg-destructive/10 text-destructive border-destructive/20"
+                            : "bg-success/10 text-success border-success/20"
                         }`}
                       >
                         {isOwe ? (
@@ -94,7 +94,7 @@ export function DebtListSection({
                         )}
                       </span>
                       {settled && (
-                        <span className="text-[10px] font-bold uppercase bg-emerald-600 text-white px-2 py-0.2 rounded-full flex items-center gap-0.5">
+                        <span className="text-[10px] font-bold uppercase bg-success text-white px-2 py-0.2 rounded-full flex items-center gap-0.5">
                           <CheckCircle2 className="size-2.5" /> Saldada
                         </span>
                       )}
@@ -109,7 +109,7 @@ export function DebtListSection({
                 </div>
               </div>
 
-              <div className="space-y-1 mt-3 pt-2.5 border-t border-[#E4E0D8]/60 dark:border-white/5">
+              <div className="space-y-1 mt-3 pt-2.5 border-t border-border-subtle">
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>
                     Amortizado: <span className="font-mono-tabular font-medium text-foreground">{fmt(paid)}</span> de{" "}
@@ -120,8 +120,8 @@ export function DebtListSection({
                 <div className="h-2 rounded-full bg-muted overflow-hidden relative">
                   <div
                     style={{ width: `${pct}%` }}
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      settled ? "bg-emerald-600" : isOwe ? "bg-rose-600" : "bg-emerald-600"
+                    className={`h-full rounded-full transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                      settled ? "bg-success" : isOwe ? "bg-destructive" : "bg-success"
                     }`}
                   />
                 </div>

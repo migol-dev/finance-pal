@@ -30,11 +30,11 @@ export function MovimientosList({
   return (
     <section className="lg:col-span-7 space-y-6" aria-label="Lista cronológica de transacciones">
       {groupedDays.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#E4E0D8] dark:border-white/10 p-10 text-center flex flex-col items-center justify-center">
+        <div className="rounded-xl border border-dashed border-border-subtle p-10 text-center flex flex-col items-center justify-center">
           <div className="size-12 rounded-full bg-muted/60 flex items-center justify-center mb-3 text-muted-foreground">
             <Receipt className="size-6" strokeWidth={1.5} />
           </div>
-          <h3 className="font-display-v2 text-lg font-semibold tracking-tight text-foreground mb-1">
+          <h3 className="font-semibold text-lg font-semibold tracking-tight text-foreground mb-1">
             Sin movimientos registrados
           </h3>
           <p className="text-xs text-muted-foreground max-w-sm mb-4 leading-relaxed">
@@ -64,7 +64,7 @@ export function MovimientosList({
 
             return (
               <div key={dateKey} className="space-y-2">
-                <div className="flex items-center justify-between pb-1.5 border-b border-[#E4E0D8] dark:border-white/10">
+                <div className="flex items-center justify-between pb-1.5 border-b border-border-subtle">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold tracking-wide uppercase text-muted-foreground">
                       {displayDate}
@@ -81,9 +81,9 @@ export function MovimientosList({
                     <span
                       className={`font-mono-tabular text-xs font-semibold tabular-nums px-2 py-0.5 rounded ${
                         isPositive
-                          ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40"
+                          ? "text-success bg-success/10"
                           : isNegative
-                          ? "text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40"
+                          ? "text-destructive bg-destructive/10"
                           : "text-muted-foreground bg-muted/40"
                       }`}
                     >
@@ -92,7 +92,7 @@ export function MovimientosList({
                   </div>
                 </div>
 
-                <div className="divide-y divide-[#E4E0D8]/60 dark:divide-white/5">
+                <div className="divide-y divide-border-subtle">
                   {items.map((row) => {
                     const isSelected = selectedId === row.id;
                     const acct = accounts.find((a) => a.id === row.accountId);
@@ -105,7 +105,7 @@ export function MovimientosList({
                       <div
                         key={row.id}
                         onClick={() => onSelectRow(row)}
-                        className={`group flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all duration-150 active:scale-[0.99] ${
+                        className={`group flex items-center justify-between p-3 rounded-xl cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-[0.99] ${
                           isSelected
                             ? "bg-muted/80 ring-1 ring-primary/40 shadow-xs"
                             : "hover:bg-muted/40"
@@ -121,7 +121,7 @@ export function MovimientosList({
                         aria-label={`Ver detalles de ${row.concept}`}
                       >
                         <div className="flex items-center gap-3 min-w-0 pr-3">
-                          <div className="shrink-0 size-9 rounded-lg bg-card border border-[#E4E0D8] dark:border-white/10 flex items-center justify-center text-foreground shadow-2xs">
+                          <div className="shrink-0 size-9 rounded-lg bg-card border border-border-subtle flex items-center justify-center text-foreground shadow-2xs">
                             <IconDisplay icon={iconFor(row)} />
                           </div>
 
@@ -131,7 +131,7 @@ export function MovimientosList({
                                 {row.concept}
                               </p>
                               {isVirtual && (
-                                <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300">
+                                <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded bg-primary/10 text-primary">
                                   Deuda
                                 </span>
                               )}
@@ -159,12 +159,12 @@ export function MovimientosList({
                           <p
                             className={`font-mono-tabular text-sm font-semibold tabular-nums whitespace-nowrap ${
                               isIncome
-                                ? "text-emerald-700 dark:text-emerald-400"
+                                ? "text-success"
                                 : isTransfer
-                                ? "text-sky-700 dark:text-sky-400"
+                                ? "text-primary"
                                 : isSaving
-                                ? "text-blue-700 dark:text-blue-400"
-                                : "text-rose-700 dark:text-rose-400"
+                                ? "text-primary"
+                                : "text-destructive"
                             }`}
                           >
                             {`${isIncome ? "+" : isTransfer ? "⇄" : "-"}${fmt(row.amount)}`}

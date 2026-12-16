@@ -148,7 +148,7 @@ export const BrandLogo = memo(function BrandLogo({
     <div className={cn("inline-flex items-center gap-2.5 select-none", className)}>
       <div
         className={cn(
-          "relative shrink-0 rounded-xl overflow-hidden flex items-center justify-center bg-card/80 border border-border/70 shadow-sm transition-all duration-300",
+          "relative shrink-0 rounded-xl overflow-hidden flex items-center justify-center bg-card/80 border border-border/70 shadow-sm transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
           s.img,
           imgClassName
         )}
@@ -157,7 +157,7 @@ export const BrandLogo = memo(function BrandLogo({
       </div>
       {withText && (
         <div className="min-w-0">
-          <p className={cn("font-display-v2 font-bold tracking-tight leading-tight text-foreground", s.text)}>
+          <p className={cn("font-display font-bold tracking-tight leading-tight text-foreground", s.text)}>
             Finance Pal
           </p>
           {subtitle && (

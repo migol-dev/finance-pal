@@ -13,7 +13,7 @@ const Command = React.forwardRef<
   <CommandPrimitive
     ref={ref}
     className={cn(
-      "flex h-full w-full flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground",
+      "flex h-full w-full flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground",
       className,
     )}
     {...props}
@@ -28,7 +28,7 @@ const CommandDialog = ({ children, ...props }: CommandDialogProps) => {
     <Dialog {...props}>
       <DialogContent
         hideCloseButton
-        className="overflow-hidden p-0 sm:max-w-[520px] rounded-2xl border border-[#E4E0D8] dark:border-white/10 dark:border-t-white/15 bg-popover/98 backdrop-blur-xl shadow-2xl gap-0"
+        className="overflow-hidden p-0 sm:max-w-[520px] rounded-xl border border-border dark:border-t-white/15 bg-popover/98 backdrop-blur-xl shadow-2xl gap-0"
       >
         <DialogDescription className="sr-only">Caja de comandos</DialogDescription>
         <Command className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground/80 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-1 [&_[cmdk-group]]:px-1.5">
@@ -44,7 +44,7 @@ const CommandInput = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({ className, ...props }, ref) => (
   <div
-    className="flex items-center gap-3 border-b border-[#E4E0D8]/80 dark:border-white/[0.08] bg-muted/25 dark:bg-white/[0.02] px-4 h-[52px]"
+    className="flex items-center gap-3 border-b border-border-subtle bg-surface-subtle/60 px-4 h-[52px]"
     cmdk-input-wrapper=""
   >
     <Search className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
@@ -58,7 +58,7 @@ const CommandInput = React.forwardRef<
     />
     <DialogClose
       aria-label="Cerrar"
-      className="btn-fixed-size inline-flex items-center gap-1 h-6 px-2 rounded-md border border-[#E4E0D8] dark:border-white/10 bg-background/80 dark:bg-white/[0.05] text-[10px] font-mono-tabular font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+      className="btn-fixed-size inline-flex items-center gap-1 h-6 px-2 rounded-md border border-border-subtle bg-background/80 text-[10px] font-mono-tabular font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
     >
       <span>ESC</span>
       <X className="size-3" strokeWidth={1.75} />
@@ -108,7 +108,7 @@ const CommandSeparator = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Separator>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Separator>
 >(({ className, ...props }, ref) => (
-  <CommandPrimitive.Separator ref={ref} className={cn("mx-2 my-1.5 h-px bg-[#E4E0D8]/80 dark:bg-white/[0.08]", className)} {...props} />
+  <CommandPrimitive.Separator ref={ref} className={cn("mx-2 my-1.5 h-px bg-border-subtle", className)} {...props} />
 ));
 CommandSeparator.displayName = CommandPrimitive.Separator.displayName;
 
@@ -132,7 +132,7 @@ const CommandShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanE
   return (
     <span
       className={cn(
-        "ml-auto inline-flex items-center justify-center h-5 min-w-[1.5rem] px-1.5 rounded-md border border-[#E4E0D8]/90 dark:border-white/10 bg-background/80 dark:bg-white/[0.05] font-mono-tabular text-[10px] font-medium tracking-normal text-muted-foreground leading-none shrink-0",
+        "ml-auto inline-flex items-center justify-center h-5 min-w-[1.5rem] px-1.5 rounded-md border border-border-subtle bg-background/80 font-mono-tabular text-[10px] font-medium tracking-normal text-muted-foreground leading-none shrink-0",
         className,
       )}
       {...props}

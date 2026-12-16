@@ -74,7 +74,7 @@ export function MetasDialogs({
       <Drawer open={isMobileDrawerOpen} onOpenChange={setIsMobileDrawerOpen}>
         <DrawerContent className="max-h-[90dvh] px-4 pb-10">
           <DrawerHeader className="text-left px-0 pt-4 pb-2">
-            <DrawerTitle className="font-display-v2 text-lg">Detalle de Meta</DrawerTitle>
+            <DrawerTitle className="font-semibold text-lg">Detalle de Meta</DrawerTitle>
             <DrawerDescription className="text-xs text-muted-foreground">
               Progreso, hitos y aportaciones
             </DrawerDescription>
@@ -108,9 +108,9 @@ export function MetasDialogs({
           }
         }}
       >
-        <DialogContent className="rounded-3xl max-h-[90dvh] overflow-y-auto p-5">
+        <DialogContent className="rounded-xl max-h-[90dvh] overflow-y-auto p-5">
           <DialogHeader>
-            <DialogTitle className="font-display-v2 text-lg">
+            <DialogTitle className="font-semibold text-lg">
               {editingGoal ? "Editar meta" : "Nueva meta de ahorro"}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -151,9 +151,9 @@ export function MetasDialogs({
           }
         }}
       >
-        <DialogContent className="rounded-3xl max-h-[90dvh] overflow-y-auto p-5">
+        <DialogContent className="rounded-xl max-h-[90dvh] overflow-y-auto p-5">
           <DialogHeader>
-            <DialogTitle className="font-display-v2 text-lg">
+            <DialogTitle className="font-semibold text-lg">
               {editingFolder?.id ? "Editar carpeta" : "Nueva carpeta"}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">

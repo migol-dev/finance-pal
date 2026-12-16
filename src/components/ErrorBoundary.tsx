@@ -53,8 +53,8 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="flex min-h-screen w-full items-center justify-center p-4 bg-background">
           <Card className="w-full max-w-md border-destructive/50 bg-destructive/5">
             <CardHeader className="text-center">
-              <div className="mx-auto mb-4 size-16 rounded-[28px] bg-destructive/10 flex items-center justify-center">
-                <AlertCircle className="size-8 text-destructive" />
+              <div className="mx-auto mb-4 size-12 rounded-xl bg-destructive/10 flex items-center justify-center">
+                <AlertCircle className="size-6 text-destructive" strokeWidth={1.75} />
               </div>
               <CardTitle className="text-xl">Algo salió mal</CardTitle>
             </CardHeader>
@@ -79,7 +79,7 @@ export class ErrorBoundary extends Component<Props, State> {
               <div className="grid grid-cols-2 gap-3">
                 <Button
                   onClick={this.resetErrorBoundary}
-                  className="w-full h-11 rounded-2xl gradient-primary text-primary-foreground border-0 shadow-glow"
+                  className="w-full h-11 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
                   variant="default"
                 >
                   <RefreshCw className="size-4 mr-2" />
@@ -87,7 +87,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 </Button>
                 <Button
                   onClick={() => window.location.reload()}
-                  className="w-full h-11 rounded-2xl border border-border bg-background hover:bg-muted"
+                  className="w-full h-11 rounded-lg border border-border bg-background hover:bg-muted"
                   variant="outline"
                 >
                   <Home className="size-4 mr-2" />
@@ -102,7 +102,7 @@ export class ErrorBoundary extends Component<Props, State> {
                     sessionStorage.clear();
                     window.location.reload();
                   }}
-                  className="w-full h-10 rounded-2xl border border-destructive/20 bg-destructive/5 hover:bg-destructive/10 text-destructive text-xs"
+                  className="w-full h-10 rounded-lg border border-destructive/20 bg-destructive/5 hover:bg-destructive/10 text-destructive text-xs"
                   variant="outline"
                 >
                   <AlertCircle className="size-3.5 mr-1.5" />
@@ -116,7 +116,7 @@ export class ErrorBoundary extends Component<Props, State> {
                     );
                     toast.success('Error copiado al portapapeles');
                   }}
-                  className="w-full h-10 rounded-2xl border border-border bg-muted hover:bg-muted/80 text-xs"
+                  className="w-full h-10 rounded-lg border border-border bg-muted hover:bg-muted/80 text-xs"
                   variant="outline"
                 >
                   <Bug className="size-3.5 mr-1.5" />

@@ -65,13 +65,13 @@ export function DebtEditorForm({ initial, accounts, onSave }: DebtEditorFormProp
     <form onSubmit={handleSubmit} className="space-y-4 pt-1">
       <div>
         <Label className="text-xs mb-1.5 block">¿Quién debe el dinero?</Label>
-        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-muted/40 border border-[#E4E0D8] dark:border-white/10">
+        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-muted/40 border border-border-subtle">
           <button
             type="button"
             onClick={() => setDirection("me_deben")}
             className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
               direction === "me_deben"
-                ? "bg-card text-emerald-700 dark:text-emerald-400 shadow-xs border border-emerald-500/20"
+                ? "bg-card text-success shadow-xs border border-success/20"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -83,7 +83,7 @@ export function DebtEditorForm({ initial, accounts, onSave }: DebtEditorFormProp
             onClick={() => setDirection("yo_debo")}
             className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
               direction === "yo_debo"
-                ? "bg-card text-rose-700 dark:text-rose-400 shadow-xs border border-rose-500/20"
+                ? "bg-card text-destructive shadow-xs border border-destructive/20"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -182,7 +182,7 @@ export function DebtEditorForm({ initial, accounts, onSave }: DebtEditorFormProp
       <Button
         type="submit"
         disabled={isSubmitting}
-        className="w-full h-11 rounded-xl gradient-primary text-primary-foreground font-semibold text-sm border-0 shadow-glow"
+        className="w-full h-11 rounded-xl text-primary-foreground font-semibold text-sm border-0"
       >
         {isSubmitting ? "Guardando..." : initial ? "Actualizar deuda" : "Registrar deuda"}
       </Button>

@@ -55,7 +55,7 @@ export function DeudasDialogs({
       <Drawer open={isMobileDrawerOpen} onOpenChange={setIsMobileDrawerOpen}>
         <DrawerContent className="max-h-[90dvh] px-4 pb-10">
           <DrawerHeader className="text-left px-0 pt-4 pb-2">
-            <DrawerTitle className="font-display-v2 text-lg">Detalle de Deuda</DrawerTitle>
+            <DrawerTitle className="font-semibold text-lg">Detalle de Deuda</DrawerTitle>
             <DrawerDescription className="text-xs text-muted-foreground">
               Amortización, abonos e historial
             </DrawerDescription>
@@ -91,9 +91,9 @@ export function DeudasDialogs({
           }
         }}
       >
-        <DialogContent className="rounded-3xl max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="rounded-xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="font-display-v2 text-lg">
+            <DialogTitle className="font-semibold text-lg">
               {editingDebt ? "Editar deuda" : "Nueva deuda o préstamo"}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">

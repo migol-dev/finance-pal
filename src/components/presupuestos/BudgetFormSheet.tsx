@@ -58,8 +58,8 @@ function BudgetThresholdPicker({
             className={cn(
               "py-2 rounded-xl text-xs font-mono-tabular border transition",
               value === pct
-                ? "bg-[#191918] text-white dark:bg-white dark:text-[#0C0C0B] border-transparent font-semibold"
-                : "border-[#E4E0D8] dark:border-white/10 text-muted-foreground hover:text-foreground",
+                ? "bg-foreground text-background border-transparent font-semibold"
+                : "border-border-subtle text-muted-foreground hover:text-foreground",
             )}
           >
             {pct}%
@@ -183,9 +183,9 @@ export function BudgetFormSheet({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-card p-6">
+      <DialogContent className="max-w-md rounded-xl border border-border-subtle bg-card p-6">
         <DialogHeader>
-          <DialogTitle className="font-display-v2 text-xl font-normal">
+          <DialogTitle className="font-semibold text-xl">
             {editingBudget ? "Editar presupuesto" : "Nuevo presupuesto mensual"}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">

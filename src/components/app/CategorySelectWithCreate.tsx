@@ -138,7 +138,7 @@ export const CategorySelectWithCreate = memo(function CategorySelectWithCreate({
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-w-sm p-5 rounded-2xl bg-card border-border">
           <DialogHeader className="text-left pb-1">
-            <DialogTitle className="font-display-v2 text-base font-bold flex items-center gap-2">
+            <DialogTitle className="font-display text-base font-bold flex items-center gap-2">
               <Sparkles className="size-4 text-primary" />
               <span>Crear nueva categoría</span>
             </DialogTitle>

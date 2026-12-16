@@ -36,17 +36,17 @@ export function AnualGeneralTab({
           {bestNet && (
             <button
               onClick={() => onSelectMonth(bestNet.idx)}
-              className="p-4 rounded-xl border border-[#E4E0D8] dark:border-white/10 bg-white dark:bg-[#141413] text-left active:scale-[0.98] transition hover:border-[#1F7A5A]/50 min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F7A5A]"
+              className="p-4 rounded-xl border border-border-subtle bg-card text-left active:scale-[0.98] transition hover:border-success/50 min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success"
             >
-              <div className="flex items-center justify-between text-xs text-[#1F7A5A] font-bold">
+              <div className="flex items-center justify-between text-xs text-success font-bold">
                 <span className="flex items-center gap-1.5">
                   <Trophy className="size-3.5" strokeWidth={1.5} />
                   Mejor Mes
                 </span>
                 <ArrowUpRight className="size-3.5" />
               </div>
-              <p className="font-display-v2 text-lg font-normal mt-1.5">{MONTHS[bestNet.idx]}</p>
-              <p className="text-xs font-mono-tabular text-[#1F7A5A] mt-0.5 font-semibold">
+              <p className="font-semibold text-lg mt-1.5">{MONTHS[bestNet.idx]}</p>
+              <p className="text-xs font-mono-tabular text-success mt-0.5 font-semibold">
                 Neto {fmt(bestNet.Neto)}
               </p>
             </button>
@@ -55,17 +55,17 @@ export function AnualGeneralTab({
           {worstNet && worstNet.Neto < 0 && (
             <button
               onClick={() => onSelectMonth(worstNet.idx)}
-              className="p-4 rounded-xl border border-[#E4E0D8] dark:border-white/10 bg-white dark:bg-[#141413] text-left active:scale-[0.98] transition hover:border-[#C86446]/50 min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C86446]"
+              className="p-4 rounded-xl border border-border-subtle bg-card text-left active:scale-[0.98] transition hover:border-destructive/50 min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive"
             >
-              <div className="flex items-center justify-between text-xs text-[#C86446] font-bold">
+              <div className="flex items-center justify-between text-xs text-destructive font-bold">
                 <span className="flex items-center gap-1.5">
                   <AlertTriangle className="size-3.5" strokeWidth={1.5} />
                   Mes con Déficit
                 </span>
                 <ArrowDownRight className="size-3.5" />
               </div>
-              <p className="font-display-v2 text-lg font-normal mt-1.5">{MONTHS[worstNet.idx]}</p>
-              <p className="text-xs font-mono-tabular text-[#C86446] mt-0.5 font-semibold">
+              <p className="font-semibold text-lg mt-1.5">{MONTHS[worstNet.idx]}</p>
+              <p className="text-xs font-mono-tabular text-destructive mt-0.5 font-semibold">
                 Neto {fmt(worstNet.Neto)}
               </p>
             </button>
@@ -74,17 +74,17 @@ export function AnualGeneralTab({
           {topExpenseMonth && (
             <button
               onClick={() => onSelectMonth(topExpenseMonth.idx)}
-              className="p-4 rounded-xl border border-[#E4E0D8] dark:border-white/10 bg-white dark:bg-[#141413] text-left active:scale-[0.98] transition hover:border-[#D9730D]/50 min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9730D]"
+              className="p-4 rounded-xl border border-border-subtle bg-card text-left active:scale-[0.98] transition hover:border-warning/50 min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning"
             >
-              <div className="flex items-center justify-between text-xs text-[#D9730D] font-bold">
+              <div className="flex items-center justify-between text-xs text-warning font-bold">
                 <span className="flex items-center gap-1.5">
                   <TrendingDown className="size-3.5" strokeWidth={1.5} />
                   Mayor Gasto
                 </span>
                 <ArrowUpRight className="size-3.5" />
               </div>
-              <p className="font-display-v2 text-lg font-normal mt-1.5">{MONTHS[topExpenseMonth.idx]}</p>
-              <p className="text-xs font-mono-tabular text-[#D9730D] mt-0.5 font-semibold">
+              <p className="font-semibold text-lg mt-1.5">{MONTHS[topExpenseMonth.idx]}</p>
+              <p className="text-xs font-mono-tabular text-warning mt-0.5 font-semibold">
                 Gastos {fmt(topExpenseMonth.Gastos)}
               </p>
             </button>
@@ -94,12 +94,12 @@ export function AnualGeneralTab({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 space-y-6">
-          <div className="rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-white dark:bg-[#141413] p-5">
+          <div className="rounded-xl border border-border-subtle bg-card p-5">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display-v2 text-base font-normal">
+              <h3 className="font-semibold text-base">
                 Flujo Mensual: Ingresos vs Gastos
               </h3>
-              <span className="text-[11px] font-mono-tabular text-[#6E6A63] dark:text-[#8E8D8A]">
+              <span className="text-[11px] font-mono-tabular text-muted-foreground">
                 12 Meses
               </span>
             </div>
@@ -111,14 +111,14 @@ export function AnualGeneralTab({
                 {
                   key: "Ingresos",
                   label: "Ingresos",
-                  color: "#1F7A5A",
+                  color: "hsl(var(--success))",
                   type: "area",
                   formatter: (v) => fmt(Number(v)),
                 },
                 {
                   key: "Gastos",
                   label: "Gastos",
-                  color: "#C86446",
+                  color: "hsl(var(--destructive))",
                   type: "area",
                   formatter: (v) => fmt(Number(v)),
                 },
@@ -126,17 +126,17 @@ export function AnualGeneralTab({
             />
           </div>
 
-          <div className="rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-white dark:bg-[#141413] p-5 overflow-x-auto no-scrollbar">
+          <div className="rounded-xl border border-border-subtle bg-card p-5 overflow-x-auto no-scrollbar">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-display-v2 text-base font-normal">Detalle por Mes</h3>
-              <span className="text-[11px] font-mono-tabular text-[#6E6A63] dark:text-[#8E8D8A]">
+              <h3 className="font-semibold text-base">Detalle por Mes</h3>
+              <span className="text-[11px] font-mono-tabular text-muted-foreground">
                 Haz clic en un mes para examinarlo
               </span>
             </div>
 
             <table className="w-full text-xs font-mono-tabular min-w-[420px]">
               <thead>
-                <tr className="border-b border-[#E4E0D8] dark:border-white/10 text-[#6E6A63] dark:text-[#8E8D8A] text-left">
+                <tr className="border-b border-border-subtle text-muted-foreground text-left">
                   <th className="pb-2.5 font-semibold">Mes</th>
                   <th className="pb-2.5 text-right font-semibold">Ingresos</th>
                   <th className="pb-2.5 text-right font-semibold">Gastos</th>
@@ -144,7 +144,7 @@ export function AnualGeneralTab({
                   <th className="pb-2.5 text-right font-semibold">Tasa</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4E0D8]/60 dark:divide-white/5">
+              <tbody className="divide-y divide-border-subtle">
                 {monthly.map((d) => (
                   <tr
                     key={d.mes}
@@ -158,31 +158,31 @@ export function AnualGeneralTab({
                         onSelectMonth(d.idx);
                       }
                     }}
-                    className="hover:bg-[#F2EFE9]/50 dark:hover:bg-white/[0.02] cursor-pointer transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2383E2]"
+                    className="hover:bg-surface-subtle/50 cursor-pointer transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <td className="py-2.5 font-bold text-foreground flex items-center gap-2">
                       <span>{d.mes}</span>
-                      <div className="hidden sm:flex items-center gap-1 w-20 h-1.5 bg-[#F2EFE9] dark:bg-white/5 rounded-full overflow-hidden">
+                      <div className="hidden sm:flex items-center gap-1 w-20 h-1.5 bg-surface-subtle rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-[#1F7A5A] rounded-full"
+                          className="h-full bg-success rounded-full"
                           style={{ width: `${Math.min(100, (d.Ingresos / maxMonthValue) * 100)}%` }}
                         />
                       </div>
                     </td>
-                    <td className="py-2.5 text-right text-[#1F7A5A] font-semibold tabular-nums">
+                    <td className="py-2.5 text-right text-success font-semibold tabular-nums">
                       {fmt(d.Ingresos)}
                     </td>
-                    <td className="py-2.5 text-right text-[#C86446] font-semibold tabular-nums">
+                    <td className="py-2.5 text-right text-destructive font-semibold tabular-nums">
                       {fmt(d.Gastos)}
                     </td>
                     <td
                       className={`py-2.5 text-right font-bold tabular-nums ${
-                        d.Neto >= 0 ? "text-[#1F7A5A]" : "text-[#C86446]"
+                        d.Neto >= 0 ? "text-success" : "text-destructive"
                       }`}
                     >
                       {fmt(d.Neto)}
                     </td>
-                    <td className="py-2.5 text-right text-[#6E6A63] dark:text-[#8E8D8A] tabular-nums">
+                    <td className="py-2.5 text-right text-muted-foreground tabular-nums">
                       {d.Tasa}%
                     </td>
                   </tr>
@@ -193,8 +193,8 @@ export function AnualGeneralTab({
         </div>
 
         <div className="lg:col-span-5 space-y-6">
-          <div className="rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-white dark:bg-[#141413] p-5 space-y-4">
-            <h3 className="font-display-v2 text-base font-normal">
+          <div className="rounded-xl border border-border-subtle bg-card p-5 space-y-4">
+            <h3 className="font-semibold text-base">
               Comparativa Anual ({activeYear} vs {activeYear - 1})
             </h3>
 
@@ -226,8 +226,8 @@ export function AnualGeneralTab({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-white dark:bg-[#141413] p-5">
-            <h3 className="font-display-v2 text-base font-normal mb-3">
+          <div className="rounded-xl border border-border-subtle bg-card p-5">
+            <h3 className="font-semibold text-base mb-3">
               Curva de Superávit Mensual
             </h3>
             <SimpleAreaChart
@@ -238,7 +238,7 @@ export function AnualGeneralTab({
                 {
                   key: "Neto",
                   label: "Neto",
-                  color: "#2383E2",
+                  color: "hsl(var(--primary))",
                   type: "line",
                   formatter: (v) => fmt(Number(v)),
                 },
@@ -247,22 +247,22 @@ export function AnualGeneralTab({
           </div>
 
           {debtsYear.lent + debtsYear.collected + debtsYear.outstanding > 0 && (
-            <div className="rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-white dark:bg-[#141413] p-5 space-y-3">
-              <h3 className="font-display-v2 text-base font-normal">
+            <div className="rounded-xl border border-border-subtle bg-card p-5 space-y-3">
+              <h3 className="font-semibold text-base">
                 Flujo de Préstamos y Deudas
               </h3>
               <div className="grid grid-cols-3 gap-2 text-center font-mono-tabular">
-                <div className="p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-white/[0.02] border border-[#E4E0D8]/60 dark:border-white/5">
-                  <p className="text-[10px] uppercase text-[#6E6A63] dark:text-[#8E8D8A]">Prestado</p>
-                  <p className="text-xs font-bold mt-1 text-[#D9730D]">{fmt(debtsYear.lent)}</p>
+                <div className="p-2.5 rounded-xl bg-surface-subtle border border-border-subtle">
+                  <p className="text-[10px] uppercase text-muted-foreground">Prestado</p>
+                  <p className="text-xs font-bold mt-1 text-warning">{fmt(debtsYear.lent)}</p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-white/[0.02] border border-[#E4E0D8]/60 dark:border-white/5">
-                  <p className="text-[10px] uppercase text-[#6E6A63] dark:text-[#8E8D8A]">Cobrado</p>
-                  <p className="text-xs font-bold mt-1 text-[#1F7A5A]">{fmt(debtsYear.collected)}</p>
+                <div className="p-2.5 rounded-xl bg-surface-subtle border border-border-subtle">
+                  <p className="text-[10px] uppercase text-muted-foreground">Cobrado</p>
+                  <p className="text-xs font-bold mt-1 text-success">{fmt(debtsYear.collected)}</p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-white/[0.02] border border-[#E4E0D8]/60 dark:border-white/5">
-                  <p className="text-[10px] uppercase text-[#6E6A63] dark:text-[#8E8D8A]">Por Cobrar</p>
-                  <p className="text-xs font-bold mt-1 text-[#C86446]">{fmt(debtsYear.outstanding)}</p>
+                <div className="p-2.5 rounded-xl bg-surface-subtle border border-border-subtle">
+                  <p className="text-[10px] uppercase text-muted-foreground">Por Cobrar</p>
+                  <p className="text-xs font-bold mt-1 text-destructive">{fmt(debtsYear.outstanding)}</p>
                 </div>
               </div>
             </div>

@@ -76,14 +76,15 @@ describe("Sprint 2 Navigation & AppShell v2 Suite", () => {
 
       expect(screen.getByLabelText("Inicio")).toBeInTheDocument();
       expect(screen.getByLabelText("Movimientos")).toBeInTheDocument();
-      expect(screen.getByLabelText("Metas")).toBeInTheDocument();
-      expect(screen.getByLabelText("Deudas")).toBeInTheDocument();
-      expect(screen.queryByLabelText("Más opciones")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Presupuestos")).toBeInTheDocument();
+      expect(screen.getByLabelText("Más")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Metas")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Deudas")).not.toBeInTheDocument();
 
       const navLabels = screen
         .getAllByRole("link")
         .map((el) => el.getAttribute("aria-label"));
-      expect(navLabels).toEqual(["Inicio", "Movimientos", "Metas", "Deudas"]);
+      expect(navLabels).toEqual(["Inicio", "Movimientos", "Presupuestos"]);
 
       const fab = screen.getByLabelText("Registrar movimiento rápido");
       expect(fab).toBeInTheDocument();
@@ -92,6 +93,21 @@ describe("Sprint 2 Navigation & AppShell v2 Suite", () => {
         fireEvent.click(fab);
       });
       expect(useQuickTxModal.getState().isOpen).toBe(true);
+    });
+
+    it("opens MoreNavSheet from the Más button with new routes", () => {
+      render(
+        <MemoryRouter>
+          <BottomNavV2 />
+        </MemoryRouter>
+      );
+
+      fireEvent.click(screen.getByLabelText("Más"));
+      expect(screen.getByText("Más opciones")).toBeInTheDocument();
+      expect(screen.getByText("Cuentas")).toBeInTheDocument();
+      expect(screen.getByText("Conceptos Fijos")).toBeInTheDocument();
+      expect(screen.getByText("Metas")).toBeInTheDocument();
+      expect(screen.getByText("Deudas")).toBeInTheDocument();
     });
   });
 
@@ -105,6 +121,10 @@ describe("Sprint 2 Navigation & AppShell v2 Suite", () => {
 
       expect(screen.getByText("Inicio")).toBeInTheDocument();
       expect(screen.getByText("Movimientos")).toBeInTheDocument();
+      expect(screen.getByText("Operación")).toBeInTheDocument();
+      expect(screen.getByText("Planificación")).toBeInTheDocument();
+      expect(screen.getByText("Análisis")).toBeInTheDocument();
+      expect(screen.getByText("Cuentas")).toBeInTheDocument();
       expect(screen.getByText("Deudas")).toBeInTheDocument();
       expect(screen.getByText("Metas")).toBeInTheDocument();
       expect(screen.getByText("Nuevo Movimiento")).toBeInTheDocument();
@@ -257,15 +277,14 @@ describe("Sprint 2 Navigation & AppShell v2 Suite", () => {
       expect(screen.getByLabelText("Navegación lateral de escritorio v2")).toBeInTheDocument();
     });
 
-    it("swipes in V2 route order: /movimientos -> /metas -> /deudas (and back)", () => {
-
+    it("swipes in V2 route order: / -> /movimientos -> /presupuestos (and back)", () => {
       function LocationSpy() {
         const location = useLocation();
         return <div data-testid="current-route">{location.pathname}</div>;
       }
 
       render(
-        <MemoryRouter initialEntries={["/movimientos"]}>
+        <MemoryRouter initialEntries={["/"]}>
           <AppShell>
             <LocationSpy />
           </AppShell>
@@ -273,22 +292,22 @@ describe("Sprint 2 Navigation & AppShell v2 Suite", () => {
       );
 
       const spy = screen.getByTestId("current-route");
+      expect(spy).toHaveTextContent("/");
+
+      // Swipe left: / -> /movimientos
+      fireEvent.touchStart(spy, { touches: [{ clientX: 280, clientY: 100 }] });
+      fireEvent.touchEnd(spy, { changedTouches: [{ clientX: 110, clientY: 100 }] });
       expect(spy).toHaveTextContent("/movimientos");
 
-      // Swipe left: /movimientos -> /metas (NOT /deudas)
+      // Swipe left: /movimientos -> /presupuestos
       fireEvent.touchStart(spy, { touches: [{ clientX: 280, clientY: 100 }] });
       fireEvent.touchEnd(spy, { changedTouches: [{ clientX: 110, clientY: 100 }] });
-      expect(spy).toHaveTextContent("/metas");
+      expect(spy).toHaveTextContent("/presupuestos");
 
-      // Swipe left: /metas -> /deudas
-      fireEvent.touchStart(spy, { touches: [{ clientX: 280, clientY: 100 }] });
-      fireEvent.touchEnd(spy, { changedTouches: [{ clientX: 110, clientY: 100 }] });
-      expect(spy).toHaveTextContent("/deudas");
-
-      // Swipe right: /deudas -> /metas
+      // Swipe right: /presupuestos -> /movimientos
       fireEvent.touchStart(spy, { touches: [{ clientX: 110, clientY: 100 }] });
       fireEvent.touchEnd(spy, { changedTouches: [{ clientX: 280, clientY: 100 }] });
-      expect(spy).toHaveTextContent("/metas");
+      expect(spy).toHaveTextContent("/movimientos");
     });
   });
 });
