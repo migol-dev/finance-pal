@@ -45,9 +45,9 @@ export function NotificacionesGoalsAndBudgetsCard({
   onEnableDefaultGoalDays,
 }: NotificacionesGoalsAndBudgetsCardProps) {
   return (
-    <div className="rounded-3xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
+    <div className="rounded-xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
       <div className="flex items-center gap-3">
-        <div className="size-10 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
+        <div className="size-10 rounded-xl bg-success/10 text-success flex items-center justify-center shrink-0">
           <Target className="size-5" />
         </div>
         <div>
@@ -121,7 +121,7 @@ export function NotificacionesGoalsAndBudgetsCard({
           </div>
 
           {prefs.behindPaceAlert && (
-            <div className="rounded-2xl bg-muted/35 p-3.5 space-y-3">
+            <div className="rounded-xl bg-muted/35 p-3.5 space-y-3">
               <div className="space-y-1.5">
                 <p className="text-xs font-bold text-foreground">¿Cada cuánto recordar si sigues atrasado?</p>
                 <div className="flex flex-wrap gap-1.5">
@@ -177,7 +177,7 @@ export function NotificacionesGoalsAndBudgetsCard({
           </div>
 
           {prefs.overdueAlert && (
-            <div className="rounded-2xl bg-muted/35 p-3.5 space-y-1.5">
+            <div className="rounded-xl bg-muted/35 p-3.5 space-y-1.5">
               <p className="text-xs font-bold text-foreground">Frecuencia de aviso para metas vencidas</p>
               <div className="flex flex-wrap gap-1.5">
                 {REPEAT_OPTIONS.map((opt) => (

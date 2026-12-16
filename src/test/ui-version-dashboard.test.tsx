@@ -3,7 +3,6 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Dashboard from "@/pages/Dashboard";
 import { DashboardV2 } from "@/components/dashboard/DashboardV2";
-import { useQuickTxModal } from "@/store/ui-quick-tx-store";
 import type { Account, Transaction, Goal, FixedItem, Debt } from "@/lib/finance";
 
 // Mock de ResizeObserver
@@ -47,7 +46,6 @@ vi.mock("@/hooks/useFinanceData", () => ({
 describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useQuickTxModal.getState().closeQuickTx();
 
     mockState = {
       accounts: [
@@ -154,21 +152,23 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
       expect(screen.getByText("Patrimonio Neto Total")).toBeInTheDocument();
       expect(screen.getByText("Flujo del Mes")).toBeInTheDocument();
       expect(screen.getByText("Movimientos Recientes")).toBeInTheDocument();
-      expect(screen.getByText("v2")).toBeInTheDocument();
+      expect(screen.queryByText("v2")).not.toBeInTheDocument();
       expect(screen.getByText("Hola, Valeria")).toBeInTheDocument();
     });
   });
 
   describe("Cálculos Financieros y Escenario Editorial (DashboardV2)", () => {
-    it("muestra saludo editorial con nombre de usuario y badge v2", () => {
+    it("muestra saludo editorial con nombre de usuario sin badge v2 y con PageHeader", () => {
       render(
         <MemoryRouter>
           <DashboardV2 />
         </MemoryRouter>
       );
 
-      expect(screen.getByText("Hola, Valeria")).toBeInTheDocument();
-      expect(screen.getByText("v2")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Hola, Valeria" })
+      ).toBeInTheDocument();
+      expect(screen.queryByText("v2")).not.toBeInTheDocument();
       expect(mockEnsureScheduledTransactions).toHaveBeenCalled();
     });
 
@@ -379,37 +379,28 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
     });
   });
 
-  describe("Acciones Rápidas (useQuickTxModal)", () => {
-    it("dispara openQuickTx('expense') al pulsar el botón rápido de Gasto", () => {
+  describe("Enlaces a vistas unificadas", () => {
+    it("enlaza liquidez a /cuentas y próximos pagos a /fijos sin tarjetas duplicadas de gasto/ingreso", () => {
       render(
         <MemoryRouter>
           <DashboardV2 />
         </MemoryRouter>
       );
 
-      expect(useQuickTxModal.getState().isOpen).toBe(false);
+      const accountsLink = screen.getByRole("link", { name: "Ver cuentas" });
+      expect(accountsLink).toHaveAttribute("href", "/cuentas");
+      expect(screen.getByText("Distribución de Liquidez")).toBeInTheDocument();
 
-      const expenseBtn = screen.getByLabelText("Registrar gasto rápido");
-      fireEvent.click(expenseBtn);
+      const fixedLink = screen.getByRole("link", { name: "Ver fijos" });
+      expect(fixedLink).toHaveAttribute("href", "/fijos");
+      expect(screen.getByText("Próximos Pagos Fijos")).toBeInTheDocument();
 
-      expect(useQuickTxModal.getState().isOpen).toBe(true);
-      expect(useQuickTxModal.getState().defaultType).toBe("expense");
-    });
-
-    it("dispara openQuickTx('income') al pulsar el botón rápido de Ingreso", () => {
-      render(
-        <MemoryRouter>
-          <DashboardV2 />
-        </MemoryRouter>
-      );
-
-      expect(useQuickTxModal.getState().isOpen).toBe(false);
-
-      const incomeBtn = screen.getByLabelText("Registrar ingreso rápido");
-      fireEvent.click(incomeBtn);
-
-      expect(useQuickTxModal.getState().isOpen).toBe(true);
-      expect(useQuickTxModal.getState().defaultType).toBe("income");
+      expect(
+        screen.queryByRole("button", { name: "Registrar gasto rápido" })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Registrar ingreso rápido" })
+      ).not.toBeInTheDocument();
     });
   });
 

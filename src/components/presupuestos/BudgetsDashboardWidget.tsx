@@ -16,7 +16,7 @@ function EmptyBudgetsWidget() {
   return (
     <div className="space-y-3 pt-2" data-testid="budgets-dashboard-widget">
       <div className="flex items-center justify-between">
-        <h2 className="font-display-v2 text-base font-bold text-foreground">Presupuestos del mes</h2>
+        <h2 className="font-semibold text-base font-bold text-foreground">Presupuestos del mes</h2>
         <Link
           to="/presupuestos"
           className="text-xs font-semibold text-primary hover:text-primary/80 transition inline-flex items-center gap-1"
@@ -25,7 +25,7 @@ function EmptyBudgetsWidget() {
           <ChevronRight className="size-3.5" strokeWidth={1.5} />
         </Link>
       </div>
-      <div className="py-6 px-4 text-center border border-dashed border-[#E4E0D8] dark:border-white/10 rounded-xl space-y-2">
+      <div className="py-6 px-4 text-center border border-dashed border-border-subtle rounded-xl space-y-2">
         <p className="text-sm font-semibold text-foreground">Sin presupuestos activos</p>
         <p className="text-xs text-muted-foreground max-w-xs mx-auto">
           Define topes mensuales por categoría para vigilar tus gastos en tiempo real.
@@ -55,7 +55,7 @@ function BudgetMiniRow({
     item.status === "exceeded"
       ? "text-destructive"
       : item.status === "warning"
-        ? "text-amber-600 dark:text-amber-400"
+        ? "text-warning"
         : "text-foreground";
 
   return (
@@ -110,7 +110,7 @@ export const BudgetsDashboardWidget = memo(function BudgetsDashboardWidget({
   return (
     <div className="space-y-2 pt-2" data-testid="budgets-dashboard-widget">
       <div className="flex items-center justify-between">
-        <h2 className="font-display-v2 text-base font-bold text-foreground">Presupuestos del mes</h2>
+        <h2 className="font-semibold text-base font-bold text-foreground">Presupuestos del mes</h2>
         <Link
           to="/presupuestos"
           className="text-xs font-semibold text-primary hover:text-primary/80 transition inline-flex items-center gap-1"
@@ -119,7 +119,7 @@ export const BudgetsDashboardWidget = memo(function BudgetsDashboardWidget({
           <ChevronRight className="size-3.5" strokeWidth={1.5} />
         </Link>
       </div>
-      <div className="divide-y divide-[#E4E0D8] dark:divide-white/10 rounded-xl border border-[#E4E0D8] dark:border-white/10 px-4 py-2 bg-card/40">
+      <div className="divide-y divide-border-subtle rounded-xl border border-border-subtle px-4 py-2 bg-card/40">
         {topItems.map((item) => (
           <BudgetMiniRow
             key={item.budget.id}

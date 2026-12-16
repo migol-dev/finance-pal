@@ -17,7 +17,7 @@ export function YoyBadge({ current, previous }: { current: number; previous: num
   return (
     <span
       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono-tabular font-bold ${
-        isPositive ? "bg-[#1F7A5A]/10 text-[#1F7A5A]" : "bg-[#C86446]/10 text-[#C86446]"
+        isPositive ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
       }`}
     >
       {isPositive ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
@@ -40,7 +40,7 @@ export function YoyTile({
 }) {
   const diff = current - previous;
   const isGood = positiveIsGood ? diff >= 0 : diff <= 0;
-  const tone = isGood ? "text-[#1F7A5A]" : "text-[#C86446]";
+  const tone = isGood ? "text-success" : "text-destructive";
   const pct =
     previous !== 0
       ? (diff / Math.abs(previous)) * 100
@@ -51,14 +51,14 @@ export function YoyTile({
       : 0;
 
   return (
-    <div className="p-3 rounded-xl border border-[#E4E0D8]/60 dark:border-white/5 bg-[#FAF8F5] dark:bg-white/[0.02] font-mono-tabular">
-      <span className="text-[10px] uppercase font-bold text-[#6E6A63] dark:text-[#8E8D8A] block">
+    <div className="p-3 rounded-xl border border-border-subtle bg-surface-subtle font-mono-tabular">
+      <span className="text-[10px] uppercase font-bold text-muted-foreground block">
         {label}
       </span>
       <p className="text-sm font-bold text-foreground mt-1">{fmt(current)}</p>
       <p className={`text-[11px] font-semibold mt-0.5 ${tone}`}>
         {diff === 0 ? "—" : diff > 0 ? "▲" : "▼"} {Math.abs(pct).toFixed(0)}%{" "}
-        <span className="text-[#6E6A63] dark:text-[#8E8D8A] font-normal">· {fmt2(previous)}</span>
+        <span className="text-muted-foreground font-normal">· {fmt2(previous)}</span>
       </p>
     </div>
   );

@@ -11,7 +11,7 @@ export const AccesibilidadSection = memo(function AccesibilidadSection({ onBack 
         title="Accesibilidad e Inclusión"
         description="Ajusta la escala tipográfica a tu elección, activa alto contraste WCAG AAA, fuentes para dislexia y paletas seguras"
         icon={Accessibility}
-        iconColorClass="bg-rose-500/10 text-rose-500"
+        iconColorClass="bg-destructive/10 text-destructive"
         onBack={onBack}
       />
 

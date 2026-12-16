@@ -65,7 +65,7 @@ export function DeleteAccountDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="rounded-2xl max-w-[92vw] w-[420px] p-6 border border-destructive/30 bg-card shadow-2xl">
+      <DialogContent className="rounded-xl max-w-[92vw] w-[420px] p-6 border border-destructive/30 bg-card shadow-2xl">
         <form onSubmit={handleConfirm} className="space-y-4">
           <div className="flex items-start gap-3">
             <div className="size-10 rounded-xl bg-destructive/15 text-destructive flex items-center justify-center shrink-0">

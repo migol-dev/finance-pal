@@ -24,9 +24,9 @@ export function NotificacionesScheduleCard({
 }: NotificacionesScheduleCardProps) {
   return (
     <>
-      <div className="rounded-3xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
+      <div className="rounded-xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
         <div className="flex items-center gap-3">
-          <div className="size-10 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+          <div className="size-10 rounded-xl bg-warning/10 text-warning flex items-center justify-center shrink-0">
             <Clock className="size-5" />
           </div>
           <div>
@@ -100,7 +100,7 @@ export function NotificacionesScheduleCard({
         </div>
       </div>
 
-      <div className="rounded-3xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
+      <div className="rounded-xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="font-bold text-sm text-foreground">Cola autónoma de recordatorios</p>

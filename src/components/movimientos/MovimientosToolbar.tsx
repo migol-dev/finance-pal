@@ -76,7 +76,7 @@ export function MovimientosToolbar({
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             placeholder="Buscar por concepto, categoría o método..."
-            className="pl-9 pr-9 h-10 text-xs rounded-xl bg-card/60 border-[#E4E0D8] dark:border-white/10 focus-visible:ring-1 focus-visible:ring-primary/40"
+            className="pl-9 pr-9 h-10 text-xs rounded-xl bg-card/60 border-border-subtle focus-visible:ring-1 focus-visible:ring-primary/40"
           />
           {query && (
             <button
@@ -91,7 +91,7 @@ export function MovimientosToolbar({
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/40 border border-[#E4E0D8] dark:border-white/10">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/40 border border-border-subtle">
             {FILTER_TABS.slice(0, 3).map((tab) => {
               const isActive = filter === tab.k;
               return (
@@ -99,7 +99,7 @@ export function MovimientosToolbar({
                   key={tab.k}
                   type="button"
                   onClick={() => onFilterChange(tab.k as "all" | TxType)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 active:scale-[0.98] ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-[0.98] ${
                     isActive
                       ? "bg-foreground text-background shadow-xs font-semibold"
                       : "text-muted-foreground hover:text-foreground"
@@ -125,10 +125,10 @@ export function MovimientosToolbar({
             type="button"
             onClick={onToggleMoreFilters}
             aria-expanded={isMoreFiltersOpen}
-            className={`h-10 px-3.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-all active:scale-[0.98] ${
+            className={`h-10 px-3.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-[0.98] ${
               secondaryActiveCount > 0 || isMoreFiltersOpen
                 ? "bg-primary/10 border-primary/30 text-primary font-semibold"
-                : "bg-card border-[#E4E0D8] dark:border-white/10 text-muted-foreground hover:text-foreground hover:bg-muted/30"
+                : "bg-card border-border-subtle text-muted-foreground hover:text-foreground hover:bg-muted/30"
             }`}
           >
             <SlidersHorizontal className="size-3.5" strokeWidth={1.75} />
@@ -150,7 +150,7 @@ export function MovimientosToolbar({
               type="button"
               onClick={onResetFilters}
               aria-label="Limpiar filtros"
-              className="h-10 px-3 rounded-xl border border-[#E4E0D8] dark:border-white/10 bg-card/60 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 active:scale-[0.98] transition"
+              className="h-10 px-3 rounded-xl border border-border-subtle bg-card/60 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 active:scale-[0.98] transition"
               title="Restablecer todos los filtros"
             >
               <X className="size-3.5" strokeWidth={1.5} />
@@ -164,20 +164,20 @@ export function MovimientosToolbar({
       {/* Nivel 2: Bandeja Desplegable (Cuentas, Categorias, Rango de Fechas, Tipos secundarios) */}
       <div
         className={cn(
-          "overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "overflow-hidden transition-[width,max-height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
           isMoreFiltersOpen
             ? "max-h-[1200px] opacity-100"
             : "max-h-0 opacity-0 pointer-events-none -mt-3"
         )}
       >
-        <div className="p-4 rounded-2xl bg-card/70 backdrop-blur-md border border-[#E4E0D8] dark:border-white/10 space-y-4 shadow-soft">
+        <div className="p-4 rounded-xl bg-card/70 backdrop-blur-md border border-border-subtle space-y-4 shadow-soft">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             <div className="space-y-1.5">
               <Label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <Wallet className="size-3 text-primary" strokeWidth={1.75} /> Cuenta
               </Label>
               <Select value={accountFilter} onValueChange={onAccountFilterChange}>
-                <SelectTrigger className="w-full h-9 text-xs rounded-xl border-[#E4E0D8] dark:border-white/10 bg-background/80">
+                <SelectTrigger className="w-full h-9 text-xs rounded-xl border-border-subtle bg-background/80">
                   <SelectValue placeholder="Todas las cuentas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -196,7 +196,7 @@ export function MovimientosToolbar({
                 <Receipt className="size-3 text-primary" strokeWidth={1.75} /> Categoría
               </Label>
               <Select value={categoryFilter} onValueChange={onCategoryFilterChange}>
-                <SelectTrigger className="w-full h-9 text-xs rounded-xl border-[#E4E0D8] dark:border-white/10 bg-background/80">
+                <SelectTrigger className="w-full h-9 text-xs rounded-xl border-border-subtle bg-background/80">
                   <SelectValue placeholder="Todas las categorías" />
                 </SelectTrigger>
                 <SelectContent>
@@ -224,10 +224,10 @@ export function MovimientosToolbar({
                 <button
                   type="button"
                   onClick={() => onFilterChange(filter === "saving" ? "all" : "saving")}
-                  className={`flex-1 h-9 px-3 rounded-xl text-xs font-medium border transition-all ${
+                  className={`flex-1 h-9 px-3 rounded-xl text-xs font-medium border transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                     filter === "saving"
                       ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs"
-                      : "bg-background/80 border-[#E4E0D8] dark:border-white/10 text-muted-foreground hover:text-foreground"
+                      : "bg-background/80 border-border-subtle text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   Ahorros
@@ -235,10 +235,10 @@ export function MovimientosToolbar({
                 <button
                   type="button"
                   onClick={() => onFilterChange(filter === "transfer" ? "all" : "transfer")}
-                  className={`flex-1 h-9 px-3 rounded-xl text-xs font-medium border transition-all ${
+                  className={`flex-1 h-9 px-3 rounded-xl text-xs font-medium border transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                     filter === "transfer"
                       ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs"
-                      : "bg-background/80 border-[#E4E0D8] dark:border-white/10 text-muted-foreground hover:text-foreground"
+                      : "bg-background/80 border-border-subtle text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   Traspasos
@@ -247,7 +247,7 @@ export function MovimientosToolbar({
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[#E4E0D8]/60 dark:border-white/5 space-y-2">
+          <div className="pt-2 border-t border-border-subtle space-y-2">
             <div className="flex items-center justify-between">
               <Label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Periodo de búsqueda
@@ -277,10 +277,10 @@ export function MovimientosToolbar({
                       onDatePresetChange(preset.key);
                       if (!isMoreFiltersOpen) onOpenMoreFilters();
                     }}
-                    className={`px-3 py-1 rounded-xl text-xs font-medium transition-all active:scale-[0.98] ${
+                    className={`px-3 py-1 rounded-xl text-xs font-medium transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-[0.98] ${
                       isActive
                         ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                        : "bg-muted/40 border border-[#E4E0D8]/70 dark:border-white/10 text-muted-foreground hover:text-foreground"
+                        : "bg-muted/40 border border-border-subtle text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {preset.label}

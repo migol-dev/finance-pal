@@ -72,12 +72,12 @@ export const SeguridadSection = memo(function SeguridadSection({ onBack }: Secti
         title="Seguridad y Sistema"
         description="Diagnóstico del sistema, cifrado en reposo y restablecimiento de datos"
         icon={ShieldCheck}
-        iconColorClass="bg-orange-500/10 text-orange-500"
+        iconColorClass="bg-warning/10 text-warning"
         onBack={onBack}
       />
 
       {/* System Diagnostics */}
-      <div className="rounded-2xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-4">
+      <div className="rounded-xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-4">
         <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
           <Cpu className="size-4 text-primary" /> Diagnóstico del sistema
         </h3>
@@ -266,7 +266,7 @@ export const SeguridadSection = memo(function SeguridadSection({ onBack }: Secti
       </section>
 
       {/* Danger Zone */}
-      <div className="rounded-2xl bg-destructive/5 border border-destructive/20 p-4 sm:p-5 shadow-soft space-y-3">
+      <div className="rounded-xl bg-destructive/5 border border-destructive/20 p-4 sm:p-5 shadow-soft space-y-3">
         <div className="flex items-center gap-2 text-destructive font-bold text-sm">
           <AlertTriangle className="size-4" /> Zona de peligro
         </div>

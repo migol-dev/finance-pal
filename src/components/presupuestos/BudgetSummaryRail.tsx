@@ -35,7 +35,7 @@ function BudgetSummaryTotals({
   counts,
 }: Pick<BudgetSummaryRailProps, "totalBudgeted" | "totalSpent" | "globalPct" | "globalStatus" | "counts">) {
   return (
-    <div className="space-y-3 border-b border-[#E4E0D8] dark:border-white/10 pb-5">
+    <div className="space-y-3 border-b border-border-subtle pb-5">
       <span className="text-[11px] font-mono-tabular uppercase tracking-wider text-muted-foreground">
         Presupuesto mensual total
       </span>
@@ -53,11 +53,11 @@ function BudgetSummaryTotals({
         </div>
         <div>
           <p className="text-muted-foreground text-[10px] uppercase">En alerta</p>
-          <p className="font-semibold text-[#D9730D] dark:text-amber-400">{counts.warning}</p>
+          <p className="font-semibold text-warning text-warning">{counts.warning}</p>
         </div>
         <div>
           <p className="text-muted-foreground text-[10px] uppercase">Excedidos</p>
-          <p className="font-semibold text-[#C86446] dark:text-rose-400">{counts.exceeded}</p>
+          <p className="font-semibold text-destructive text-destructive">{counts.exceeded}</p>
         </div>
       </div>
     </div>
@@ -94,8 +94,8 @@ function BudgetSummaryFilters({
             className={cn(
               "px-3 py-1.5 rounded-lg text-xs font-medium transition border",
               filter === opt.key
-                ? "bg-[#191918] text-white dark:bg-white dark:text-[#0C0C0B] border-transparent"
-                : "bg-transparent border-[#E4E0D8] dark:border-white/10 text-muted-foreground hover:text-foreground",
+                ? "bg-foreground text-background border-transparent"
+                : "bg-transparent border-border-subtle text-muted-foreground hover:text-foreground",
             )}
           >
             {opt.label} ({counts[opt.key]})
@@ -108,7 +108,7 @@ function BudgetSummaryFilters({
 
 export const BudgetSummaryRail = memo(function BudgetSummaryRail(props: BudgetSummaryRailProps) {
   return (
-    <aside className="lg:col-span-4 space-y-6 lg:border-r lg:border-[#E4E0D8] dark:lg:border-white/10 lg:pr-6">
+    <aside className="lg:col-span-4 space-y-6 lg:border-r lg:border-border-subtle dark:lg:border-white/10 lg:pr-6">
       <BudgetSummaryTotals
         totalBudgeted={props.totalBudgeted}
         totalSpent={props.totalSpent}

@@ -281,7 +281,7 @@ export function TransactionCreateForm({
         <Label className="text-xs">Comprobante (opcional)</Label>
         <label
           htmlFor="new-receipt-upload"
-          className="flex items-center justify-center gap-2 h-9 px-3 rounded-lg border border-dashed border-[#E4E0D8] dark:border-white/15 bg-muted/30 hover:bg-muted/60 text-xs text-muted-foreground hover:text-foreground cursor-pointer transition mt-1 active:scale-[0.99]"
+          className="flex items-center justify-center gap-2 h-9 px-3 rounded-lg border border-dashed border-border-subtle bg-muted/30 hover:bg-muted/60 text-xs text-muted-foreground hover:text-foreground cursor-pointer transition mt-1 active:scale-[0.99]"
         >
           <Upload className="size-3.5 text-primary shrink-0" strokeWidth={1.75} />
           <span className="truncate">

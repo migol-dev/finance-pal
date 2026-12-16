@@ -39,13 +39,13 @@ export function FolderTreeItem({
   const [expanded, setExpanded] = useState(true);
   const hasChildren = folder.children.length > 0;
   const isSelected = selectedFolderId === folder.id;
-  const indentPx = 8 + Math.min(level, 3) * 12;
+  const indentPx = 6 + Math.min(level, 3) * 10;
 
   return (
     <div className="group">
       <div
         className={cn(
-          "w-full flex items-center gap-2 pr-1.5 py-1.5 rounded-xl transition text-left relative",
+          "w-full flex items-center gap-1.5 pr-1 py-1.5 rounded-xl transition text-left relative",
           isSelected
             ? "border-l-4 border-primary bg-primary/10 text-primary font-bold shadow-soft"
             : "hover:bg-muted/60 text-foreground",
@@ -61,28 +61,28 @@ export function FolderTreeItem({
               setExpanded(!expanded);
             }}
             aria-label={expanded ? `Contraer carpeta ${folder.name}` : `Expandir carpeta ${folder.name}`}
-            className="shrink-0 size-6 rounded-md hover:bg-muted/80 flex items-center justify-center transition"
+            className="shrink-0 size-4 rounded-md hover:bg-muted/80 flex items-center justify-center transition"
           >
             <ChevronRight
               className={cn("size-3.5 transition-transform duration-150", expanded && "rotate-90")}
             />
           </button>
         ) : (
-          <div className="shrink-0 size-6" />
+          <div className="shrink-0 size-3" />
         )}
 
         <button
           type="button"
           onClick={() => onSelect(folder.id)}
           aria-label={`Seleccionar carpeta ${folder.name}`}
-          className="flex-1 min-w-0 flex items-center gap-2 text-left focus:outline-none"
+          className="flex-1 min-w-0 flex items-center gap-1.5 text-left focus:outline-none"
         >
           <IconDisplay
             icon={folder.icon ?? { kind: "icon", value: "folder" }}
             size="xs"
-            className="size-7 text-xs rounded-lg shrink-0 bg-background/80 shadow-xs"
+            className="size-6 text-xs rounded-lg shrink-0 bg-background/80 shadow-xs"
           />
-          <span className="flex-1 min-w-0 font-medium text-sm truncate" title={folder.name}>
+          <span className="flex-1 min-w-0 font-medium text-[13px] truncate" title={folder.name}>
             {folder.name}
           </span>
           <span className="shrink-0 text-xs opacity-70 px-1.5 py-0.5 rounded-full bg-muted/50 tabular-nums">

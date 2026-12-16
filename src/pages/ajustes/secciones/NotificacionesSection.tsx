@@ -173,21 +173,21 @@ export const NotificacionesSection = memo(function NotificacionesSection({
         title="Notificaciones y Avisos"
         description="Personaliza al 100% qué, cómo y cada cuánto recibes alertas de pagos recurrentes y metas"
         icon={Bell}
-        iconColorClass="bg-indigo-500/10 text-indigo-500"
+        iconColorClass="bg-primary/10 text-primary"
         onBack={onBack}
       />
 
       {/* 1. Tarjeta de Estado del Permiso del Sistema (Web / Android) */}
-      <div className="rounded-3xl bg-card border border-border/60 p-5 shadow-soft space-y-3">
+      <div className="rounded-xl bg-card border border-border/60 p-5 shadow-soft space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div
-              className={`size-11 rounded-2xl flex items-center justify-center shrink-0 ${
+              className={`size-11 rounded-xl flex items-center justify-center shrink-0 ${
                 permissionState === "granted" && prefs.enabled
-                  ? "bg-emerald-500/10 text-emerald-500"
+                  ? "bg-success/10 text-success"
                   : permissionState === "denied"
                     ? "bg-destructive/10 text-destructive"
-                    : "bg-amber-500/10 text-amber-500"
+                    : "bg-warning/10 text-warning"
               }`}
             >
               {permissionState === "granted" && prefs.enabled ? (
@@ -204,7 +204,7 @@ export const NotificacionesSection = memo(function NotificacionesSection({
                   Estado del permiso en este dispositivo
                 </h3>
                 {permissionState === "granted" && prefs.enabled && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-success/15 text-success">
                     <CheckCircle2 className="size-3" /> Activo en este dispositivo
                   </span>
                 )}
@@ -214,7 +214,7 @@ export const NotificacionesSection = memo(function NotificacionesSection({
                   </span>
                 )}
                 {permissionState === "prompt" && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-warning/15 text-warning">
                     <AlertTriangle className="size-3" /> Permiso pendiente
                   </span>
                 )}
@@ -250,10 +250,10 @@ export const NotificacionesSection = memo(function NotificacionesSection({
       </div>
 
       {/* 2. Canales de Entrega y Privacidad */}
-      <div className="rounded-3xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
+      <div className="rounded-xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="size-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <div className="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
               <Bell className="size-5" />
             </div>
             <div>
@@ -312,7 +312,7 @@ export const NotificacionesSection = memo(function NotificacionesSection({
             </div>
 
             <div className="border-t border-border/60 pt-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label className="flex items-center justify-between sm:flex-col sm:items-start gap-2 rounded-2xl bg-muted/40 p-3 cursor-pointer">
+              <label className="flex items-center justify-between sm:flex-col sm:items-start gap-2 rounded-xl bg-muted/40 p-3 cursor-pointer">
                 <div className="flex items-center gap-2">
                   <Volume2 className="size-4 text-primary" />
                   <span className="text-xs font-bold">Sonido de alerta</span>
@@ -323,7 +323,7 @@ export const NotificacionesSection = memo(function NotificacionesSection({
                 />
               </label>
 
-              <label className="flex items-center justify-between sm:flex-col sm:items-start gap-2 rounded-2xl bg-muted/40 p-3 cursor-pointer">
+              <label className="flex items-center justify-between sm:flex-col sm:items-start gap-2 rounded-xl bg-muted/40 p-3 cursor-pointer">
                 <div className="flex items-center gap-2">
                   <BellRing className="size-4 text-primary" />
                   <span className="text-xs font-bold">Vibración</span>
@@ -334,7 +334,7 @@ export const NotificacionesSection = memo(function NotificacionesSection({
                 />
               </label>
 
-              <label className="flex items-center justify-between sm:flex-col sm:items-start gap-2 rounded-2xl bg-muted/40 p-3 cursor-pointer">
+              <label className="flex items-center justify-between sm:flex-col sm:items-start gap-2 rounded-xl bg-muted/40 p-3 cursor-pointer">
                 <div className="flex items-center gap-2">
                   <EyeOff className="size-4 text-primary" />
                   <span className="text-xs font-bold">Ocultar montos ($•••)</span>
@@ -352,10 +352,10 @@ export const NotificacionesSection = memo(function NotificacionesSection({
       {prefs.enabled && (
         <>
           {/* 3. Gastos, Ingresos y Ahorros Recurrentes (Conceptos Fijos) */}
-          <div className="rounded-3xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
+          <div className="rounded-xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="size-10 rounded-2xl bg-violet-500/10 text-violet-500 flex items-center justify-center shrink-0">
+                <div className="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                   <CalendarClock className="size-5" />
                 </div>
                 <div>
@@ -381,21 +381,21 @@ export const NotificacionesSection = memo(function NotificacionesSection({
                     ¿Qué movimientos recurrentes deseas notificar?
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <label className="flex items-center justify-between rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5 cursor-pointer">
+                    <label className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/30 px-3.5 py-2.5 cursor-pointer">
                       <span className="text-xs font-semibold">Gastos recurrentes</span>
                       <Switch
                         checked={prefs.notifyFixedExpenses}
                         onCheckedChange={(v) => updatePref("notifyFixedExpenses", v)}
                       />
                     </label>
-                    <label className="flex items-center justify-between rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5 cursor-pointer">
+                    <label className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/30 px-3.5 py-2.5 cursor-pointer">
                       <span className="text-xs font-semibold">Ingresos recurrentes</span>
                       <Switch
                         checked={prefs.notifyFixedIncomes}
                         onCheckedChange={(v) => updatePref("notifyFixedIncomes", v)}
                       />
                     </label>
-                    <label className="flex items-center justify-between rounded-2xl border border-border/60 bg-muted/30 px-3.5 py-2.5 cursor-pointer">
+                    <label className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/30 px-3.5 py-2.5 cursor-pointer">
                       <span className="text-xs font-semibold">Ahorros recurrentes</span>
                       <Switch
                         checked={prefs.notifyFixedSavings}

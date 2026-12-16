@@ -259,14 +259,14 @@ describe("Sprint 6 — Vistas Secundarias & Despachadores Duales Suite", () => {
     it("renderiza AjustesV2", () => {
       renderWithProviders(<Ajustes />);
       expect(screen.getByRole("heading", { name: "Ajustes" })).toBeInTheDocument();
-      expect(screen.getByText("Categorías de configuración")).toBeInTheDocument();
-      expect(screen.getByText("01")).toBeInTheDocument();
+      expect(screen.getByText("Tu cuenta y organización")).toBeInTheDocument();
+      expect(screen.queryByText("01")).not.toBeInTheDocument();
     });
 
     it("renderiza LoginV2", () => {
       renderWithProviders(<Login />);
-      expect(screen.getByText(/WARM EDITORIAL WEALTH/i)).toBeInTheDocument();
-      expect(screen.getByText(/01 \/ PRIVACIDAD LOCAL-FIRST/i)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Iniciar Sesión" })).toBeInTheDocument();
+      expect(screen.getByText(/Claridad serena para tu patrimonio/i)).toBeInTheDocument();
     });
   });
 
@@ -373,23 +373,20 @@ describe("Sprint 6 — Vistas Secundarias & Despachadores Duales Suite", () => {
      4. AJUSTES V2 — MASTER-DETAIL Y NAVEGACIÓN
      ───────────────────────────────────────────────────────────── */
   describe("AjustesV2 — Master-Detail & Navegación", () => {
-    it("despliega el índice completo con códigos y metadatos", () => {
+    it("despliega el índice agrupado en bloques semánticos y metadatos", () => {
       renderWithProviders(<Ajustes />);
-      expect(screen.getByText("01")).toBeInTheDocument();
-      expect(screen.getByText("02")).toBeInTheDocument();
-      expect(screen.getByText("03")).toBeInTheDocument();
-      expect(screen.getByText("04")).toBeInTheDocument();
-      expect(screen.getByText("05")).toBeInTheDocument();
-      expect(screen.getByText("06")).toBeInTheDocument();
-      expect(screen.getByText("07")).toBeInTheDocument();
-      expect(screen.getByText("08")).toBeInTheDocument();
-      expect(screen.getByText("Panel de Configuración")).toBeInTheDocument();
+      expect(screen.getByText("Tu cuenta y organización")).toBeInTheDocument();
+      expect(screen.getByText("Apariencia y experiencia")).toBeInTheDocument();
+      expect(screen.getByText("Datos y sistema")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Perfil y Cuenta" })).toBeInTheDocument();
+      expect(screen.queryByText("01")).not.toBeInTheDocument();
     });
 
     it("navega a una sección activa y renderiza sus controles específicos", async () => {
-      renderWithProviders(<Ajustes />, "/ajustes?seccion=cuentas");
-      expect(screen.getByRole("heading", { name: "Cuentas y Efectivo" })).toBeInTheDocument();
-      expect(screen.getByText("Cuenta Principal")).toBeInTheDocument();
+      renderWithProviders(<Ajustes />, "/ajustes?seccion=accesibilidad");
+      expect(await screen.findByRole("heading", { name: "Accesibilidad e Inclusión" })).toBeInTheDocument();
+      expect(screen.getByText("Tamaño del texto")).toBeInTheDocument();
+      expect(screen.getByText("Alto contraste (WCAG AAA)")).toBeInTheDocument();
     });
   });
 
@@ -551,7 +548,7 @@ describe("Sprint 6 — Vistas Secundarias & Despachadores Duales Suite", () => {
       mockState.appSettings = { uiVersion: "v2" } as any;
       renderWithProviders(<Ajustes />);
       expect(screen.getByRole("heading", { name: "Ajustes" })).toBeInTheDocument();
-      expect(screen.getByText("01")).toBeInTheDocument();
+      expect(screen.getByText("Tu cuenta y organización")).toBeInTheDocument();
     });
   });
 });

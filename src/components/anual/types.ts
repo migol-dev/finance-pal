@@ -46,12 +46,12 @@ export interface DebtsYearSummary {
 }
 
 export const CATEGORY_COLORS = [
-  "#1F7A5A",
-  "#2383E2",
-  "#D9730D",
-  "#C86446",
-  "#8B5CF6",
-  "#EC4899",
-  "#14B8A6",
-  "#F59E0B",
+  "hsl(var(--success))",
+  "hsl(var(--primary))",
+  "hsl(var(--warning))",
+  "hsl(var(--destructive))",
+  "hsl(var(--ring))",
+  "hsl(var(--accent))",
+  "hsl(var(--secondary))",
+  "hsl(var(--muted-foreground))",
 ];

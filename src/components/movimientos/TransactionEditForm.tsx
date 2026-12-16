@@ -243,7 +243,7 @@ export function TransactionEditForm({
         <Label className="text-[11px]">Comprobante (opcional)</Label>
         <label
           htmlFor="edit-receipt-upload"
-          className="flex items-center justify-center gap-2 h-8 px-3 rounded-lg border border-dashed border-[#E4E0D8] dark:border-white/15 bg-muted/30 hover:bg-muted/60 text-xs text-muted-foreground hover:text-foreground cursor-pointer transition mt-1 active:scale-[0.99]"
+          className="flex items-center justify-center gap-2 h-8 px-3 rounded-lg border border-dashed border-border-subtle bg-muted/30 hover:bg-muted/60 text-xs text-muted-foreground hover:text-foreground cursor-pointer transition mt-1 active:scale-[0.99]"
         >
           <Upload className="size-3.5 text-primary shrink-0" strokeWidth={1.75} />
           <span className="truncate">
@@ -283,7 +283,7 @@ export function TransactionEditForm({
           variant="ghost"
           size="sm"
           onClick={onDelete}
-          className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+          className="text-xs text-destructive hover:bg-destructive/10"
         >
           <Trash2 className="size-3.5 mr-1" />
           Eliminar

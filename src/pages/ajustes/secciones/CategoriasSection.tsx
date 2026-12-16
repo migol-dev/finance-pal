@@ -112,7 +112,7 @@ export const CategoriasSection = memo(function CategoriasSection({ onBack }: Sec
 
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="font-display-v2 text-base font-semibold text-foreground">
+          <h3 className="text-base font-semibold text-foreground">
             Tus Categorías Personalizadas
           </h3>
           <span className="text-[10px] font-mono-tabular font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
@@ -136,7 +136,7 @@ export const CategoriasSection = memo(function CategoriasSection({ onBack }: Sec
         </span>
 
         {customCategories.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border p-6 sm:p-8 text-center bg-card">
+          <div className="rounded-xl border border-dashed border-border p-6 sm:p-8 text-center bg-card">
             <div className="size-11 mx-auto rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-2.5">
               <Tag className="size-5" strokeWidth={1.5} />
             </div>
@@ -202,7 +202,7 @@ export const CategoriasSection = memo(function CategoriasSection({ onBack }: Sec
       <div className="space-y-3 pt-2">
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
-            <h3 className="font-display-v2 text-base font-semibold text-foreground">
+            <h3 className="text-base font-semibold text-foreground">
               Categorías Generales del Sistema
             </h3>
             <span className="text-[10px] font-mono-tabular font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
@@ -231,9 +231,9 @@ export const CategoriasSection = memo(function CategoriasSection({ onBack }: Sec
 
       {/* Diálogo Crear / Editar Categoría */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-md p-6 rounded-2xl bg-card border-border">
+        <DialogContent className="max-w-md p-6 rounded-xl bg-card border-border">
           <DialogHeader className="text-left pb-2">
-            <DialogTitle className="font-display-v2 text-lg font-bold flex items-center gap-2">
+            <DialogTitle className="text-lg font-bold flex items-center gap-2">
               <Sparkles className="size-4.5 text-primary" />
               <span>{editingCategory ? "Editar categoría" : "Nueva categoría"}</span>
             </DialogTitle>
@@ -247,7 +247,7 @@ export const CategoriasSection = memo(function CategoriasSection({ onBack }: Sec
             <div className="space-y-2">
               <Label className="text-xs font-semibold">Icono identificador</Label>
               <div className="flex items-center gap-3">
-                <div className="size-12 rounded-2xl bg-primary/10 text-primary border border-primary/25 flex items-center justify-center shrink-0">
+                <div className="size-12 rounded-xl bg-primary/10 text-primary border border-primary/25 flex items-center justify-center shrink-0">
                   <AppIcon name={selectedIcon} className="size-6" />
                 </div>
                 <div className="relative flex-1">

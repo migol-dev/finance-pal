@@ -30,11 +30,11 @@ export const BudgetList = memo(function BudgetList({
   if (totalBudgetCount === 0) {
     return (
       <section className="lg:col-span-8 py-12 text-center space-y-4">
-        <div className="size-12 rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-[#FAF8F5] dark:bg-white/[0.04] mx-auto flex items-center justify-center">
+        <div className="size-12 rounded-xl border border-border-subtle bg-surface-subtle mx-auto flex items-center justify-center">
           <PieChart className="size-5 text-muted-foreground" strokeWidth={1.5} />
         </div>
         <div className="space-y-1 max-w-sm mx-auto">
-          <h2 className="font-display-v2 text-lg text-foreground">
+          <h2 className="font-semibold text-lg text-foreground">
             Sin presupuestos mensuales aún
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -64,7 +64,7 @@ export const BudgetList = memo(function BudgetList({
   return (
     <section
       aria-label="Lista de presupuestos por categoría"
-      className="lg:col-span-8 divide-y divide-[#E4E0D8] dark:divide-white/10"
+      className="lg:col-span-8 divide-y divide-border-subtle"
     >
       {items.map((progress) => (
         <BudgetRow

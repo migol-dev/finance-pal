@@ -86,26 +86,26 @@ export function DebtInspectorContent({
   };
 
   return (
-    <div className="rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-card p-5 shadow-xs space-y-5">
-      <div className="flex items-start justify-between pb-3 border-b border-[#E4E0D8] dark:border-white/10">
+    <div className="rounded-xl border border-border-subtle bg-card p-5 shadow-xs space-y-5">
+      <div className="flex items-start justify-between pb-3 border-b border-border-subtle">
         <div className="min-w-0 pr-2">
           <div className="flex items-center gap-2 mb-1">
             <span
               className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border flex items-center gap-1 ${
                 isOwe
-                  ? "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20"
-                  : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+                  ? "bg-destructive/10 text-destructive border-destructive/20"
+                  : "bg-success/10 text-success border-success/20"
               }`}
             >
               {isOwe ? "Yo debo dinero" : "Me deben dinero"}
             </span>
             {settled && (
-              <span className="text-[10px] font-bold uppercase bg-emerald-600 text-white px-2 py-0.2 rounded-full">
+              <span className="text-[10px] font-bold uppercase bg-success text-white px-2 py-0.2 rounded-full">
                 Saldada
               </span>
             )}
           </div>
-          <h3 className="font-display-v2 text-lg sm:text-xl font-bold tracking-tight text-foreground line-clamp-2 break-words leading-snug">
+          <h3 className="font-semibold text-lg sm:text-xl font-bold tracking-tight text-foreground line-clamp-2 break-words leading-snug">
             {debt.person}
           </h3>
           <p className="text-xs text-muted-foreground truncate">{debt.concept}</p>
@@ -126,7 +126,7 @@ export function DebtInspectorContent({
         </div>
       </div>
 
-      <div className="p-4 rounded-xl bg-muted/40 border border-[#E4E0D8]/60 dark:border-white/5 space-y-2">
+      <div className="p-4 rounded-xl bg-muted/40 border border-border-subtle space-y-2">
         <div className="flex items-baseline justify-between">
           <span className="text-xs text-muted-foreground font-medium">Saldo pendiente</span>
           <span className="text-2xl font-bold font-mono-tabular tracking-tight text-foreground">
@@ -136,8 +136,8 @@ export function DebtInspectorContent({
         <div className="h-2 rounded-full bg-muted overflow-hidden">
           <div
             style={{ width: `${pct}%` }}
-            className={`h-full rounded-full transition-all duration-500 ${
-              settled ? "bg-emerald-600" : isOwe ? "bg-rose-600" : "bg-emerald-600"
+            className={`h-full rounded-full transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              settled ? "bg-success" : isOwe ? "bg-destructive" : "bg-success"
             }`}
           />
         </div>
@@ -241,7 +241,7 @@ export function DebtInspectorContent({
             </div>
             <label
               htmlFor="debt-receipt-upload"
-              className="flex items-center justify-center gap-2 h-9 px-3 rounded-lg border border-dashed border-[#E4E0D8] dark:border-white/15 bg-muted/30 hover:bg-muted/60 text-xs text-muted-foreground hover:text-foreground cursor-pointer transition active:scale-[0.99]"
+              className="flex items-center justify-center gap-2 h-9 px-3 rounded-lg border border-dashed border-border-subtle bg-muted/30 hover:bg-muted/60 text-xs text-muted-foreground hover:text-foreground cursor-pointer transition active:scale-[0.99]"
             >
               <Upload className="size-3.5 text-primary shrink-0" strokeWidth={1.75} />
               <span className="truncate">
@@ -270,7 +270,7 @@ export function DebtInspectorContent({
               <img
                 src={receiptData}
                 alt="Vista previa del comprobante"
-                className="mt-2 rounded-lg max-h-24 object-contain border border-[#E4E0D8] dark:border-white/10"
+                className="mt-2 rounded-lg max-h-24 object-contain border border-border-subtle"
               />
             )}
           </div>
@@ -278,14 +278,14 @@ export function DebtInspectorContent({
           <Button
             type="submit"
             disabled={isSubmittingPay}
-            className="w-full h-9 rounded-lg gradient-primary text-primary-foreground font-medium text-xs border-0 shadow-glow"
+            className="w-full h-9 rounded-lg text-primary-foreground font-medium text-xs border-0"
           >
             {isSubmittingPay ? "Registrando..." : "Abonar ahora"}
           </Button>
         </form>
       )}
 
-      <div className="space-y-2 pt-2 border-t border-[#E4E0D8] dark:border-white/10">
+      <div className="space-y-2 pt-2 border-t border-border-subtle">
         <span className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground flex items-center justify-between">
           <span>Historial de abonos</span>
           <span className="font-mono-tabular text-[10px]">
@@ -302,7 +302,7 @@ export function DebtInspectorContent({
             {debt.payments.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between p-2.5 rounded-xl bg-muted/30 border border-[#E4E0D8]/40 dark:border-white/5"
+                className="flex items-center justify-between p-2.5 rounded-xl bg-muted/30 border border-border-subtle"
               >
                 <div className="min-w-0 pr-2">
                   <div className="flex items-center gap-1.5">
@@ -343,7 +343,7 @@ export function DebtInspectorContent({
       </div>
 
       <Dialog open={!!viewReceipt} onOpenChange={(v) => !v && setViewReceipt(null)}>
-        <DialogContent className="max-w-md p-4 rounded-2xl">
+        <DialogContent className="max-w-md p-4 rounded-xl">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold">Comprobante de abono</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -354,13 +354,13 @@ export function DebtInspectorContent({
             <img
               src={viewReceipt}
               alt="Comprobante completo"
-              className="w-full max-h-[70vh] object-contain rounded-lg border border-[#E4E0D8] dark:border-white/10"
+              className="w-full max-h-[70vh] object-contain rounded-lg border border-border-subtle"
             />
           )}
         </DialogContent>
       </Dialog>
 
-      <div className="pt-2 border-t border-[#E4E0D8] dark:border-white/10">
+      <div className="pt-2 border-t border-border-subtle">
         <Button
           variant="ghost"
           size="sm"

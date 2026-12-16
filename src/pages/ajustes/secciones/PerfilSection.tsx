@@ -41,16 +41,16 @@ function ProfileForm({ onSave }: { onSave: (p: { name: string; email?: string; c
       </div>
       <div>
         <Label className="text-xs">Tu nombre</Label>
-        <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. María" className="h-11 rounded-2xl" />
+        <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. María" className="h-11 rounded-xl" />
       </div>
       <div>
         <Label className="text-xs">Email (opcional)</Label>
-        <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tucorreo@ejemplo.com" className="h-11 rounded-2xl" />
+        <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tucorreo@ejemplo.com" className="h-11 rounded-xl" />
       </div>
       <div>
         <Label className="text-xs">Moneda principal</Label>
         <Select value={currency} onValueChange={(v) => setCurrency(v as Currency)}>
-          <SelectTrigger className="h-11 rounded-2xl">
+          <SelectTrigger className="h-11 rounded-xl">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -62,7 +62,7 @@ function ProfileForm({ onSave }: { onSave: (p: { name: string; email?: string; c
           </SelectContent>
         </Select>
       </div>
-      <Button type="submit" className="w-full h-12 rounded-2xl gradient-primary text-primary-foreground border-0 shadow-glow font-bold">
+      <Button type="submit" className="w-full h-12 rounded-xl bg-primary text-primary-foreground border-0 font-bold">
         Guardar cambios
       </Button>
     </form>
@@ -337,7 +337,7 @@ function AccountSettings() {
 
   if (!isSupabaseEnabled || !session) {
     return (
-      <div className="rounded-2xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-3">
+      <div className="rounded-xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-3">
         <h3 className="font-bold text-sm text-foreground">Cuenta en la nube</h3>
         <p className="text-xs text-muted-foreground">
           Actualmente estás usando Finance Pal en modo local. Inicia sesión para sincronizar tus finanzas en varios dispositivos de forma cifrada.
@@ -345,7 +345,7 @@ function AccountSettings() {
         <Button
           type="button"
           onClick={() => navigate("/login")}
-          className="rounded-xl gradient-primary text-primary-foreground font-bold h-10 px-4"
+          className="rounded-xl bg-primary text-primary-foreground font-bold h-10 px-4"
         >
           Iniciar sesión o registrarse
         </Button>
@@ -354,7 +354,7 @@ function AccountSettings() {
   }
 
   return (
-    <div className="rounded-2xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-3">
+    <div className="rounded-xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="font-bold text-sm text-foreground">Seguridad de la cuenta</h3>
         <span className="text-xs text-muted-foreground">{session.user.email}</span>
@@ -382,7 +382,7 @@ function AccountSettings() {
       </div>
 
       <Dialog open={unenrollOpen} onOpenChange={setUnenrollOpen}>
-        <DialogContent className="rounded-3xl max-w-sm">
+        <DialogContent className="rounded-xl max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <ShieldOff className="size-5" /> Desactivar 2FA
@@ -397,14 +397,14 @@ function AccountSettings() {
               <button
                 type="button"
                 onClick={() => setUnenrollMethod("totp")}
-                className={`flex-1 py-1.5 rounded-lg font-medium transition-all ${unenrollMethod === "totp" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}
+                className={`flex-1 py-1.5 rounded-lg font-medium transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${unenrollMethod === "totp" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}
               >
                 Código 2FA
               </button>
               <button
                 type="button"
                 onClick={() => setUnenrollMethod("password")}
-                className={`flex-1 py-1.5 rounded-lg font-medium transition-all ${unenrollMethod === "password" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}
+                className={`flex-1 py-1.5 rounded-lg font-medium transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${unenrollMethod === "password" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}
               >
                 Contraseña
               </button>
@@ -418,7 +418,7 @@ function AccountSettings() {
                   value={unenrollCode}
                   onChange={(e) => setUnenrollCode(e.target.value.replace(/\D/g, ''))}
                   maxLength={6}
-                  className="rounded-2xl h-11 text-center font-mono tracking-widest text-lg"
+                  className="rounded-xl h-11 text-center font-mono tracking-widest text-lg"
                   autoFocus
                 />
               </div>
@@ -430,7 +430,7 @@ function AccountSettings() {
                   placeholder="Tu contraseña actual"
                   value={unenrollPassword}
                   onChange={(e) => setUnenrollPassword(e.target.value)}
-                  className="rounded-2xl h-11"
+                  className="rounded-xl h-11"
                   autoFocus
                 />
               </div>
@@ -441,7 +441,7 @@ function AccountSettings() {
                 type="button"
                 variant="outline"
                 onClick={() => { setUnenrollOpen(false); setUnenrollCode(""); setUnenrollPassword(""); }}
-                className="flex-1 rounded-2xl h-11"
+                className="flex-1 rounded-xl h-11"
               >
                 Cancelar
               </Button>
@@ -450,7 +450,7 @@ function AccountSettings() {
                 variant="destructive"
                 onClick={handleUnenrollMfa}
                 disabled={unenrollingMfa || (unenrollMethod === "totp" ? unenrollCode.length !== 6 : !unenrollPassword)}
-                className="flex-1 rounded-2xl h-11 font-bold"
+                className="flex-1 rounded-xl h-11 font-bold"
               >
                 {unenrollingMfa ? "Verificando..." : "Desactivar"}
               </Button>
@@ -461,11 +461,11 @@ function AccountSettings() {
 
       {/* Dialogs */}
       <Dialog open={emailOpen} onOpenChange={setEmailOpen}>
-        <DialogContent className="rounded-3xl max-w-sm">
+        <DialogContent className="rounded-xl max-w-sm">
           <DialogHeader><DialogTitle>Cambiar correo</DialogTitle></DialogHeader>
           <div className="space-y-3 pt-2">
-            <Input type="email" placeholder="Nuevo correo" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} className="rounded-2xl h-11" />
-            <Button onClick={handleChangeEmail} disabled={changingEmail} className="w-full rounded-2xl h-11 gradient-primary text-primary-foreground font-bold">
+            <Input type="email" placeholder="Nuevo correo" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} className="rounded-xl h-11" />
+            <Button onClick={handleChangeEmail} disabled={changingEmail} className="w-full rounded-xl h-11 bg-primary text-primary-foreground font-bold">
               {changingEmail ? "Guardando..." : "Actualizar"}
             </Button>
           </div>
@@ -473,7 +473,7 @@ function AccountSettings() {
       </Dialog>
 
       <Dialog open={passOpen} onOpenChange={setPassOpen}>
-        <DialogContent className="rounded-3xl max-w-sm">
+        <DialogContent className="rounded-xl max-w-sm">
           <DialogHeader>
             <DialogTitle>Cambiar contraseña</DialogTitle>
             <DialogDescription className="text-xs">
@@ -481,9 +481,9 @@ function AccountSettings() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 pt-2">
-            <Input type="password" placeholder="Nueva contraseña (mín. 12 caracteres)" value={newPass} onChange={(e) => setNewPass(e.target.value)} className="rounded-2xl h-11" minLength={12} />
-            <Input type="password" placeholder="Confirmar nueva contraseña" value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} className="rounded-2xl h-11" />
-            <Button onClick={handleChangePassword} disabled={changingPass} className="w-full rounded-2xl h-11 gradient-primary text-primary-foreground font-bold">
+            <Input type="password" placeholder="Nueva contraseña (mín. 12 caracteres)" value={newPass} onChange={(e) => setNewPass(e.target.value)} className="rounded-xl h-11" minLength={12} />
+            <Input type="password" placeholder="Confirmar nueva contraseña" value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} className="rounded-xl h-11" />
+            <Button onClick={handleChangePassword} disabled={changingPass} className="w-full rounded-xl h-11 bg-primary text-primary-foreground font-bold">
               {changingPass ? "Actualizando..." : "Actualizar"}
             </Button>
           </div>
@@ -491,13 +491,13 @@ function AccountSettings() {
       </Dialog>
 
       <Dialog open={mfaOpen} onOpenChange={setMfaOpen}>
-        <DialogContent className="rounded-3xl max-w-sm">
+        <DialogContent className="rounded-xl max-w-sm">
           <DialogHeader><DialogTitle>Configurar 2FA (TOTP)</DialogTitle></DialogHeader>
           <div className="space-y-3 pt-2 text-center">
             {mfaQrCode && <img src={mfaQrCode} alt="Código QR 2FA" className="mx-auto rounded-xl border border-border" />}
             {mfaSecret && <p className="text-[11px] font-mono text-muted-foreground select-all bg-muted p-2 rounded-xl">{mfaSecret}</p>}
-            <Input placeholder="Código de 6 dígitos" value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} maxLength={6} className="rounded-2xl h-11 text-center font-mono tracking-widest text-lg" />
-            <Button onClick={handleVerifyMfa} disabled={verifyingMfa} className="w-full rounded-2xl h-11 gradient-primary text-primary-foreground font-bold">
+            <Input placeholder="Código de 6 dígitos" value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} maxLength={6} className="rounded-xl h-11 text-center font-mono tracking-widest text-lg" />
+            <Button onClick={handleVerifyMfa} disabled={verifyingMfa} className="w-full rounded-xl h-11 bg-primary text-primary-foreground font-bold">
               {verifyingMfa ? "Verificando..." : "Verificar y Activar"}
             </Button>
           </div>
@@ -517,18 +517,18 @@ export const PerfilSection = memo(function PerfilSection({ onBack }: SectionProp
         title="Perfil y Cuenta"
         description="Personaliza tu nombre, avatar, moneda principal y gestiona tu sesión"
         icon={User}
-        iconColorClass="bg-blue-500/10 text-blue-500"
+        iconColorClass="bg-primary/10 text-primary"
         onBack={onBack}
       />
 
       {/* Main Profile Card */}
-      <div className="rounded-2xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-4">
+      <div className="rounded-xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3.5">
             {profile.avatar ? (
               <IconDisplay icon={profile.avatar} size="lg" className="shadow-sm" />
             ) : (
-              <div className="size-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0 shadow-sm">
+              <div className="size-14 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 shadow-sm">
                 <User className="size-7" />
               </div>
             )}
@@ -559,7 +559,7 @@ export const PerfilSection = memo(function PerfilSection({ onBack }: SectionProp
 
       {/* Edit Profile Dialog */}
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
-        <DialogContent className="rounded-3xl max-w-sm">
+        <DialogContent className="rounded-xl max-w-sm">
           <DialogHeader><DialogTitle>Editar perfil</DialogTitle></DialogHeader>
           <DialogDescription className="sr-only">Edita tu nombre, moneda y foto de perfil</DialogDescription>
           <ProfileForm

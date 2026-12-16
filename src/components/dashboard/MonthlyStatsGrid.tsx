@@ -20,7 +20,7 @@ export function MonthlyStatsGrid({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-display-v2 text-base font-bold text-foreground">Flujo del Mes</h2>
+        <h2 className="text-base font-semibold text-foreground">Flujo del Mes</h2>
         <span className="text-xs font-mono-tabular text-muted-foreground">
           Tasa de ahorro:{" "}
           <strong className="text-primary font-bold">
@@ -30,9 +30,9 @@ export function MonthlyStatsGrid({
       </div>
 
       <div className="grid grid-cols-3 gap-4 pt-1">
-        <div className="border-l-2 border-emerald-500/80 pl-3 py-1">
+        <div className="border-l-2 border-success/80 pl-3 py-1">
           <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
-            <TrendingUp className="size-3.5 text-emerald-500" strokeWidth={1.5} />
+            <TrendingUp className="size-3.5 text-success" strokeWidth={1.5} />
             <span>Ingresos</span>
           </div>
           <p className="font-mono-tabular font-bold text-sm sm:text-base text-foreground mt-0.5 truncate">

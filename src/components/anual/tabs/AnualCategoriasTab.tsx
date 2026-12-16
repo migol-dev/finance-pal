@@ -21,8 +21,8 @@ export function AnualCategoriasTab({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div className="lg:col-span-7 space-y-4">
-        <div className="rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-white dark:bg-[#141413] p-5">
-          <h3 className="font-display-v2 text-base font-normal mb-4">
+        <div className="rounded-xl border border-border-subtle bg-card p-5">
+          <h3 className="font-semibold text-base mb-4">
             Gasto por Categoría en {activeYear}
           </h3>
           {byCategory.length === 0 ? (
@@ -47,14 +47,14 @@ export function AnualCategoriasTab({
                       </span>
                       <div className="flex items-center gap-2">
                         <span className="font-bold">{fmt(c.value)}</span>
-                        <span className="text-[#6E6A63] dark:text-[#8E8D8A] w-9 text-right">
+                        <span className="text-muted-foreground w-9 text-right">
                           {pct.toFixed(0)}%
                         </span>
                       </div>
                     </div>
-                    <div className="h-1.5 w-full bg-[#F2EFE9] dark:bg-white/5 rounded-full overflow-hidden">
+                    <div className="h-1.5 w-full bg-surface-subtle rounded-full overflow-hidden">
                       <div
-                        className="h-full rounded-full transition-all duration-500"
+                        className="h-full rounded-full transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                         style={{ width: `${Math.min(100, pct)}%`, backgroundColor: color }}
                       />
                     </div>
@@ -67,8 +67,8 @@ export function AnualCategoriasTab({
       </div>
 
       <div className="lg:col-span-5 space-y-4">
-        <div className="rounded-2xl border border-[#E4E0D8] dark:border-white/10 bg-white dark:bg-[#141413] p-5">
-          <h3 className="font-display-v2 text-base font-normal mb-4">
+        <div className="rounded-xl border border-border-subtle bg-card p-5">
+          <h3 className="font-semibold text-base mb-4">
             Top Conceptos Más Recurrentes
           </h3>
           {topConcepts.length === 0 ? (
@@ -80,13 +80,13 @@ export function AnualCategoriasTab({
               {topConcepts.map((c) => (
                 <div
                   key={c.name}
-                  className="flex items-center justify-between p-3 rounded-xl border border-[#E4E0D8]/60 dark:border-white/5 bg-[#FAF8F5] dark:bg-white/[0.02]"
+                  className="flex items-center justify-between p-3 rounded-xl border border-border-subtle bg-surface-subtle"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <IconDisplay icon={iconFor(c.sample)} className="size-8" />
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-foreground truncate">{c.name}</p>
-                      <p className="text-[11px] text-[#6E6A63] dark:text-[#8E8D8A] font-mono-tabular">
+                      <p className="text-[11px] text-muted-foreground font-mono-tabular">
                         {c.count} {c.count === 1 ? "vez" : "veces"}
                       </p>
                     </div>
