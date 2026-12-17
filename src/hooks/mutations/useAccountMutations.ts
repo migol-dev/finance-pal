@@ -106,16 +106,30 @@ export function useAccountMutations(): AccountMutations {
         return;
       }
 
-      const { error: txError } = await supabase
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) throw new Error("No user");
+      const userId = data.user.id;
+
+      const { error: txAccountError } = await supabase
         .from('transactions')
         .update({ account_id: intoId })
+        .eq('user_id', userId)
         .in('account_id', idsToDelete);
 
-      if (txError) throw txError;
+      if (txAccountError) throw txAccountError;
+
+      const { error: txTransferError } = await supabase
+        .from('transactions')
+        .update({ transfer_to_account_id: intoId })
+        .eq('user_id', userId)
+        .in('transfer_to_account_id', idsToDelete);
+
+      if (txTransferError) throw txTransferError;
 
       const { error: accError } = await supabase
         .from('accounts')
         .delete()
+        .eq('user_id', userId)
         .in('id', idsToDelete);
 
       if (accError) throw accError;
