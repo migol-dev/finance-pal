@@ -47,7 +47,6 @@ export default tseslint.config(
       "src/**/__tests__/**/*.{ts,tsx}",
       "src/components/ui/**/*.{ts,tsx}",
       "src/components/app/DataConflictDialog.tsx",
-      "src/hooks/useSessionManager.ts",
       "src/lib/encrypted-storage.ts",
       "src/lib/framer.tsx",
       "src/lib/rate-limiter.ts",
