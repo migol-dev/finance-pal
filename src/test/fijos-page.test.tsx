@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import Fijos from "@/pages/Fijos";
-import { fmt, monthlyAmount, type Account, type FixedItem } from "@/lib/finance";
+import { fmt, monthlyAmount, type Account, type FixedItem, type Transaction } from "@/lib/finance";
 
 const mockAddFixed = vi.fn();
 const mockUpdateFixed = vi.fn();
@@ -12,11 +12,13 @@ const mockToggleFixed = vi.fn();
 
 let mockFixedItems: FixedItem[] = [];
 let mockAccounts: Account[] = [];
+let mockTransactions: Transaction[] = [];
 
 vi.mock("@/hooks/useFinanceData", () => ({
   useFinanceData: () => ({
     fixedItems: mockFixedItems,
     accounts: mockAccounts,
+    transactions: mockTransactions,
     customCategories: [],
     addCustomCategory: vi.fn(),
     addFixed: mockAddFixed,
@@ -132,6 +134,7 @@ describe("FijosPage — resumen mensual, filtros y Master-Detail", () => {
     vi.clearAllMocks();
     mockFixedItems = fixtures();
     mockAccounts = [{ id: "bank-1", name: "Banco Principal", type: "bank", initialBalance: 1000 }];
+    mockTransactions = [];
     mockAddFixed.mockResolvedValue(undefined);
     mockUpdateFixed.mockResolvedValue(undefined);
     mockRemoveFixed.mockResolvedValue(undefined);
@@ -169,6 +172,32 @@ describe("FijosPage — resumen mensual, filtros y Master-Detail", () => {
     expect(within(summary).getByText("Salario mensual")).toBeInTheDocument();
     expect(within(summary).getByText(/Vence hoy/)).toBeInTheDocument();
     expect(within(summary).queryByText(fmt(9999))).not.toBeInTheDocument();
+  });
+
+  it("omite la ocurrencia de hoy ya registrada y muestra el siguiente vencimiento pendiente", () => {
+    const f1 = fixtures().find((item) => item.id === "f1")!;
+    mockFixedItems = [f1];
+    mockTransactions = [
+      {
+        id: "tx-f1-today",
+        type: "income",
+        category: "Trabajo",
+        concept: "Salario mensual",
+        amount: 15000,
+        date: new Date().toISOString(),
+        fixedId: "f1",
+      },
+    ];
+
+    renderFijos();
+
+    const summary = screen.getByRole("region", {
+      name: "Resumen mensual de conceptos fijos",
+    });
+    expect(within(summary).getByText("Próximo vencimiento")).toBeInTheDocument();
+    expect(within(summary).getByText("Salario mensual")).toBeInTheDocument();
+    expect(within(summary).queryByText(/Vence hoy/)).not.toBeInTheDocument();
+    expect(within(summary).getByText(/Vence en \d+ días/)).toBeInTheDocument();
   });
 
   it("filtra por tipo, frecuencia y búsqueda, y permite limpiar filtros", () => {

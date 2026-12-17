@@ -8,6 +8,7 @@ import {
   type FixedItem,
   type Frequency,
   type ItemType,
+  type Transaction,
 } from "@/lib/finance";
 
 export type FixedTypeFilter = "all" | ItemType;
@@ -66,16 +67,20 @@ function matchesFilters(
   return haystack.includes(q);
 }
 
-function findNextUpcoming(items: FixedItem[]): (FixedItem & { daysLeft: number }) | null {
+function findNextUpcoming(
+  items: FixedItem[],
+  transactions: Transaction[],
+): (FixedItem & { daysLeft: number }) | null {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
   let best: (FixedItem & { daysLeft: number }) | null = null;
 
   for (const item of items) {
     if (!item.active) continue;
-    const occurrence = getUpcomingOccurrencesForFixedItem(item, [], today, 1)[0];
-    if (!occurrence) continue;
-    const daysLeft = occurrence.daysUntil;
+    const occurrences = getUpcomingOccurrencesForFixedItem(item, transactions, today, 6);
+    const nextPending = occurrences.find((occ) => !occ.alreadyRecorded);
+    if (!nextPending) continue;
+    const daysLeft = nextPending.daysUntil;
     if (!best || daysLeft < best.daysLeft) {
       best = { ...item, daysLeft };
     }
@@ -85,6 +90,7 @@ function findNextUpcoming(items: FixedItem[]): (FixedItem & { daysLeft: number }
 
 function deriveFijos(
   fixedItems: FixedItem[],
+  transactions: Transaction[],
   typeFilter: FixedTypeFilter,
   frequencyFilter: FixedFrequencyFilter,
   query: string,
@@ -108,7 +114,7 @@ function deriveFijos(
     monthlyIncome,
     monthlyExpense,
     monthlySaving,
-    nextUpcoming: findNextUpcoming(fixedItems),
+    nextUpcoming: findNextUpcoming(fixedItems, transactions),
   };
 }
 
@@ -223,14 +229,15 @@ export function useFijosState(): FijosState {
   const finance = useFinanceData();
   const fixedItems = useMemo(() => finance.fixedItems ?? [], [finance.fixedItems]);
   const accounts = useMemo(() => finance.accounts ?? [], [finance.accounts]);
+  const transactions = useMemo(() => finance.transactions ?? [], [finance.transactions]);
 
   const [typeFilter, setTypeFilter] = useState<FixedTypeFilter>("all");
   const [frequencyFilter, setFrequencyFilter] = useState<FixedFrequencyFilter>("all");
   const [query, setQuery] = useState("");
 
   const derived = useMemo(
-    () => deriveFijos(fixedItems, typeFilter, frequencyFilter, query),
-    [fixedItems, typeFilter, frequencyFilter, query],
+    () => deriveFijos(fixedItems, transactions, typeFilter, frequencyFilter, query),
+    [fixedItems, transactions, typeFilter, frequencyFilter, query],
   );
   const selection = useFijosSelection(fixedItems);
   const form = useFijosForm();
