@@ -1,7 +1,7 @@
 {
   "name": "finance-pal",
   "private": true,
-  "version": "2.5.0",
+  "version": "2.5.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -27,7 +27,7 @@
   "dependencies": {
     "@capacitor/app": "^9.0.2",
     "@capacitor/browser": "^9.0.2",
-    "@capacitor/core": "^9.0.0",
+    "@capacitor/core": "^9.2.0",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/local-notifications": "^9.0.0",
     "@capacitor/network": "^9.0.2",
@@ -96,8 +96,8 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
-    "@capacitor/android": "^9.0.0",
-    "@capacitor/cli": "^9.0.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
     "@eslint/js": "^10.0.1",
     "@tailwindcss/typography": "^0.5.20",
     "@testing-library/dom": "^10.4.2",

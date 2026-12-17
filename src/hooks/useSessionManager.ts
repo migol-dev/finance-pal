@@ -5,14 +5,33 @@ import { processSyncQueue } from '@/lib/sync-engine';
 import { Capacitor } from '@capacitor/core';
 import { scheduleLocalNotification } from '@/lib/notifications';
 import { useFinance } from '@/store/finance-store';
+import { isValidUUID } from "@/lib/sanitizers";
 
 const DEVICE_ID_KEY = 'finance-pal-device-id';
 const POLL_INTERVAL = 30000;
 const STALE_TIMEOUT_MS = 90000;
 
+export interface TakeoverRequestPayload {
+  targetDeviceId: string;
+  requesterId: string;
+  claimedSessionId: string;
+}
+
+export interface TakeoverReadyPayload {
+  sourceDeviceId: string;
+  requesterId: string;
+}
+
+export interface NewLoginPayload {
+  sourceDeviceId: string;
+  deviceName: string;
+}
+
+type RealtimeChannelHandle = ReturnType<typeof supabase.channel>;
+
 function getDeviceId(): string {
   let id = localStorage.getItem(DEVICE_ID_KEY);
-  if (!id) {
+  if (!id || !isValidUUID(id)) {
     id = crypto.randomUUID();
     localStorage.setItem(DEVICE_ID_KEY, id);
   }
@@ -46,7 +65,7 @@ export function useSessionManager() {
   const [otherDevice, setOtherDevice] = useState<{ id: string, name: string } | null>(null);
   const deviceId = getDeviceId();
   const sessionIdRef = useRef<string | null>(null);
-  const channelRef = useRef<any>(null);
+  const channelRef = useRef<RealtimeChannelHandle | null>(null);
   const takeoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resume = useCallback(() => {
@@ -54,32 +73,74 @@ export function useSessionManager() {
     window.location.reload();
   }, []);
 
-  const requestTakeover = useCallback(() => {
+  const requestTakeover = useCallback(async () => {
+    const userId = session?.user?.id;
+    if (!userId || mfaRequired) return;
     if (!channelRef.current || !otherDevice) return;
-    setSessionState('takingOver');
-    
-    // Broadcast takeover request
-    channelRef.current.send({
-      type: 'broadcast',
-      event: 'takeover_request',
-      payload: { targetDeviceId: otherDevice.id, requesterId: deviceId }
-    });
+    if (!isValidUUID(deviceId) || !isValidUUID(otherDevice.id)) return;
 
-    // Timeout: if other device doesn't respond in 15 seconds, force takeover
-    takeoverTimeoutRef.current = setTimeout(async () => {
-      console.warn('[SessionManager] Takeover timeout reached, forcing start.');
-      try {
-        await supabase.from('user_sessions').delete().eq('device_id', otherDevice.id);
-      } catch (e) {
-        console.error('Failed to force delete old session:', e);
+    try {
+      const mfaApi = supabase.auth?.mfa;
+      if (typeof mfaApi?.getAuthenticatorAssuranceLevel === "function") {
+        const { data, error } = await mfaApi.getAuthenticatorAssuranceLevel();
+        if (error) return;
+        if (data?.nextLevel === "aal2" && data?.currentLevel !== "aal2") {
+          return;
+        }
       }
-      setSessionState('active');
-      window.location.reload(); // Reload to start fresh
-    }, 15000);
-  }, [otherDevice, deviceId]);
+
+      const { data: inserted, error: insertError } = await supabase
+        .from('user_sessions')
+        .insert({
+          user_id: userId,
+          device_id: deviceId,
+          device_name: getDeviceName(),
+          last_seen_at: new Date().toISOString(),
+        })
+        .select('id')
+        .maybeSingle();
+
+      const claimedSessionId =
+        !insertError && inserted && typeof inserted.id === "string" ? inserted.id : null;
+      if (!claimedSessionId || !isValidUUID(claimedSessionId)) return;
+
+      sessionIdRef.current = claimedSessionId;
+      setSessionState('takingOver');
+
+      // Broadcast takeover request
+      channelRef.current.send({
+        type: 'broadcast',
+        event: 'takeover_request',
+        payload: {
+          targetDeviceId: otherDevice.id,
+          requesterId: deviceId,
+          claimedSessionId,
+        },
+      });
+
+      // Timeout: if other device doesn't respond in 15 seconds, force takeover
+      takeoverTimeoutRef.current = setTimeout(async () => {
+        console.warn('[SessionManager] Takeover timeout reached, forcing start.');
+        try {
+          await supabase
+            .from('user_sessions')
+            .delete()
+            .eq('user_id', userId)
+            .eq('device_id', otherDevice.id);
+        } catch (e) {
+          console.error('Failed to force delete old session:', e);
+        }
+        setSessionState('active');
+        window.location.reload(); // Reload to start fresh
+      }, 15000);
+    } catch {
+      return;
+    }
+  }, [otherDevice, deviceId, session?.user?.id, mfaRequired]);
 
   useEffect(() => {
     if (!isSupabaseEnabled || loading || !session?.user?.id || mfaRequired) return;
+    if (!isValidUUID(deviceId)) return;
 
     const userId = session.user.id;
     const deviceName = getDeviceName();
@@ -91,54 +152,92 @@ export function useSessionManager() {
     channelRef.current = channel;
 
     channel
-      .on('broadcast', { event: 'takeover_request' }, async (payload) => {
-        if (payload.payload.targetDeviceId === deviceId) {
-          // This device was asked to yield
-          setSessionState('syncingAndClosing');
-          try {
-            await processSyncQueue();
-          } catch (e) {
-            console.error('[SessionManager] Error during closing sync:', e);
-          } finally {
-            // Signal ready
-            channel.send({
-              type: 'broadcast',
-              event: 'takeover_ready',
-              payload: { sourceDeviceId: deviceId, requesterId: payload.payload.requesterId }
-            });
-            // Delete our session
-            if (sessionIdRef.current) {
-              await supabase.from('user_sessions').delete().eq('id', sessionIdRef.current);
-            }
-            setSessionState('paused');
+      .on<TakeoverRequestPayload>('broadcast', { event: 'takeover_request' }, async (message) => {
+        const payload = message?.payload;
+        if (!payload) return;
+        const { targetDeviceId, requesterId, claimedSessionId } = payload;
+
+        if (targetDeviceId !== deviceId) return;
+        if (requesterId === deviceId) return;
+        if (!isValidUUID(deviceId) || !isValidUUID(requesterId) || !isValidUUID(claimedSessionId)) {
+          return;
+        }
+
+        try {
+          const { data: verifiedRow, error: verifyError } = await supabase
+            .from('user_sessions')
+            .select('id')
+            .eq('id', claimedSessionId)
+            .eq('user_id', userId)
+            .eq('device_id', requesterId)
+            .maybeSingle();
+
+          if (verifyError || !verifiedRow) {
+            return;
           }
+        } catch {
+          return;
+        }
+
+        // This device was asked to yield
+        setSessionState('syncingAndClosing');
+        try {
+          await processSyncQueue();
+        } catch (e) {
+          console.error('[SessionManager] Error during closing sync:', e);
+        } finally {
+          // Signal ready
+          channel.send({
+            type: 'broadcast',
+            event: 'takeover_ready',
+            payload: { sourceDeviceId: deviceId, requesterId } satisfies TakeoverReadyPayload,
+          });
+          // Delete our session
+          if (sessionIdRef.current && isValidUUID(sessionIdRef.current)) {
+            await supabase
+              .from('user_sessions')
+              .delete()
+              .eq('id', sessionIdRef.current)
+              .eq('user_id', userId);
+          }
+          setSessionState('paused');
         }
       })
-      .on('broadcast', { event: 'takeover_ready' }, (payload) => {
-        if (payload.payload.requesterId === deviceId) {
-          // The other device finished syncing
-          if (takeoverTimeoutRef.current) clearTimeout(takeoverTimeoutRef.current);
-          setSessionState('active');
-          window.location.reload(); // Reload to load fresh synced data
-        }
+      .on<TakeoverReadyPayload>('broadcast', { event: 'takeover_ready' }, (message) => {
+        const payload = message?.payload;
+        if (!payload) return;
+        if (payload.requesterId !== deviceId) return;
+        if (!isValidUUID(payload.requesterId) || !isValidUUID(payload.sourceDeviceId)) return;
+
+        // The other device finished syncing
+        if (takeoverTimeoutRef.current) clearTimeout(takeoverTimeoutRef.current);
+        setSessionState('active');
+        window.location.reload(); // Reload to load fresh synced data
       })
-      .on('broadcast', { event: 'new_login' }, async (payload) => {
-        if (payload.payload.sourceDeviceId !== deviceId) {
-          // Inform the user someone just logged in (if notifications are already permitted & enabled)
-          try {
-            const prefs = useFinance.getState()?.appSettings?.notifications;
-            if (prefs && !prefs.enabled) return;
-            await scheduleLocalNotification({
-              id: `new_login_${payload.payload.sourceDeviceId}`,
-              type: 'new_login',
-              entityId: payload.payload.sourceDeviceId,
-              title: 'Nuevo inicio de sesión detectado',
-              body: `Se ha iniciado sesión desde ${payload.payload.deviceName}.`,
-              scheduledAt: new Date(Date.now() + 1000)
-            }, prefs);
-          } catch (e) {
-            console.warn('Failed to notify new login', e);
-          }
+      .on<NewLoginPayload>('broadcast', { event: 'new_login' }, async (message) => {
+        const payload = message?.payload;
+        if (!payload) return;
+        if (!isValidUUID(payload.sourceDeviceId)) return;
+        if (payload.sourceDeviceId === deviceId) return;
+
+        // Inform the user someone just logged in (if notifications are already permitted & enabled)
+        try {
+          const prefs = useFinance.getState()?.appSettings?.notifications;
+          if (prefs && !prefs.enabled) return;
+          const safeDeviceName =
+            typeof payload.deviceName === "string" && payload.deviceName.trim().length > 0
+              ? payload.deviceName
+              : "Dispositivo desconocido";
+          await scheduleLocalNotification({
+            id: `new_login_${payload.sourceDeviceId}`,
+            type: 'new_login',
+            entityId: payload.sourceDeviceId,
+            title: 'Nuevo inicio de sesión detectado',
+            body: `Se ha iniciado sesión desde ${safeDeviceName}.`,
+            scheduledAt: new Date(Date.now() + 1000)
+          }, prefs);
+        } catch (e) {
+          console.warn('Failed to notify new login', e);
         }
       })
       .subscribe((status) => {
@@ -147,7 +246,7 @@ export function useSessionManager() {
            channel.send({
              type: 'broadcast',
              event: 'new_login',
-             payload: { sourceDeviceId: deviceId, deviceName }
+             payload: { sourceDeviceId: deviceId, deviceName } satisfies NewLoginPayload,
            });
         }
       });
@@ -199,7 +298,7 @@ export function useSessionManager() {
           .select('id')
           .maybeSingle();
 
-        if (!error && data?.id) return data.id;
+        if (!error && data?.id && isValidUUID(data.id)) return data.id;
         return null;
       } catch {
         return null;
@@ -207,12 +306,13 @@ export function useSessionManager() {
     };
 
     const heartbeat = async () => {
-      if (!sessionIdRef.current || document.visibilityState !== 'visible' || sessionState !== 'active') return;
+      if (!sessionIdRef.current || !isValidUUID(sessionIdRef.current) || document.visibilityState !== 'visible' || sessionState !== 'active') return;
       try {
         await supabase
           .from('user_sessions')
           .update({ last_seen_at: new Date().toISOString() })
-          .eq('id', sessionIdRef.current);
+          .eq('id', sessionIdRef.current)
+          .eq('user_id', userId);
       } catch {
         // Silently fail
       }

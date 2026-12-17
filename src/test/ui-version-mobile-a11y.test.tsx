@@ -4,7 +4,6 @@ import { MemoryRouter } from "react-router-dom";
 import fs from "fs";
 import path from "path";
 import { MoreNavSheet } from "@/components/app/MoreNavSheet";
-import { HeaderMoreButton } from "@/components/app/HeaderMoreButton";
 import { BottomNavV2 } from "@/components/app/BottomNavV2";
 import { MovimientosV2 } from "@/components/movimientos/MovimientosV2";
 import { MetasV2 } from "@/components/metas/MetasV2";
@@ -164,16 +163,16 @@ describe("Sprint 7 — Mobile Usability & WCAG AAA Verification Suite", () => {
     });
   });
 
-  describe("HeaderMoreButton Component", () => {
-    it("renders compact header trigger with >=48px touch target and opens MoreNavSheet", () => {
+  describe("BottomNavV2 Secondary Route Active State", () => {
+    it("marks Más as active on /anual and opens MoreNavSheet with secondary destinations", () => {
       render(
         <MemoryRouter initialEntries={["/anual"]}>
-          <HeaderMoreButton />
+          <BottomNavV2 />
         </MemoryRouter>
       );
 
-      const moreBtn = screen.getByTestId("header-more-button");
-      expect(moreBtn).toHaveClass("min-h-[48px]", "min-w-[48px]");
+      const moreBtn = screen.getByLabelText("Más");
+      expect(moreBtn).toHaveClass("text-primary", "bg-primary/10", "min-h-[48px]");
       expect(moreBtn).toHaveAttribute("aria-expanded", "false");
 
       fireEvent.click(moreBtn);
