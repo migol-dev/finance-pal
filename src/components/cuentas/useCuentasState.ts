@@ -1,37 +1,58 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useFinanceData } from "@/hooks/useFinanceData";
+import { resolveTransferPaymentMethod, validateTransferAccounts } from "@/lib/payment-method-rules";
 import {
+  cashTotalFromDenominations,
   computeBalances,
+  computeCreditCardStatement,
+  computeInvestmentProjection,
   parseDateLocal,
   type Account,
+  type CreditCardStatement,
   type Debt,
+  type InvestmentMeta,
+  type InvestmentProjection,
   type Transaction,
 } from "@/lib/finance";
 
-export interface AccountWithMetrics {
-  account: Account;
-  balance: number;
-  sharePct: number;
-  recentTransactions: Transaction[];
+export type AccountGroupFilter = "all" | "liquidity" | "credit" | "investment";
+
+export interface PayCreditCardInput {
+  cardAccountId: string; fromAccountId: string; amount: number; date: string; note?: string;
 }
 
-export interface CuentasState {
-  accounts: Account[];
+export interface CreditYieldInput {
+  accountId: string; amount: number; date: string;
+}
+
+export interface AccountWithMetrics {
+  account: Account; balance: number; sharePct: number;
+  recentTransactions: Transaction[];
+  creditStatement?: CreditCardStatement;
+  investmentProjection?: InvestmentProjection;
+}
+
+export interface CuentasTotals {
   items: AccountWithMetrics[];
-  totalLiquidity: number;
-  totalCash: number;
-  totalBank: number;
-  cashPct: number;
-  bankPct: number;
-  hasCashAccount: boolean;
-  selectedId: string | null;
-  selectedItem: AccountWithMetrics | null;
-  isMobileDrawerOpen: boolean;
-  isFormOpen: boolean;
+  availableLiquidity: number; totalLiquidity: number;
+  totalCash: number; totalBank: number; totalOther: number;
+  cashPct: number; bankPct: number; hasCashAccount: boolean;
+  totalInvestments: number; estimatedMonthlyYield: number;
+  totalCreditDueNow: number; totalCreditUsed: number; totalCreditLimit: number;
+  investmentCount: number; creditCardCount: number;
+}
+
+export interface CuentasState extends CuentasTotals {
+  accounts: Account[]; transactions: Transaction[]; debts: Debt[];
+  groupFilter: AccountGroupFilter;
+  setGroupFilter: (group: AccountGroupFilter) => void;
+  filteredItems: AccountWithMetrics[];
+  selectedId: string | null; selectedItem: AccountWithMetrics | null;
+  isMobileDrawerOpen: boolean; isFormOpen: boolean;
   defaultFormType: Account["type"];
-  editingAccount: Account | null;
-  deletingAccount: Account | null;
+  editingAccount: Account | null; deletingAccount: Account | null;
   setSelectedId: (id: string | null) => void;
   setIsMobileDrawerOpen: (open: boolean) => void;
   setIsFormOpen: (open: boolean) => void;
@@ -41,20 +62,35 @@ export interface CuentasState {
   handleOpenEdit: (account: Account) => void;
   handleSaveAccount: (data: Omit<Account, "id">) => Promise<void> | void;
   handleConfirmDelete: () => Promise<void> | void;
+  handlePayCreditCard: (input: PayCreditCardInput) => Promise<boolean>;
+  handleSettleInstallmentEarly: (txId: string) => Promise<boolean>;
+  handleCreditYield: (input: CreditYieldInput) => Promise<boolean>;
 }
 
-interface CuentasTotals {
-  items: AccountWithMetrics[];
-  totalLiquidity: number;
-  totalCash: number;
-  totalBank: number;
-  cashPct: number;
-  bankPct: number;
-  hasCashAccount: boolean;
-}
+const GROUP_FILTERS: AccountGroupFilter[] = ["all", "liquidity", "credit", "investment"];
+const DEFAULT_INVESTMENT_META: InvestmentMeta = { annualRatePct: 0, liquidity: "instant", compounding: "daily" };
 
 function roundPct(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+function nowDate(): Date {
+  return new Date(Date.now());
+}
+
+export function todayYMD(date: Date = nowDate()): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+export function matchesGroup(account: Account, group: AccountGroupFilter): boolean {
+  if (group === "all") return true;
+  if (group === "liquidity") {
+    return account.type === "cash" || account.type === "bank" || account.type === "other";
+  }
+  if (group === "credit") return account.type === "credit_card";
+  return account.type === "investment";
 }
 
 function recentForAccount(transactions: Transaction[], accountId: string): Transaction[] {
@@ -64,11 +100,14 @@ function recentForAccount(transactions: Transaction[], accountId: string): Trans
     .slice(0, 5);
 }
 
-function buildItems(
-  accounts: Account[],
-  balances: Record<string, number>,
-  transactions: Transaction[],
-): AccountWithMetrics[] {
+function effectiveCash(account: Account, balance: number): number {
+  if (account.denominations && account.denominations.length > 0) {
+    return cashTotalFromDenominations(account.denominations);
+  }
+  return balance;
+}
+
+function buildItems(accounts: Account[], balances: Record<string, number>, transactions: Transaction[], debts: Debt[], now: Date): AccountWithMetrics[] {
   const positiveTotal = accounts.reduce((sum, acc) => {
     const bal = balances[acc.id] ?? acc.initialBalance ?? 0;
     return bal > 0 ? sum + bal : sum;
@@ -76,71 +115,129 @@ function buildItems(
 
   return accounts.map((account) => {
     const balance = balances[account.id] ?? account.initialBalance ?? 0;
-    const sharePct =
-      positiveTotal > 0 && balance > 0 ? roundPct((balance / positiveTotal) * 100) : 0;
-    return {
+    const sharePct = positiveTotal > 0 && balance > 0 ? roundPct((balance / positiveTotal) * 100) : 0;
+    const item: AccountWithMetrics = {
       account,
       balance,
       sharePct,
       recentTransactions: recentForAccount(transactions, account.id),
     };
+    if (account.type === "credit_card" && account.creditCard) {
+      item.creditStatement = computeCreditCardStatement(account, transactions, debts, now);
+    }
+    if (account.type === "investment") {
+      item.investmentProjection = computeInvestmentProjection(
+        balance,
+        account.investment ?? DEFAULT_INVESTMENT_META,
+        now,
+      );
+    }
+    return item;
   });
 }
 
-function summarize(items: AccountWithMetrics[]): CuentasTotals {
-  let totalCash = 0;
-  let totalBank = 0;
-  let hasCashAccount = false;
-
-  for (const item of items) {
-    if (item.account.type === "cash") {
-      hasCashAccount = true;
-      totalCash += item.balance;
-    } else {
-      totalBank += item.balance;
-    }
-  }
-
-  const totalLiquidity = totalCash + totalBank;
-  const cashPct = totalLiquidity > 0 ? roundPct((totalCash / totalLiquidity) * 100) : 0;
-  const bankPct = totalLiquidity > 0 ? roundPct((totalBank / totalLiquidity) * 100) : 0;
-  return {
-    items,
-    totalLiquidity,
-    totalCash,
-    totalBank,
-    cashPct,
-    bankPct,
-    hasCashAccount,
-  };
+interface LiquidityTotals {
+  totalCash: number;
+  totalBank: number;
+  totalOther: number;
+  hasCashAccount: boolean;
 }
 
-function useCuentasTotals(
-  accounts: Account[],
-  transactions: Transaction[],
-  debts: Debt[],
-): CuentasTotals {
+function liquidityTotals(items: AccountWithMetrics[]): LiquidityTotals {
+  const totals: LiquidityTotals = { totalCash: 0, totalBank: 0, totalOther: 0, hasCashAccount: false };
+  for (const { account, balance } of items) {
+    if (account.type === "cash") {
+      totals.hasCashAccount = true;
+      totals.totalCash += effectiveCash(account, balance);
+    } else if (account.type === "bank") {
+      totals.totalBank += balance;
+    } else if (account.type === "other") {
+      totals.totalOther += balance;
+    }
+  }
+  return totals;
+}
+
+interface WealthTotals {
+  totalInvestments: number;
+  estimatedMonthlyYield: number;
+  totalCreditDueNow: number;
+  totalCreditUsed: number;
+  totalCreditLimit: number;
+  investmentCount: number;
+  creditCardCount: number;
+}
+
+function wealthTotals(items: AccountWithMetrics[]): WealthTotals {
+  const totals: WealthTotals = {
+    totalInvestments: 0, estimatedMonthlyYield: 0, totalCreditDueNow: 0, totalCreditUsed: 0, totalCreditLimit: 0,
+    investmentCount: 0, creditCardCount: 0,
+  };
+  for (const item of items) {
+    if (item.account.type === "investment") {
+      totals.investmentCount += 1;
+      totals.totalInvestments += item.balance;
+      totals.estimatedMonthlyYield += item.investmentProjection?.monthlyYield ?? 0;
+    } else if (item.account.type === "credit_card") {
+      totals.creditCardCount += 1;
+      totals.totalCreditDueNow += item.creditStatement?.paymentToAvoidInterest ?? 0;
+      totals.totalCreditUsed += item.creditStatement?.totalUsed ?? 0;
+      totals.totalCreditLimit += item.creditStatement?.creditLimit ?? 0;
+    }
+  }
+  return totals;
+}
+
+function summarize(items: AccountWithMetrics[]): CuentasTotals {
+  const liquidity = liquidityTotals(items);
+  const wealth = wealthTotals(items);
+  const availableLiquidity = liquidity.totalCash + liquidity.totalBank + liquidity.totalOther;
+  const cashPct = availableLiquidity > 0 ? roundPct((liquidity.totalCash / availableLiquidity) * 100) : 0;
+  const bankPct = availableLiquidity > 0 ? roundPct(((liquidity.totalBank + liquidity.totalOther) / availableLiquidity) * 100) : 0;
+  return { items, availableLiquidity, totalLiquidity: availableLiquidity, ...liquidity, cashPct, bankPct, ...wealth };
+}
+
+function useCuentasTotals(accounts: Account[], transactions: Transaction[], debts: Debt[]): CuentasTotals {
   return useMemo(() => {
     const endOfTime = new Date(2099, 11, 31, 23, 59, 59);
     const balances = computeBalances(accounts, transactions, debts, endOfTime);
-    const items = buildItems(accounts, balances, transactions);
-    return summarize(items);
+    return summarize(buildItems(accounts, balances, transactions, debts, nowDate()));
   }, [accounts, transactions, debts]);
 }
 
-function useCuentasSelection(accounts: Account[], items: AccountWithMetrics[]) {
+function parseGroupFilter(raw: string | null): AccountGroupFilter {
+  return raw && (GROUP_FILTERS as string[]).includes(raw) ? (raw as AccountGroupFilter) : "all";
+}
+
+function useCuentasGroupFilter() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const groupFilter = parseGroupFilter(searchParams.get("grupo"));
+  const setGroupFilter = useCallback(
+    (group: AccountGroupFilter) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("grupo", group);
+        return next;
+      }, { replace: true });
+    },
+    [setSearchParams],
+  );
+  return { groupFilter, setGroupFilter };
+}
+
+function useCuentasSelection(items: AccountWithMetrics[]) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
 
   useEffect(() => {
-    if (accounts.length === 0) {
+    if (items.length === 0) {
       if (selectedId !== null) setSelectedId(null);
       return;
     }
-    if (!selectedId || !accounts.some((acc) => acc.id === selectedId)) {
-      setSelectedId(accounts[0].id);
+    if (!selectedId || !items.some((item) => item.account.id === selectedId)) {
+      setSelectedId(items[0].account.id);
     }
-  }, [accounts, selectedId]);
+  }, [items, selectedId]);
 
   const selectedItem = useMemo(
     () => items.find((item) => item.account.id === selectedId) ?? null,
@@ -154,14 +251,7 @@ function useCuentasSelection(accounts: Account[], items: AccountWithMetrics[]) {
     }
   }, []);
 
-  return {
-    selectedId,
-    setSelectedId,
-    selectedItem,
-    isMobileDrawerOpen,
-    setIsMobileDrawerOpen,
-    handleSelectAccount,
-  };
+  return { selectedId, setSelectedId, selectedItem, isMobileDrawerOpen, setIsMobileDrawerOpen, handleSelectAccount };
 }
 
 function useCuentasForm() {
@@ -187,25 +277,13 @@ function useCuentasForm() {
     setEditingAccount(null);
   }, []);
 
-  return {
-    isFormOpen,
-    setIsFormOpen,
-    defaultFormType,
-    editingAccount,
-    deletingAccount,
-    setDeletingAccount,
-    handleOpenNew,
-    handleOpenEdit,
-    closeForm,
-  };
+  return { isFormOpen, setIsFormOpen, defaultFormType, editingAccount, deletingAccount, setDeletingAccount, handleOpenNew, handleOpenEdit, closeForm };
 }
 
-function useCuentasActions(
-  form: ReturnType<typeof useCuentasForm>,
-  finance: ReturnType<typeof useFinanceData>,
-) {
+function useCuentasCrud(form: ReturnType<typeof useCuentasForm>, finance: ReturnType<typeof useFinanceData>) {
   const { addAccount, updateAccount, removeAccount } = finance;
   const { editingAccount, deletingAccount, closeForm, setDeletingAccount } = form;
+
 
   const handleSaveAccount = useCallback(
     async (data: Omit<Account, "id">) => {
@@ -239,41 +317,126 @@ function useCuentasActions(
   return { handleSaveAccount, handleConfirmDelete };
 }
 
+function positiveAmount(raw: number): number | null {
+  const amount = Math.abs(Number(raw));
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
+function usePayCreditCardAction(accounts: Account[], finance: ReturnType<typeof useFinanceData>) {
+  const { addTransaction } = finance;
+  return useCallback(
+    async (input: PayCreditCardInput): Promise<boolean> => {
+      const card = accounts.find((a) => a.id === input.cardAccountId);
+      const from = accounts.find((a) => a.id === input.fromAccountId);
+      const amount = positiveAmount(input.amount);
+      if (!card || !from || amount === null) {
+        toast.error("Selecciona una cuenta y un monto válidos");
+        return false;
+      }
+      const validation = validateTransferAccounts(accounts, from.id, card.id);
+      if (!validation.valid) {
+        toast.error(validation.error);
+        return false;
+      }
+      if (typeof addTransaction !== "function") {
+        toast.error("No se pudo registrar el pago");
+        return false;
+      }
+      try {
+        await addTransaction({
+          type: "transfer", category: "Pago de tarjeta", concept: `Pago ${card.name}`,
+          amount, date: input.date, note: input.note?.trim() || undefined,
+          accountId: from.id, transferToAccountId: card.id,
+          paymentMethod: resolveTransferPaymentMethod(from, card),
+        });
+        toast.success("Pago de tarjeta registrado");
+        return true;
+      } catch {
+        toast.error("No se pudo registrar el pago");
+        return false;
+      }
+    },
+    [accounts, addTransaction],
+  );
+}
+
+function useSettleInstallmentAction(transactions: Transaction[], finance: ReturnType<typeof useFinanceData>) {
+  const { updateTx } = finance;
+  return useCallback(
+    async (txId: string): Promise<boolean> => {
+      const tx = transactions.find((t) => t.id === txId);
+      if (!tx?.installments || typeof updateTx !== "function") {
+        toast.error("No se pudo liquidar la compra");
+        return false;
+      }
+      try {
+        await updateTx(txId, { installments: { ...tx.installments, settledEarlyAt: todayYMD() } });
+        toast.success("Compra liquidada antes de tiempo");
+        return true;
+      } catch {
+        toast.error("No se pudo liquidar la compra");
+        return false;
+      }
+    },
+    [transactions, updateTx],
+  );
+}
+
+function useCreditYieldAction(accounts: Account[], finance: ReturnType<typeof useFinanceData>) {
+  const { addTransaction, updateAccount } = finance;
+  return useCallback(
+    async (input: CreditYieldInput): Promise<boolean> => {
+      const account = accounts.find((a) => a.id === input.accountId);
+      const amount = positiveAmount(input.amount);
+      if (!account || amount === null) {
+        toast.error("Selecciona una inversión y un monto válidos");
+        return false;
+      }
+      if (typeof addTransaction !== "function" || typeof updateAccount !== "function") {
+        toast.error("No se pudo abonar el rendimiento");
+        return false;
+      }
+      const stampedAt = nowDate().toISOString();
+      try {
+        await addTransaction({
+          type: "income", category: "Rendimientos", concept: `Rendimientos ${account.name}`,
+          amount, date: input.date, accountId: account.id, paymentMethod: "transfer", isYield: true,
+        });
+        await updateAccount(account.id, {
+          investment: { ...(account.investment ?? DEFAULT_INVESTMENT_META), lastYieldCreditedAt: stampedAt },
+        });
+        toast.success("Rendimiento abonado");
+        return true;
+      } catch {
+        toast.error("No se pudo abonar el rendimiento");
+        return false;
+      }
+    },
+    [accounts, addTransaction, updateAccount],
+  );
+}
+
 export function useCuentasState(): CuentasState {
   const finance = useFinanceData();
   const accounts = useMemo(() => finance.accounts ?? [], [finance.accounts]);
   const transactions = useMemo(() => finance.transactions ?? [], [finance.transactions]);
   const debts = useMemo(() => finance.debts ?? [], [finance.debts]);
-
   const totals = useCuentasTotals(accounts, transactions, debts);
-  const selection = useCuentasSelection(accounts, totals.items);
+  const { groupFilter, setGroupFilter } = useCuentasGroupFilter();
+  const filteredItems = useMemo(() => totals.items.filter((item) => matchesGroup(item.account, groupFilter)), [totals.items, groupFilter]);
+  const selection = useCuentasSelection(filteredItems);
   const form = useCuentasForm();
-  const actions = useCuentasActions(form, finance);
+  const crud = useCuentasCrud(form, finance);
+  const handlePayCreditCard = usePayCreditCardAction(accounts, finance);
+  const handleSettleInstallmentEarly = useSettleInstallmentAction(transactions, finance);
+  const handleCreditYield = useCreditYieldAction(accounts, finance);
 
   return {
-    accounts,
-    items: totals.items,
-    totalLiquidity: totals.totalLiquidity,
-    totalCash: totals.totalCash,
-    totalBank: totals.totalBank,
-    cashPct: totals.cashPct,
-    bankPct: totals.bankPct,
-    hasCashAccount: totals.hasCashAccount,
-    selectedId: selection.selectedId,
-    selectedItem: selection.selectedItem,
-    isMobileDrawerOpen: selection.isMobileDrawerOpen,
-    isFormOpen: form.isFormOpen,
-    defaultFormType: form.defaultFormType,
-    editingAccount: form.editingAccount,
-    deletingAccount: form.deletingAccount,
-    setSelectedId: selection.setSelectedId,
-    setIsMobileDrawerOpen: selection.setIsMobileDrawerOpen,
-    setIsFormOpen: form.setIsFormOpen,
-    setDeletingAccount: form.setDeletingAccount,
-    handleSelectAccount: selection.handleSelectAccount,
-    handleOpenNew: form.handleOpenNew,
-    handleOpenEdit: form.handleOpenEdit,
-    handleSaveAccount: actions.handleSaveAccount,
-    handleConfirmDelete: actions.handleConfirmDelete,
+    accounts, transactions, debts, ...totals, groupFilter, setGroupFilter, filteredItems, ...selection,
+    isFormOpen: form.isFormOpen, setIsFormOpen: form.setIsFormOpen, defaultFormType: form.defaultFormType,
+    editingAccount: form.editingAccount, deletingAccount: form.deletingAccount, setDeletingAccount: form.setDeletingAccount,
+    handleOpenNew: form.handleOpenNew, handleOpenEdit: form.handleOpenEdit,
+    handleSaveAccount: crud.handleSaveAccount, handleConfirmDelete: crud.handleConfirmDelete,
+    handlePayCreditCard, handleSettleInstallmentEarly, handleCreditYield,
   };
 }

@@ -21,8 +21,16 @@ import {
 import {
   cashTotalFromDenominations,
   type Account,
-  type Denomination,
 } from "@/lib/finance";
+import { AccountTypeSpecificFields } from "./AccountTypeSpecificFields";
+import {
+  INPUT_CLASS,
+  SELECT_TRIGGER_CLASS,
+  makeInitialDraft,
+  resolveTypePayload,
+  validateAccountTypeFields,
+  type AccountDraft,
+} from "./account-form-logic";
 
 interface AccountFormDialogProps {
   open: boolean;
@@ -33,23 +41,9 @@ interface AccountFormDialogProps {
   onSave: (data: Omit<Account, "id">) => Promise<void> | void;
 }
 
-interface AccountDraft {
-  name: string;
-  type: Account["type"];
-  initialBalance: string;
-  currency: string;
-  denoms: Denomination[];
-  clabe: string;
-  bankName: string;
-  holderName: string;
-}
-
 type ValidationResult =
   | { ok: true; payload: Omit<Account, "id"> }
   | { ok: false; error: string };
-
-const INPUT_CLASS = "min-h-[48px] sm:min-h-[40px] rounded-lg text-sm";
-const SELECT_TRIGGER_CLASS = "min-h-[48px] sm:min-h-[40px] rounded-lg text-sm";
 
 function validateCashDenoms(draft: AccountDraft, balance: number): string | null {
   if (draft.type !== "cash" || draft.denoms.length === 0) return null;
@@ -63,67 +57,46 @@ function validateClabe(draft: AccountDraft, digits: string): string | null {
   return /^[0-9]{18}$/.test(digits) ? null : "CLABE inválida. Debe contener 18 dígitos.";
 }
 
-function buildAccountPayload(draft: AccountDraft, name: string, bal: number): Omit<Account, "id"> {
+function buildAccountPayload(
+  draft: AccountDraft,
+  name: string,
+  bal: number,
+  initial: Account | null,
+): Omit<Account, "id"> {
   const digits = draft.clabe.replace(/\s+/g, "");
   const isBank = draft.type === "bank";
+  const typePayload = resolveTypePayload(draft, bal, initial);
   return {
     name,
     type: draft.type,
-    initialBalance: bal,
+    initialBalance: typePayload.initialBalance,
     currency: draft.currency,
     denominations: draft.denoms.length > 0 ? draft.denoms : undefined,
     clabe: isBank && digits ? digits : undefined,
     bank: isBank ? draft.bankName.trim() || undefined : undefined,
     holderName: isBank ? draft.holderName.trim() || undefined : undefined,
+    ...(typePayload.creditCard ? { creditCard: typePayload.creditCard } : {}),
+    ...(typePayload.investment ? { investment: typePayload.investment } : {}),
   };
 }
 
-function validateDraft(draft: AccountDraft): ValidationResult {
+function validateDraft(draft: AccountDraft, initial: Account | null): ValidationResult {
   const name = draft.name.trim();
   if (!name) return { ok: false, error: "Nombre requerido" };
   const bal = parseFloat(draft.initialBalance) || 0;
   const digits = draft.clabe.replace(/\s+/g, "");
-
-  const error = validateCashDenoms(draft, bal) ?? validateClabe(draft, digits);
+  const error =
+    validateCashDenoms(draft, bal) ??
+    validateClabe(draft, digits) ??
+    validateAccountTypeFields(draft);
   if (error) return { ok: false, error };
-
-  return { ok: true, payload: buildAccountPayload(draft, name, bal) };
-}
-
-function makeInitialDraft(
-  initial: Account | null,
-  defaultType: Account["type"],
-): AccountDraft {
-  if (!initial) {
-    return {
-      name: defaultType === "cash" ? "Efectivo" : "",
-      type: defaultType,
-      initialBalance: "0",
-      currency: "MXN",
-      denoms: [],
-      clabe: "",
-      bankName: "",
-      holderName: "",
-    };
-  }
-  return {
-    name: initial.name,
-    type: initial.type,
-    initialBalance: String(initial.initialBalance ?? 0),
-    currency: initial.currency ?? "MXN",
-    denoms: initial.denominations ?? [],
-    clabe: initial.clabe ?? "",
-    bankName: initial.bank ?? "",
-    holderName: initial.holderName ?? "",
-  };
+  return { ok: true, payload: buildAccountPayload(draft, name, bal, initial) };
 }
 
 function useAccountDraft(initial: Account | null, defaultType: Account["type"]) {
   const [draft, setDraft] = useState<AccountDraft>(() => makeInitialDraft(initial, defaultType));
-
   const patch = (value: Partial<AccountDraft>) =>
     setDraft((prev) => ({ ...prev, ...value }));
-
   return { draft, patch };
 }
 
@@ -164,15 +137,21 @@ function AccountNameTypeFields({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="bank">Cuenta bancaria</SelectItem>
+            <SelectItem value="bank">Cuenta bancaria (débito)</SelectItem>
             <SelectItem value="cash" disabled={hasCashAccount}>
-              Efectivo {hasCashAccount ? "(Ya existe una)" : ""}
+              Efectivo
             </SelectItem>
-            <SelectItem value="other">Otro</SelectItem>
+            <SelectItem value="credit_card">Tarjeta de crédito</SelectItem>
+            <SelectItem value="investment">Ahorro / Inversión (Cajita / CETES)</SelectItem>
+            <SelectItem value="other">Otra cuenta</SelectItem>
           </SelectContent>
         </Select>
+        {hasCashAccount && draft.type === "cash" && (
+          <p className="text-xs text-muted-foreground">
+            Ya tienes una cuenta de efectivo; edítala desde la lista.
+          </p>
+        )}
       </div>
-      <AccountMoneyFields draft={draft} patch={patch} />
     </>
   );
 }
@@ -184,22 +163,25 @@ function AccountMoneyFields({
   draft: AccountDraft;
   patch: (value: Partial<AccountDraft>) => void;
 }) {
+  const balanceLabel = draft.type === "investment" ? "Saldo actual" : "Saldo inicial";
   return (
     <div className="grid grid-cols-2 gap-3">
-      <div className="space-y-1.5">
-        <Label htmlFor="account-balance" className="text-xs font-medium">
-          Saldo inicial
-        </Label>
-        <Input
-          id="account-balance"
-          type="number"
-          step="any"
-          inputMode="decimal"
-          value={draft.initialBalance}
-          onChange={(e) => patch({ initialBalance: e.target.value })}
-          className={`${INPUT_CLASS} font-mono-tabular`}
-        />
-      </div>
+      {draft.type !== "credit_card" && (
+        <div className="space-y-1.5">
+          <Label htmlFor="account-balance" className="text-xs font-medium">
+            {balanceLabel}
+          </Label>
+          <Input
+            id="account-balance"
+            type="number"
+            step="any"
+            inputMode="decimal"
+            value={draft.initialBalance}
+            onChange={(e) => patch({ initialBalance: e.target.value })}
+            className={`${INPUT_CLASS} font-mono-tabular`}
+          />
+        </div>
+      )}
       <div className="space-y-1.5">
         <Label htmlFor="account-currency" className="text-xs font-medium">
           Moneda
@@ -288,7 +270,7 @@ function AccountFormBody({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const result = validateDraft(draft);
+    const result = validateDraft(draft, initial);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -299,6 +281,8 @@ function AccountFormBody({
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       <AccountNameTypeFields draft={draft} patch={patch} hasCashAccount={hasCashAccount} />
+      <AccountMoneyFields draft={draft} patch={patch} />
+      <AccountTypeSpecificFields draft={draft} patch={patch} />
       {draft.type === "cash" && (
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">
@@ -337,7 +321,8 @@ export function AccountFormDialog({
             {initial ? "Editar cuenta" : "Nueva cuenta"}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Formulario para crear o actualizar una cuenta bancaria o de efectivo.
+            Formulario para crear o actualizar una cuenta bancaria, efectivo, tarjeta de
+            crédito o inversión.
           </DialogDescription>
         </DialogHeader>
         <AccountFormBody

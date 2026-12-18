@@ -106,9 +106,15 @@ describe("CuentasPage — Master-Detail, arqueo de efectivo y CRUD", () => {
     ).toBeInTheDocument();
 
     const summary = screen.getByRole("region", { name: "Resumen de cuentas" });
+    expect(within(summary).getByText("Disponible para usar")).toBeInTheDocument();
     expect(within(summary).getByText(fmt(5400))).toBeInTheDocument();
-    expect(within(summary).getByText("25.0% del saldo total")).toBeInTheDocument();
-    expect(within(summary).getByText("75.0% del saldo total")).toBeInTheDocument();
+    expect(
+      within(summary).getByText(`Efectivo ${fmt(1350)} · Débito ${fmt(4050)}`),
+    ).toBeInTheDocument();
+    expect(within(summary).getByText("En inversiones")).toBeInTheDocument();
+    expect(within(summary).getByText("Sin inversiones aún")).toBeInTheDocument();
+    expect(within(summary).getByText("Por pagar en tarjetas")).toBeInTheDocument();
+    expect(within(summary).getByText("Sin tarjetas")).toBeInTheDocument();
 
     const cashBalance = screen.getByTestId("account-balance-cash-1");
     const bankBalance = screen.getByTestId("account-balance-bank-1");

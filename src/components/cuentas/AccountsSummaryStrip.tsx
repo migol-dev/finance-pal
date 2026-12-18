@@ -1,21 +1,26 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, PieChart } from "lucide-react";
 import { DonutChart } from "@/components/charts/DonutChart";
 import { computeAccountsDistribution } from "@/lib/distribution";
-import { fmt } from "@/lib/finance";
+import { fmt, fmt2 } from "@/lib/finance";
 import { cn } from "@/lib/utils";
 import type { AccountWithMetrics } from "./useCuentasState";
 
 interface AccountsSummaryStripProps {
   items: AccountWithMetrics[];
-  totalLiquidity: number;
+  availableLiquidity: number;
   totalCash: number;
-  totalBank: number;
-  cashPct: number;
-  bankPct: number;
+  totalDebit: number;
+  totalInvestments: number;
+  estimatedMonthlyYield: number;
+  totalCreditDueNow: number;
+  totalCreditUsed: number;
+  totalCreditLimit: number;
+  creditCardCount: number;
+  investmentCount: number;
 }
 
-function MetricBlock({ label, value, hint }: { label: string; value: string; hint: string }) {
+function MetricBlock({ label, value, hint }: { label: string; value: string; hint: ReactNode }) {
   return (
     <div className="min-w-0 py-4 sm:px-5 first:sm:pl-0 last:sm:pr-0">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
@@ -24,6 +29,28 @@ function MetricBlock({ label, value, hint }: { label: string; value: string; hin
       </p>
       <p className="mt-1 text-xs text-muted-foreground font-mono-tabular">{hint}</p>
     </div>
+  );
+}
+
+function CreditDueHint({
+  totalDue,
+  totalUsed,
+  totalLimit,
+  creditCardCount,
+}: {
+  totalDue: number;
+  totalUsed: number;
+  totalLimit: number;
+  creditCardCount: number;
+}) {
+  if (creditCardCount === 0) return <>Sin tarjetas</>;
+  const usagePct = totalLimit > 0 ? Math.round((totalUsed / totalLimit) * 1000) / 10 : 0;
+  return (
+    <>
+      {totalDue === 0 && <span>Al corriente</span>}
+      {totalDue === 0 && <span> · </span>}
+      <span>Uso total {usagePct.toFixed(1)}%</span>
+    </>
   );
 }
 
@@ -44,7 +71,7 @@ function AccountsDistribution({ items }: { items: AccountWithMetrics[] }) {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="w-full min-h-[48px] sm:min-h-[40px] flex items-center justify-between gap-3 rounded-lg text-left text-xs font-medium text-muted-foreground hover:text-foreground transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="w-full min-h-[48px] sm:min-h-[40px] flex items-center justify-between gap-3 rounded-lg text-left text-xs font-medium text-muted-foreground hover:text-foreground transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span className="inline-flex items-center gap-2">
           <PieChart className="size-4" strokeWidth={1.75} aria-hidden="true" />
@@ -52,7 +79,7 @@ function AccountsDistribution({ items }: { items: AccountWithMetrics[] }) {
         </span>
         <ChevronDown
           className={cn(
-            "size-4 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            "size-4 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
             open && "rotate-180",
           )}
           strokeWidth={1.75}
@@ -86,29 +113,45 @@ function AccountsDistribution({ items }: { items: AccountWithMetrics[] }) {
 
 export const AccountsSummaryStrip = memo(function AccountsSummaryStrip({
   items,
-  totalLiquidity,
+  availableLiquidity,
   totalCash,
-  totalBank,
-  cashPct,
-  bankPct,
+  totalDebit,
+  totalInvestments,
+  estimatedMonthlyYield,
+  totalCreditDueNow,
+  totalCreditUsed,
+  totalCreditLimit,
+  creditCardCount,
+  investmentCount,
 }: AccountsSummaryStripProps) {
+  const investmentHint =
+    investmentCount > 0
+      ? `+${fmt2(estimatedMonthlyYield)}/mes estimados`
+      : "Sin inversiones aún";
   return (
     <section aria-label="Resumen de cuentas" className="border-y border-border-subtle">
       <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border-subtle">
         <MetricBlock
-          label="Liquidez total"
-          value={fmt(totalLiquidity)}
-          hint={`${items.length} ${items.length === 1 ? "cuenta registrada" : "cuentas registradas"}`}
+          label="Disponible para usar"
+          value={fmt(availableLiquidity)}
+          hint={`Efectivo ${fmt(totalCash)} · Débito ${fmt(totalDebit)}`}
         />
         <MetricBlock
-          label="Efectivo"
-          value={fmt(totalCash)}
-          hint={`${cashPct.toFixed(1)}% del saldo total`}
+          label="En inversiones"
+          value={fmt(totalInvestments)}
+          hint={investmentHint}
         />
         <MetricBlock
-          label="Cuentas bancarias"
-          value={fmt(totalBank)}
-          hint={`${bankPct.toFixed(1)}% del saldo total`}
+          label="Por pagar en tarjetas"
+          value={fmt(totalCreditDueNow)}
+          hint={
+            <CreditDueHint
+              totalDue={totalCreditDueNow}
+              totalUsed={totalCreditUsed}
+              totalLimit={totalCreditLimit}
+              creditCardCount={creditCardCount}
+            />
+          }
         />
       </div>
       <AccountsDistribution items={items} />
