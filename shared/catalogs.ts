@@ -131,6 +131,7 @@ export const DEFAULT_CATEGORY_EMOJI: Record<string, string> = {
   "Ahorro e Inversión": "🏦",
   Deudas: "🤝",
   Regalos: "🎁",
+  Rendimientos: "📈",
   Otros: "✨",
 };
 
@@ -149,6 +150,7 @@ export const DEFAULT_CATEGORY_ICON: Record<string, AppIconId> = {
   "Ahorro e Inversión": "bank",
   Deudas: "handshake",
   Regalos: "gift",
+  Rendimientos: "trend_up",
   Otros: "sparkles",
 };
 

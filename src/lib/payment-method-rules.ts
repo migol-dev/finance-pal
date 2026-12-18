@@ -12,6 +12,8 @@ export function allowedMethodsForAccount(
 ): PaymentMethod[] {
   if (!account) return ["cash", "card", "transfer", "other"];
   if (account.type === "cash") return ["cash"];
+  if (account.type === "credit_card") return ["card"];
+  if (account.type === "investment") return ["transfer"];
   if (account.type === "bank") return ["card", "transfer"];
   return ["card", "transfer", "other"];
 }
@@ -104,8 +106,21 @@ export function getEligibleAccountsForMethod(
   paymentMethod: PaymentMethod
 ): Account[] {
   if (type === "transfer") return accounts;
+  if (type === "saving") {
+    return accounts.filter((a) => a.type !== "credit_card");
+  }
   if (paymentMethod === "cash") {
     return accounts.filter((a) => a.type === "cash");
+  }
+  if (paymentMethod === "card") {
+    return accounts.filter(
+      (a) => a.type === "bank" || a.type === "credit_card" || a.type === "other"
+    );
+  }
+  if (paymentMethod === "transfer") {
+    return accounts.filter(
+      (a) => a.type === "bank" || a.type === "investment" || a.type === "other"
+    );
   }
   return accounts.filter((a) => a.type !== "cash");
 }
@@ -165,6 +180,12 @@ export function validateTransferAccounts(
   }
   if (from.id === to.id) {
     return { valid: false, error: "La cuenta origen y destino no pueden ser la misma" };
+  }
+  if (from.type === "credit_card") {
+    return {
+      valid: false,
+      error: "No puedes transferir saldo desde una tarjeta de crédito; usa Gasto para compras.",
+    };
   }
   return { valid: true, from, to };
 }

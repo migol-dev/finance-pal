@@ -15,7 +15,33 @@ export type Frequency =
 export type Priority = "low" | "medium" | "high";
 export type PaymentMethod = "cash" | "transfer" | "card" | "other";
 
-export type AccountType = "bank" | "cash" | "other";
+export type AccountType = "bank" | "cash" | "credit_card" | "investment" | "other";
+
+export interface CreditCardMeta {
+  creditLimit: number; // > 0, <= 1e12
+  cutDay: number;      // entero 1..31
+  dueDay: number;      // entero 1..31 (si dueDay <= cutDay vence el mes siguiente al corte)
+  last4?: string;      // opcional, estrictamente /^\d{4}$/
+}
+
+export type InvestmentLiquidity = "instant" | "term";
+export type InvestmentCompounding = "daily" | "monthly" | "at_maturity";
+
+export interface InvestmentMeta {
+  annualRatePct: number;              // 0..100 (ej. 12.5)
+  liquidity: InvestmentLiquidity;
+  compounding: InvestmentCompounding;
+  maturityDate?: string;              // YYYY-MM-DD opcional si liquidity === "term"
+  lastYieldCreditedAt?: string;       // ISO timestamp opcional
+}
+
+export interface InstallmentMeta {
+  months: number;                     // entero 2..60
+  totalAmount: number;                // monto total original de la compra (> 0)
+  alreadyPaidCount?: number;          // entero 0..(months - 1), default 0
+  firstBillingMonth: string;          // "YYYY-MM" del primer corte donde cae la cuota 1 (o la siguiente cuota pendiente)
+  settledEarlyAt?: string;            // ISO date YYYY-MM-DD opcional al liquidar anticipadamente
+}
 
 export interface Denomination {
   value: number;
@@ -35,6 +61,8 @@ export interface Account {
   clabe?: string;       // 18-digit CLABE interbancaria
   bank?: string;        // Bank name / institución
   holderName?: string;  // Titular de la cuenta
+  creditCard?: CreditCardMeta;
+  investment?: InvestmentMeta;
 }
 
 /** Visual identity: typed SVG icon, legacy emoji, or image (dataURL or HTTPS URL) */
@@ -79,6 +107,8 @@ export interface Transaction {
   externalPayee?: { clabe?: string; bank?: string; name?: string };
   // Optional receipt image as data URL or filesystem path
   receipt?: string;
+  installments?: InstallmentMeta;
+  isYield?: boolean;
 }
 
 export interface GoalFolder {
@@ -216,6 +246,8 @@ export interface NotificationPreferences {
   vibrationEnabled: boolean;
   hideAmountsInNotifications: boolean;
   budgetAlertsEnabled?: boolean;
+  creditCardReminders?: boolean;
+  creditCardUpcomingDays?: number[];         // default [5, 2, 0]
 }
 
 export interface AppSettings {

@@ -150,6 +150,8 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
   vibrationEnabled: true,
   hideAmountsInNotifications: true,
   budgetAlertsEnabled: true,
+  creditCardReminders: true,
+  creditCardUpcomingDays: [5, 2, 0],
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
