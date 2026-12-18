@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { AppError, ErrorCodes } from '@/lib/app-error';
-import type { Account } from '@/lib/finance';
+import type { Account, CreditCardMeta, InvestmentMeta } from '@/lib/finance';
 
 // Capa de acceso a datos para cuentas. Funciones puras contra Supabase SDK.
 // NO importar React, NO importar hooks, NO importar Zustand.
@@ -16,6 +16,8 @@ export interface AccountRow {
   clabe: string | null;
   bank: string | null;
   holder_name: string | null;
+  credit_card_meta: CreditCardMeta | null;
+  investment_meta: InvestmentMeta | null;
   user_id?: string;
   created_at?: string;
 }
@@ -32,12 +34,14 @@ export interface AccountInsertPayload {
   clabe: string | undefined;
   bank: string | undefined;
   holder_name: string | undefined;
+  credit_card_meta: CreditCardMeta | null;
+  investment_meta: InvestmentMeta | null;
 }
 
 export type AccountUpdatePayload = Partial<Omit<AccountInsertPayload, 'id' | 'user_id'>>;
 
 const ACCOUNT_COLS =
-  'id, name, type, initial_balance, currency, denominations, clabe, bank, holder_name, created_at';
+  'id, name, type, initial_balance, currency, denominations, clabe, bank, holder_name, credit_card_meta, investment_meta, created_at';
 
 export function mapAccountFromDb(row: AccountRow): Account {
   return {
@@ -50,6 +54,8 @@ export function mapAccountFromDb(row: AccountRow): Account {
     clabe: row.clabe ?? undefined,
     bank: row.bank ?? undefined,
     holderName: row.holder_name ?? undefined,
+    creditCard: row.credit_card_meta ?? undefined,
+    investment: row.investment_meta ?? undefined,
   };
 }
 
@@ -65,6 +71,8 @@ function toInsertPayload(userId: string, account: Account): AccountInsertPayload
     clabe: account.clabe,
     bank: account.bank,
     holder_name: account.holderName,
+    credit_card_meta: account.creditCard ?? null,
+    investment_meta: account.investment ?? null,
   };
 }
 
@@ -78,6 +86,8 @@ function toUpdatePayload(patch: Partial<Account>): AccountUpdatePayload {
   if ('clabe' in patch) payload.clabe = patch.clabe;
   if ('bank' in patch) payload.bank = patch.bank;
   if ('holderName' in patch) payload.holder_name = patch.holderName;
+  if ('creditCard' in patch) payload.credit_card_meta = patch.creditCard ?? null;
+  if ('investment' in patch) payload.investment_meta = patch.investment ?? null;
   return payload;
 }
 

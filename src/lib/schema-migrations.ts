@@ -8,7 +8,8 @@
  * v4 - Added goalFolders, folderId on goals, receipt on debt_payments
  * v5 - Added encrypted storage, audit logging, MFA support
  * v6 - Removed legacy uiVersion preference (V2-only UI)
- * v7 - Current: added monthly category budgets
+ * v7 - Added monthly category budgets
+ * v8 - Added credit card metadata, MSI installments and investment metadata
  */
 import { 
   Currency, 
@@ -16,9 +17,9 @@ import {
   DEFAULT_NOTIFICATION_PREFS,
   DEFAULT_ACCESSIBILITY_SETTINGS
 } from '@/lib/finance';
-import { sanitizeNotificationPrefs } from '@/lib/sanitizers';
+import { sanitizeNotificationPrefs, sanitizeCreditCardMeta, sanitizeInvestmentMeta, sanitizeInstallmentMeta } from '@/lib/sanitizers';
 
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 interface MigrationContext {
   userId?: string;
@@ -162,6 +163,50 @@ const migrations: Record<number, (data: any, ctx: MigrationContext) => Promise<a
       ...data,
       budgets: Array.isArray(data.budgets) ? data.budgets : [],
       _meta: { ...data._meta, schemaVersion: 7 },
+    };
+  },
+
+  // v7 -> v8: Credit card / investment metadata, MSI installments and credit alert defaults
+  7: async (data) => {
+    const accounts = (Array.isArray(data.accounts) ? data.accounts : []).map((a: any) => {
+      const next = { ...a };
+      if ("creditCard" in next) {
+        const creditCard = sanitizeCreditCardMeta(next.creditCard);
+        if (creditCard) next.creditCard = creditCard;
+        else delete next.creditCard;
+      }
+      if ("investment" in next) {
+        const investment = sanitizeInvestmentMeta(next.investment);
+        if (investment) next.investment = investment;
+        else delete next.investment;
+      }
+      return next;
+    });
+    const transactions = (Array.isArray(data.transactions) ? data.transactions : []).map((t: any) => {
+      const next = { ...t };
+      if ("installments" in next) {
+        const installments = sanitizeInstallmentMeta(next.installments);
+        if (installments) next.installments = installments;
+        else delete next.installments;
+      }
+      if ("isYield" in next) next.isYield = next.isYield === true;
+      return next;
+    });
+    const notifications = sanitizeNotificationPrefs(data.appSettings?.notifications);
+    return {
+      ...data,
+      accounts,
+      transactions,
+      appSettings: {
+        ...getDefaultAppSettings(),
+        ...(data.appSettings ?? {}),
+        notifications: {
+          ...notifications,
+          creditCardReminders: notifications.creditCardReminders ?? true,
+          creditCardUpcomingDays: notifications.creditCardUpcomingDays ?? [5, 2, 0],
+        },
+      },
+      _meta: { ...data._meta, schemaVersion: 8 },
     };
   },
 };
@@ -312,6 +357,8 @@ export function sanitizeMigratedData(data: any): any {
     ...t,
     receipt: t.receipt,
     paymentMethod: t.paymentMethod ?? t.payment_method ?? 'cash',
+    installments: sanitizeInstallmentMeta(t.installments),
+    isYield: typeof t.isYield === 'boolean' ? t.isYield : undefined,
   }));
 
   sanitized.accounts = sanitized.accounts.map((a: any) => ({
@@ -319,6 +366,8 @@ export function sanitizeMigratedData(data: any): any {
     initialBalance: typeof a.initialBalance === 'number' ? a.initialBalance : 
                     typeof a.initial_balance === 'number' ? a.initial_balance : 0,
     denominations: Array.isArray(a.denominations) ? a.denominations : [],
+    creditCard: sanitizeCreditCardMeta(a.creditCard),
+    investment: sanitizeInvestmentMeta(a.investment),
   }));
 
   return sanitized;

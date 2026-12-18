@@ -103,10 +103,36 @@ const optionalIconSchema = importIconRefSchema.optional().catch(undefined);
 const paymentMethodEnum = z.enum(["cash", "transfer", "card", "other"]);
 const currencyEnum = z.enum(["MXN", "USD", "EUR", "COP", "ARS", "CLP", "PEN", "BRL"]);
 
+export const creditCardMetaSchema = z.object({
+  creditLimit: positiveAmountSchema,
+  cutDay: z.number().int().min(1).max(31),
+  dueDay: z.number().int().min(1).max(31),
+  last4: z.string().regex(/^\d{4}$/).optional(),
+}).strict();
+
+export const investmentMetaSchema = z.object({
+  annualRatePct: z.number().finite().min(0).max(100),
+  liquidity: z.enum(["instant", "term"]),
+  compounding: z.enum(["daily", "monthly", "at_maturity"]),
+  maturityDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  lastYieldCreditedAt: importDateSchema.optional(),
+}).strict();
+
+export const installmentMetaSchema = z.object({
+  months: z.number().int().min(2).max(60),
+  totalAmount: positiveAmountSchema,
+  alreadyPaidCount: z.number().int().min(0).max(59).optional(),
+  firstBillingMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  settledEarlyAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+}).strict().refine(
+  (v) => (v.alreadyPaidCount ?? 0) < v.months,
+  { message: "alreadyPaidCount must be lower than months", path: ["alreadyPaidCount"] }
+);
+
 export const importAccountSchema = z.object({
   id: uuidOrGeneratedSchema,
   name: z.string().trim().min(1).max(100),
-  type: z.enum(["bank", "cash", "other"]).default("bank"),
+  type: z.enum(["bank", "cash", "credit_card", "investment", "other"]).default("bank"),
   initialBalance: z.number().finite().min(-1e12).max(1e12).optional().default(0),
   currency: currencyEnum.optional().catch(undefined),
   denominations: z
@@ -122,7 +148,9 @@ export const importAccountSchema = z.object({
   clabe: z.string().max(32).optional(),
   bank: z.string().max(100).optional(),
   holderName: z.string().max(100).optional(),
-});
+  creditCard: creditCardMetaSchema.optional(),
+  investment: investmentMetaSchema.optional(),
+}).strict();
 
 function isSafeImportReceiptRef(value: string): boolean {
   const trimmed = value.trim();
@@ -158,7 +186,9 @@ export const importTransactionSchema = z.object({
     .refine(isSafeImportReceiptRef, "Comprobante inválido")
     .optional()
     .catch(undefined),
-});
+  installments: installmentMetaSchema.optional(),
+  isYield: z.boolean().optional(),
+}).strict();
 
 export const importFixedItemSchema = z.object({
   id: uuidOrGeneratedSchema,

@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { AppError, ErrorCodes } from '@/lib/app-error';
-import type { Transaction } from '@/lib/finance';
+import type { InstallmentMeta, Transaction } from '@/lib/finance';
 
 // Capa de acceso a datos para transacciones. Funciones puras contra Supabase SDK.
 // NO importar React, NO importar hooks, NO importar Zustand.
@@ -20,6 +20,8 @@ export interface TransactionRow {
   transfer_to_account_id: string | null;
   external_payee: Transaction['externalPayee'] | null;
   receipt: string | null;
+  installments: InstallmentMeta | null;
+  is_yield: boolean | null;
   user_id?: string;
   created_at?: string;
 }
@@ -40,12 +42,14 @@ export interface TransactionInsertPayload {
   transfer_to_account_id: string | undefined;
   external_payee: Transaction['externalPayee'] | undefined;
   receipt: string | undefined;
+  installments: InstallmentMeta | null;
+  is_yield: boolean | null;
 }
 
 export type TransactionUpdatePayload = Partial<Omit<TransactionInsertPayload, 'id' | 'user_id'>>;
 
 const TX_COLS =
-  'id, type, category, concept, amount, date, note, icon, payment_method, fixed_id, account_id, transfer_to_account_id, external_payee, receipt';
+  'id, type, category, concept, amount, date, note, icon, payment_method, fixed_id, account_id, transfer_to_account_id, external_payee, receipt, installments, is_yield';
 
 export function mapTransactionFromDb(row: TransactionRow): Transaction {
   return {
@@ -63,6 +67,8 @@ export function mapTransactionFromDb(row: TransactionRow): Transaction {
     transferToAccountId: row.transfer_to_account_id ?? undefined,
     externalPayee: row.external_payee ?? undefined,
     receipt: row.receipt ?? undefined,
+    installments: row.installments ?? undefined,
+    isYield: row.is_yield ?? undefined,
   };
 }
 
@@ -83,6 +89,8 @@ function toInsertPayload(userId: string, tx: Transaction): TransactionInsertPayl
     transfer_to_account_id: tx.transferToAccountId,
     external_payee: tx.externalPayee,
     receipt: tx.receipt,
+    installments: tx.installments ?? null,
+    is_yield: tx.isYield ?? false,
   };
 }
 
@@ -101,6 +109,8 @@ function toUpdatePayload(patch: Partial<Transaction>): TransactionUpdatePayload 
   if ('transferToAccountId' in patch) payload.transfer_to_account_id = patch.transferToAccountId;
   if ('externalPayee' in patch) payload.external_payee = patch.externalPayee;
   if ('receipt' in patch) payload.receipt = patch.receipt;
+  if ('installments' in patch) payload.installments = patch.installments ?? null;
+  if ('isYield' in patch) payload.is_yield = patch.isYield ?? false;
   return payload;
 }
 

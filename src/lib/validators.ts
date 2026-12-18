@@ -48,7 +48,33 @@ export const frequencySchema = z.enum([
   'biannual',
 ]) satisfies z.ZodEnum<{ [K in Frequency]: K }>;
 const prioritySchema = z.enum(['low', 'medium', 'high']) satisfies z.ZodEnum<{ [K in Priority]: K }>;
-const accountTypeSchema = z.enum(['bank', 'cash', 'other']) satisfies z.ZodEnum<{ [K in AccountType]: K }>;
+const accountTypeSchema = z.enum(['bank', 'cash', 'credit_card', 'investment', 'other']) satisfies z.ZodEnum<{ [K in AccountType]: K }>;
+
+export const creditCardMetaSchema = z.object({
+  creditLimit: z.number().finite().positive().max(1e12),
+  cutDay: z.number().int().min(1).max(31),
+  dueDay: z.number().int().min(1).max(31),
+  last4: z.string().regex(/^\d{4}$/, 'Last4 must be exactly 4 digits').optional(),
+}).strict();
+
+export const investmentMetaSchema = z.object({
+  annualRatePct: z.number().finite().min(0).max(100),
+  liquidity: z.enum(['instant', 'term']),
+  compounding: z.enum(['daily', 'monthly', 'at_maturity']),
+  maturityDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format').optional(),
+  lastYieldCreditedAt: z.string().datetime({ offset: true }).or(z.string().date()).optional(),
+}).strict();
+
+export const installmentMetaSchema = z.object({
+  months: z.number().int().min(2).max(60),
+  totalAmount: z.number().finite().positive().max(1e12),
+  alreadyPaidCount: z.number().int().min(0).max(59).optional(),
+  firstBillingMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  settledEarlyAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format').optional(),
+}).strict().refine(
+  (v) => (v.alreadyPaidCount ?? 0) < v.months,
+  { message: 'alreadyPaidCount must be lower than months', path: ['alreadyPaidCount'] }
+);
 const transactionTypeSchema = z.enum(['income', 'expense', 'saving', 'transfer']);
 const changeActionSchema = z.enum(['create', 'update', 'delete']) satisfies z.ZodEnum<{ [K in ChangeAction]: K }>;
 const changeEntitySchema = z.enum(['transaction', 'fixed', 'goal', 'debt', 'budget']) satisfies z.ZodEnum<{ [K in ChangeEntity]: K }>;
@@ -65,6 +91,8 @@ export const accountSchema = z.object({
   clabe: z.string().regex(/^\d{18}$/, 'CLABE must be 18 digits').optional(),
   bank: z.string().max(100).optional(),
   holderName: z.string().max(100).optional(),
+  creditCard: creditCardMetaSchema.optional(),
+  investment: investmentMetaSchema.optional(),
 }).strict();
 
 export const transactionSchema = z.object({
@@ -86,6 +114,8 @@ export const transactionSchema = z.object({
     name: z.string().max(100).optional(),
   }).strict().optional(),
   receipt: z.string().max(10000000).optional(),
+  installments: installmentMetaSchema.optional(),
+  isYield: z.boolean().optional(),
 }).strict();
 
 export const fixedItemSchema = z.object({
@@ -252,6 +282,8 @@ export const notificationPreferencesSchema: z.ZodType<NotificationPreferences> =
   vibrationEnabled: z.boolean(),
   hideAmountsInNotifications: z.boolean(),
   budgetAlertsEnabled: z.boolean().optional(),
+  creditCardReminders: z.boolean().optional(),
+  creditCardUpcomingDays: z.array(z.number().int().min(0).max(30)).max(20).optional(),
 }).strict();
 
 export const budgetSchema = z.object({
