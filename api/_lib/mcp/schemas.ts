@@ -28,9 +28,9 @@ const currencySchema = z
   .enum(['MXN', 'USD', 'EUR', 'COP', 'ARS', 'CLP', 'PEN', 'BRL'])
   .describe('Moneda ISO 4217 soportada por Finance Pal.');
 
-const accountTypeSchema = z
-  .enum(['bank', 'cash', 'other'])
-  .describe('Tipo de cuenta: bank (banco), cash (efectivo) u other.');
+export const accountTypeSchema = z
+  .enum(['bank', 'cash', 'credit_card', 'investment', 'other'])
+  .describe('Tipo de cuenta: bank, cash, credit_card, investment u other.');
 
 const paymentMethodSchema = z
   .enum(['cash', 'transfer', 'card', 'other'])
@@ -140,6 +140,82 @@ const denominationsSchema = z
   .max(50)
   .describe('Desglose de billetes y monedas. Solo para cuentas type="cash".');
 
+export const creditCardMetaSchema = z
+  .object({
+    creditLimit: z
+      .number()
+      .finite()
+      .positive()
+      .max(1_000_000_000_000)
+      .describe('Límite de crédito de la tarjeta (mayor a 0).'),
+    cutDay: z.number().int().min(1).max(31).describe('Día de corte (1-31).'),
+    dueDay: z.number().int().min(1).max(31).describe('Día límite de pago (1-31).'),
+    last4: z
+      .string()
+      .regex(/^\d{4}$/, 'last4 debe contener exactamente 4 dígitos.')
+      .optional()
+      .describe('Últimos 4 dígitos de la tarjeta (nunca PAN completo).'),
+  })
+  .strict()
+  .describe('Metadatos de tarjeta de crédito. Prohibido PAN/CVV o datos sensibles.');
+
+export const investmentMetaSchema = z
+  .object({
+    annualRatePct: z
+      .number()
+      .finite()
+      .min(0)
+      .max(100)
+      .describe('Tasa anual porcentual (0-100).'),
+    liquidity: z.enum(['instant', 'term']).describe('Disponibilidad: instant o term.'),
+    compounding: z
+      .enum(['daily', 'monthly', 'at_maturity'])
+      .describe('Capitalización: daily, monthly o at_maturity.'),
+    maturityDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'maturityDate debe tener formato YYYY-MM-DD.')
+      .optional()
+      .describe('Fecha de vencimiento opcional (YYYY-MM-DD).'),
+    lastYieldCreditedAt: isoDateTimeString
+      .optional()
+      .describe('Última fecha ISO de rendimiento acreditado.'),
+  })
+  .strict()
+  .describe('Metadatos de cuenta de inversión (tasa, liquidez y capitalización).');
+
+export const installmentMetaSchema = z
+  .object({
+    months: z.number().int().min(2).max(60).describe('Número de meses del plan MSI (2-60).'),
+    totalAmount: z
+      .number()
+      .finite()
+      .positive()
+      .max(1_000_000_000_000)
+      .describe('Monto total original de la compra.'),
+    alreadyPaidCount: z
+      .number()
+      .int()
+      .min(0)
+      .max(59)
+      .optional()
+      .describe('Cuotas ya pagadas antes del primer corte registrado.'),
+    firstBillingMonth: z
+      .string()
+      .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'firstBillingMonth debe tener formato YYYY-MM.')
+      .describe('Primer mes de cobro de la cuota (YYYY-MM).'),
+    settledEarlyAt: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'settledEarlyAt debe tener formato YYYY-MM-DD.')
+      .optional()
+      .describe('Fecha opcional de liquidación anticipada (YYYY-MM-DD).'),
+  })
+  .strict()
+  .refine((value) => (value.alreadyPaidCount ?? 0) < value.months, {
+    message: 'alreadyPaidCount debe ser menor que months.',
+    path: ['alreadyPaidCount'],
+  })
+  .describe('Plan de meses sin intereses (MSI).');
+
 function assertExternalPayeeRequiresTransfer(
   data: { external_payee?: unknown; payment_method?: string },
   ctx: z.RefinementCtx,
@@ -155,7 +231,7 @@ function assertExternalPayeeRequiresTransfer(
 
 function assertCashMetadata(
   data: {
-    type?: 'bank' | 'cash' | 'other';
+    type?: string;
     bank?: string | null;
     clabe?: string | null;
     holder_name?: string | null;
@@ -184,6 +260,40 @@ function assertCashMetadata(
         path: ['holder_name'],
       });
     }
+  }
+}
+
+function assertAccountMetadataTypes(
+  data: {
+    type?: string;
+    credit_card_meta?: unknown;
+    investment_meta?: unknown;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (
+    data.credit_card_meta !== undefined &&
+    data.credit_card_meta !== null &&
+    data.type !== undefined &&
+    data.type !== 'credit_card'
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'credit_card_meta solo se permite en cuentas type="credit_card".',
+      path: ['credit_card_meta'],
+    });
+  }
+  if (
+    data.investment_meta !== undefined &&
+    data.investment_meta !== null &&
+    data.type !== undefined &&
+    data.type !== 'investment'
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'investment_meta solo se permite en cuentas type="investment".',
+      path: ['investment_meta'],
+    });
   }
 }
 
@@ -268,10 +378,17 @@ export const createAccountSchema = z
       .optional()
       .describe('Titular de la cuenta (solo type="bank").'),
     denominations: denominationsSchema.optional(),
+    credit_card_meta: creditCardMetaSchema
+      .optional()
+      .describe('Metadatos de tarjeta (solo type="credit_card").'),
+    investment_meta: investmentMetaSchema
+      .optional()
+      .describe('Metadatos de inversión (solo type="investment").'),
   })
   .strict()
   .superRefine((data, ctx) => {
     assertCashMetadata(data, ctx);
+    assertAccountMetadataTypes(data, ctx);
     if (data.type !== 'cash' && data.denominations !== undefined) {
       ctx.addIssue({
         code: 'custom',
@@ -293,10 +410,19 @@ export const updateAccountSchema = z
     clabe: accountClabeSchema.nullable().optional().describe('null limpia la CLABE.'),
     holder_name: z.string().trim().min(1).max(100).nullable().optional().describe('null limpia el titular.'),
     denominations: denominationsSchema.nullable().optional().describe('null limpia el desglose de efectivo.'),
+    credit_card_meta: creditCardMetaSchema
+      .nullable()
+      .optional()
+      .describe('Metadatos de tarjeta (solo type="credit_card"); null los limpia.'),
+    investment_meta: investmentMetaSchema
+      .nullable()
+      .optional()
+      .describe('Metadatos de inversión (solo type="investment"); null los limpia.'),
   })
   .strict()
   .superRefine((data, ctx) => {
     assertCashMetadata(data, ctx);
+    assertAccountMetadataTypes(data, ctx);
   });
 
 export const createTransactionSchema = z
@@ -315,9 +441,20 @@ export const createTransactionSchema = z
     note: z.string().trim().max(500).nullable().optional().describe('Nota adicional opcional.'),
     icon: iconRefSchema.optional(),
     external_payee: externalPayeeSchema.optional().nullable(),
+    installments: installmentMetaSchema
+      .optional()
+      .describe('Plan MSI (solo type="expense").'),
+    is_yield: z.boolean().optional().describe('Marca el movimiento como rendimiento de inversión.'),
   })
   .strict()
   .superRefine((data, ctx) => {
+    if (data.installments !== undefined && data.type !== 'expense') {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'installments solo se permite en movimientos type="expense".',
+        path: ['installments'],
+      });
+    }
     if (data.type === 'transfer' && data.external_payee) {
       ctx.addIssue({
         code: 'custom',
@@ -343,9 +480,26 @@ export const updateTransactionSchema = z
     transfer_to_account_id: uuidString.optional(),
     icon: iconRefSchema.nullable().optional().describe('null limpia el icono.'),
     external_payee: externalPayeeSchema.nullable().optional().describe('null limpia el destinatario externo.'),
+    installments: installmentMetaSchema
+      .nullable()
+      .optional()
+      .describe('Plan MSI (solo type="expense"); null limpia el plan.'),
+    is_yield: z.boolean().optional().describe('Marca el movimiento como rendimiento de inversión.'),
   })
   .strict()
   .superRefine((data, ctx) => {
+    if (
+      data.installments !== undefined &&
+      data.installments !== null &&
+      data.type !== undefined &&
+      data.type !== 'expense'
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'installments solo se permite en movimientos type="expense".',
+        path: ['installments'],
+      });
+    }
     if (data.type === 'transfer' && data.external_payee) {
       ctx.addIssue({
         code: 'custom',

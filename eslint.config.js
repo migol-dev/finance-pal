@@ -73,6 +73,8 @@ export default tseslint.config(
   {
     files: [
       "src/lib/budgets/**/*.{ts,tsx}",
+      "src/lib/credit/**/*.{ts,tsx}",
+      "src/lib/investments/**/*.{ts,tsx}",
       "src/lib/export/**/*.{ts,tsx}",
       "src/lib/import/**/*.{ts,tsx}",
       "src/components/presupuestos/**/*.{ts,tsx}",

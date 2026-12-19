@@ -14,6 +14,8 @@ import {
   PaymentMethod,
   Transaction,
   isFixedActiveInMonth,
+  fromCents,
+  getEffectiveExpenseCentsForMonth,
   isIOweDebt,
   monthlyAmount,
   parseDateLocal,
@@ -26,6 +28,14 @@ import type {
   MonthRow,
   TopConceptRow,
 } from "../types";
+
+function effectiveYearExpense(tx: Transaction, year: number): number {
+  let cents = 0;
+  for (let month = 0; month < 12; month += 1) {
+    cents += getEffectiveExpenseCentsForMonth(tx, year, month);
+  }
+  return fromCents(cents);
+}
 
 export function useAnualData() {
   const {
@@ -63,15 +73,18 @@ export function useAnualData() {
         }
 
         for (const t of transactions) {
-          const d = parseDateLocal(t.date);
-          if (d.getMonth() !== idx || d.getFullYear() !== year) continue;
           const isInternalTransfer =
             t.type === "transfer" ||
             (t.transferToAccountId && accounts.some((a) => a.id === t.transferToAccountId));
           if (isInternalTransfer) continue;
+          if (t.type === "expense") {
+            expense += fromCents(getEffectiveExpenseCentsForMonth(t, year, idx));
+            continue;
+          }
+          const d = parseDateLocal(t.date);
+          if (d.getMonth() !== idx || d.getFullYear() !== year) continue;
           if (t.type === "income") income += t.amount;
           else if (t.type === "saving") saving += t.amount;
-          else expense += t.amount;
         }
 
         for (const dt of debts) {
@@ -184,14 +197,15 @@ export function useAnualData() {
       });
 
     transactions
-      .filter((t) => t.type === "expense" && parseDateLocal(t.date).getFullYear() === activeYear)
+      .filter((t) => t.type === "expense")
       .forEach((t) => {
         if (
           t.type === "transfer" ||
           (t.transferToAccountId && accounts.some((a) => a.id === t.transferToAccountId))
         )
           return;
-        map[t.category] = (map[t.category] || 0) + t.amount;
+        const amount = effectiveYearExpense(t, activeYear);
+        if (amount > 0) map[t.category] = (map[t.category] || 0) + amount;
       });
 
     return Object.entries(map)
@@ -202,16 +216,18 @@ export function useAnualData() {
   const topConcepts = useMemo<TopConceptRow[]>(() => {
     const map: Record<string, { amount: number; count: number; sample: Transaction }> = {};
     transactions
-      .filter((t) => t.type === "expense" && parseDateLocal(t.date).getFullYear() === activeYear)
+      .filter((t) => t.type === "expense")
       .forEach((t) => {
         if (
           t.type === "transfer" ||
           (t.transferToAccountId && accounts.some((a) => a.id === t.transferToAccountId))
         )
           return;
+        const amount = effectiveYearExpense(t, activeYear);
+        if (amount <= 0) return;
         const k = t.concept.trim();
         if (!map[k]) map[k] = { amount: 0, count: 0, sample: t };
-        map[k].amount += t.amount;
+        map[k].amount += amount;
         map[k].count += 1;
       });
 
@@ -224,7 +240,7 @@ export function useAnualData() {
   const byMethod = useMemo<MethodBreakdownRow[]>(() => {
     const map: Record<PaymentMethod, number> = { cash: 0, transfer: 0, card: 0, other: 0 };
     transactions
-      .filter((t) => t.type === "expense" && parseDateLocal(t.date).getFullYear() === activeYear)
+      .filter((t) => t.type === "expense")
       .forEach((t) => {
         if (
           t.paymentMethod &&
@@ -233,7 +249,7 @@ export function useAnualData() {
             (t.transferToAccountId && accounts.some((a) => a.id === t.transferToAccountId))
           )
         ) {
-          map[t.paymentMethod] += t.amount;
+          map[t.paymentMethod] += effectiveYearExpense(t, activeYear);
         }
       });
 

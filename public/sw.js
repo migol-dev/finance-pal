@@ -1,4 +1,4 @@
-const CACHE_VERSION = "fp-v2.5.1";
+const CACHE_VERSION = "fp-v3.0.0";
 const APP_SHELL_URLS = [
   "/",
   "/manifest.json",

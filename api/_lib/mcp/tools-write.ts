@@ -176,7 +176,7 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
     {
       title: 'Crear Cuenta Financiera',
       description:
-        'Crea una cuenta bancaria, de efectivo u otra. Las cuentas type="bank" aceptan bank, clabe (18 dígitos) y holder_name; las cuentas cash aceptan denominations coherentes con initial_balance.',
+        'Crea una cuenta bancaria, de efectivo, tarjeta de crédito, inversión u otra. Las cuentas bank aceptan bank, clabe (18 dígitos) y holder_name; cash acepta denominations coherentes con initial_balance; credit_card acepta credit_card_meta y investment acepta investment_meta (sin PAN/CVV).',
       schema: createAccountSchema,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -198,6 +198,12 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           ...(args.clabe !== undefined ? { p_clabe: compactDigits(args.clabe) } : {}),
           ...(args.holder_name !== undefined ? { p_holder_name: args.holder_name } : {}),
           ...(args.denominations !== undefined ? { p_denominations: args.denominations } : {}),
+          ...(args.credit_card_meta !== undefined
+            ? { p_credit_card_meta: args.credit_card_meta }
+            : {}),
+          ...(args.investment_meta !== undefined
+            ? { p_investment_meta: args.investment_meta }
+            : {}),
         },
         summarize: (res) => ({ entity_type: 'account', entity_id: res.id }),
       }),
@@ -209,7 +215,7 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
     {
       title: 'Editar Cuenta Financiera',
       description:
-        'Actualiza una cuenta existente. Envía null en bank, clabe, holder_name o denominations para limpiarlos. No permite eliminar cuentas.',
+        'Actualiza una cuenta existente. Envía null en bank, clabe, holder_name, denominations, credit_card_meta o investment_meta para limpiarlos. No permite eliminar cuentas.',
       schema: updateAccountSchema,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -232,6 +238,8 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           ...clearable(compactDigits(args.clabe), 'p_clabe', 'p_clear_clabe'),
           ...clearable(args.holder_name, 'p_holder_name', 'p_clear_holder_name'),
           ...clearable(args.denominations, 'p_denominations', 'p_clear_denominations'),
+          ...clearable(args.credit_card_meta, 'p_credit_card_meta', 'p_clear_credit_card_meta'),
+          ...clearable(args.investment_meta, 'p_investment_meta', 'p_clear_investment_meta'),
         },
         summarize: () => ({ entity_type: 'account', entity_id: args.account_id }),
       }),
@@ -243,7 +251,7 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
     {
       title: 'Crear Movimiento',
       description:
-        'Registra un ingreso, gasto, ahorro o transferencia con icono y, para pagos externos, external_payee (solo payment_method="transfer"). Efectivo solo acepta "cash"; banco "card" o "transfer".',
+        'Registra un ingreso, gasto, ahorro o transferencia con icono y, para pagos externos, external_payee (solo payment_method="transfer"). Los gastos aceptan installments (plan MSI) e is_yield marca rendimientos de inversión. Efectivo solo acepta "cash"; banco "card" o "transfer".',
       schema: createTransactionSchema,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -268,6 +276,8 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           ...optional(args.note, 'p_note'),
           ...optional(args.icon, 'p_icon'),
           ...optional(normalizeExternalPayeeInput(args.external_payee), 'p_external_payee'),
+          ...optional(args.installments, 'p_installments'),
+          ...optional(args.is_yield, 'p_is_yield'),
         },
         summarize: (res) => ({ entity_type: 'transaction', entity_id: res.id, amount: args.amount }),
       }),
@@ -279,7 +289,7 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
     {
       title: 'Editar Movimiento',
       description:
-        'Actualiza cualquier campo editable de un movimiento manual: tipo, categoría, concepto, monto, fecha, nota, icono, método, cuentas y external_payee. Envía null para limpiar nota, icono o external_payee. Los movimientos programados son inmutables.',
+        'Actualiza cualquier campo editable de un movimiento manual: tipo, categoría, concepto, monto, fecha, nota, icono, método, cuentas, external_payee, installments e is_yield. Envía null para limpiar nota, icono, external_payee o installments. Los movimientos programados son inmutables.',
       schema: updateTransactionSchema,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -305,6 +315,8 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           ...optional(args.transfer_to_account_id, 'p_transfer_to_account_id'),
           ...clearable(normalizeExternalPayeeInput(args.external_payee), 'p_external_payee', 'p_clear_external_payee'),
           ...clearable(args.icon, 'p_icon', 'p_clear_icon'),
+          ...clearable(args.installments, 'p_installments', 'p_clear_installments'),
+          ...optional(args.is_yield, 'p_is_yield'),
         },
         summarize: () => ({ entity_type: 'transaction', entity_id: args.transaction_id }),
       }),
