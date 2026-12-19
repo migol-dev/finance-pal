@@ -7,6 +7,7 @@ export type NotificationType =
   | "fixed_item_due"
   | "budget_threshold_warning"
   | "budget_threshold_exceeded"
+  | "credit_card_due"
   | "new_login";
 
 export interface ScheduledNotification {

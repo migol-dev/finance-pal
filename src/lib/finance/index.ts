@@ -6,6 +6,8 @@ export * from "./categories";
 export * from "./transactions";
 export * from "./goals";
 export * from "./fixed-occurrences";
+export * from "../credit";
+export * from "../investments";
 export {
   type Budget,
   type BudgetPeriod,

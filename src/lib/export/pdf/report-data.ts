@@ -1,5 +1,13 @@
 import { computeAllBudgetProgress, type Budget, type BudgetStatus } from "@/lib/budgets";
-import { MONTHS, fmt, parseDateLocal, type Account, type Transaction } from "@/lib/finance";
+import {
+  MONTHS,
+  fmt,
+  fromCents,
+  getEffectiveExpenseCentsForMonth,
+  parseDateLocal,
+  type Account,
+  type Transaction,
+} from "@/lib/finance";
 import { formatIsoDate } from "../csv";
 import type { ExportPrivacyOptions } from "../transformers";
 
@@ -83,27 +91,38 @@ function formatMoney(amount: number, hideAmounts?: boolean): string {
 }
 
 function summarizeMonthTransactions(
-  monthTxs: Transaction[],
+  transactions: Transaction[],
+  year: number,
+  month: number,
   accountIds: Set<string>
 ): { income: number; expense: number; saving: number; byCat: Map<string, number> } {
   let income = 0;
-  let expense = 0;
+  let expenseCents = 0;
   let saving = 0;
-  const byCat = new Map<string, number>();
+  const byCatCents = new Map<string, number>();
 
-  for (const tx of monthTxs) {
+  for (const tx of transactions) {
     if (isInternalTransfer(tx, accountIds)) continue;
+    if (tx.type === "expense") {
+      const cents = getEffectiveExpenseCentsForMonth(tx, year, month);
+      if (cents > 0) {
+        expenseCents += cents;
+        byCatCents.set(tx.category, (byCatCents.get(tx.category) ?? 0) + cents);
+      }
+      continue;
+    }
+    const dt = parseDateLocal(tx.date);
+    if (Number.isNaN(dt.getTime()) || dt.getFullYear() !== year || dt.getMonth() !== month) continue;
     if (tx.type === "income") {
       if (tx.category !== "Meta") income += tx.amount;
       else saving -= tx.amount;
     } else if (tx.type === "saving") {
       saving += tx.amount;
-    } else {
-      expense += tx.amount;
-      byCat.set(tx.category, (byCat.get(tx.category) ?? 0) + tx.amount);
     }
   }
-  return { income, expense, saving, byCat };
+  const byCat = new Map<string, number>();
+  byCatCents.forEach((cents, category) => byCat.set(category, fromCents(cents)));
+  return { income, expense: fromCents(expenseCents), saving, byCat };
 }
 
 function buildCategoryRows(
@@ -176,7 +195,12 @@ export function buildMonthlyReportModel(options: MonthlyReportOptions): MonthlyR
     return !Number.isNaN(dt.getTime()) && dt.getFullYear() === options.year && dt.getMonth() === options.month;
   });
 
-  const { income, expense, saving, byCat } = summarizeMonthTransactions(monthTxs, accountIds);
+  const { income, expense, saving, byCat } = summarizeMonthTransactions(
+    options.transactions,
+    options.year,
+    options.month,
+    accountIds
+  );
   const net = income - expense - saving;
   const savingsRate = income > 0 ? Math.max(0, (saving / income) * 100) : 0;
 

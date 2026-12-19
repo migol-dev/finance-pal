@@ -2,13 +2,14 @@ import {
     FixedItem, Transaction, Goal, GoalFolder, Debt, DebtPayment,
     ChangeLogEntry, ChangeAction, ChangeEntity, IconRef,
     Account, Currency, UserProfile,
+    CreditCardMeta, InvestmentMeta, InstallmentMeta,
     NotificationPreferences, DEFAULT_NOTIFICATION_PREFS, NotificationRepeatFrequency
 } from "@/lib/finance";
 import { validationSchemas } from '@/lib/validators';
 import { CURRENT_SCHEMA_VERSION } from '@/lib/schema-migrations';
 import { isSafeImageSource, normalizeSafePurchaseUrl } from '@/lib/url-safety';
 
-export const SCHEMA_VERSION = CURRENT_SCHEMA_VERSION;
+export { CURRENT_SCHEMA_VERSION as SCHEMA_VERSION };
 
 /* ─────────────────────────────  Identificadores y Diff  ───────────────────────────── */
 
@@ -82,6 +83,9 @@ export function sanitizeAccountForExport(account: Account, opts: { excludeBankDe
         clabe: undefined,
         bank: undefined,
         holderName: undefined,
+        creditCard: account.creditCard
+            ? { ...account.creditCard, last4: undefined }
+            : undefined,
     };
 }
 
@@ -199,6 +203,63 @@ export function sanitizeTx(raw: unknown): Transaction | null {
             }
             : undefined,
         receipt: isStr(raw.receipt) ? raw.receipt : undefined,
+        installments: sanitizeInstallmentMeta(raw.installments),
+        isYield: isBool(raw.isYield) ? raw.isYield : undefined,
+    };
+}
+
+export function sanitizeCreditCardMeta(raw: unknown): CreditCardMeta | undefined {
+    if (!isObj(raw)) return undefined;
+    const creditLimit = raw.creditLimit;
+    const cutDay = raw.cutDay;
+    const dueDay = raw.dueDay;
+    if (!isNum(creditLimit) || creditLimit <= 0 || creditLimit > 1e12) return undefined;
+    if (!isNum(cutDay) || !Number.isInteger(cutDay) || cutDay < 1 || cutDay > 31) return undefined;
+    if (!isNum(dueDay) || !Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) return undefined;
+    const last4 = isStr(raw.last4) && /^\d{4}$/.test(raw.last4) ? raw.last4 : undefined;
+    return { creditLimit, cutDay, dueDay, last4 };
+}
+
+export function sanitizeInvestmentMeta(raw: unknown): InvestmentMeta | undefined {
+    if (!isObj(raw) || !isNum(raw.annualRatePct)) return undefined;
+    const annualRatePct = Math.min(100, Math.max(0, raw.annualRatePct));
+    const liquidity = raw.liquidity === "term" ? "term" : "instant";
+    const compounding = inSet(["daily", "monthly", "at_maturity"] as const, raw.compounding)
+        ? raw.compounding
+        : "daily";
+    const maturityDate =
+        liquidity === "term" && isStr(raw.maturityDate) && /^\d{4}-\d{2}-\d{2}$/.test(raw.maturityDate)
+            ? raw.maturityDate
+            : undefined;
+    const lastYieldCreditedAt =
+        isStr(raw.lastYieldCreditedAt) && !Number.isNaN(Date.parse(raw.lastYieldCreditedAt))
+            ? raw.lastYieldCreditedAt
+            : undefined;
+    return { annualRatePct, liquidity, compounding, maturityDate, lastYieldCreditedAt };
+}
+
+export function sanitizeInstallmentMeta(raw: unknown): InstallmentMeta | undefined {
+    if (!isObj(raw)) return undefined;
+    const months = raw.months;
+    const totalAmount = raw.totalAmount;
+    if (!isNum(months) || !Number.isInteger(months) || months < 2 || months > 60) return undefined;
+    if (!isNum(totalAmount) || totalAmount <= 0 || totalAmount > 1e12) return undefined;
+    if (!isStr(raw.firstBillingMonth) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(raw.firstBillingMonth)) return undefined;
+    const alreadyPaidCount =
+        isNum(raw.alreadyPaidCount) && Number.isInteger(raw.alreadyPaidCount) && raw.alreadyPaidCount >= 0
+            ? raw.alreadyPaidCount
+            : undefined;
+    if (alreadyPaidCount !== undefined && alreadyPaidCount >= months) return undefined;
+    const settledEarlyAt =
+        isStr(raw.settledEarlyAt) && /^\d{4}-\d{2}-\d{2}$/.test(raw.settledEarlyAt)
+            ? raw.settledEarlyAt
+            : undefined;
+    return {
+        months,
+        totalAmount,
+        alreadyPaidCount,
+        firstBillingMonth: raw.firstBillingMonth,
+        settledEarlyAt,
     };
 }
 
@@ -287,7 +348,7 @@ export function sanitizeDebt(raw: unknown): Debt | null {
 
 export function sanitizeAccount(raw: unknown): Account | null {
     if (!isObj(raw) || !isStr(raw.name)) return null;
-    const types = ["bank", "cash", "other"] as const;
+    const types = ["bank", "cash", "credit_card", "investment", "other"] as const;
     const rawDenoms: unknown[] = Array.isArray(raw.denominations) ? raw.denominations : [];
     const denoms = Array.isArray(raw.denominations)
         ? rawDenoms
@@ -308,6 +369,8 @@ export function sanitizeAccount(raw: unknown): Account | null {
         clabe: isStr(raw.clabe) ? raw.clabe : undefined,
         bank: isStr(raw.bank) ? raw.bank : undefined,
         holderName: isStr(raw.holderName) ? raw.holderName : undefined,
+        creditCard: sanitizeCreditCardMeta(raw.creditCard),
+        investment: sanitizeInvestmentMeta(raw.investment),
     } as Account;
 }
 
@@ -391,7 +454,24 @@ export function sanitizeNotificationPrefs(raw: unknown): NotificationPreferences
         budgetAlertsEnabled: isBool(raw.budgetAlertsEnabled)
             ? raw.budgetAlertsEnabled
             : DEFAULT_NOTIFICATION_PREFS.budgetAlertsEnabled,
+        creditCardReminders: isBool(raw.creditCardReminders)
+            ? raw.creditCardReminders
+            : DEFAULT_NOTIFICATION_PREFS.creditCardReminders,
+        creditCardUpcomingDays: sanitizeCreditUpcomingDays(raw.creditCardUpcomingDays),
     };
+}
+
+function sanitizeCreditUpcomingDays(raw: unknown): number[] {
+    const fallback = DEFAULT_NOTIFICATION_PREFS.creditCardUpcomingDays ?? [5, 2, 0];
+    if (!Array.isArray(raw)) return [...fallback];
+    const cleaned = Array.from(
+        new Set(
+            raw
+                .map((x) => (typeof x === "number" ? x : Number(x)))
+                .filter((n) => Number.isInteger(n) && n >= 0 && n <= 30)
+        )
+    ).sort((a, b) => b - a);
+    return cleaned.slice(0, 20);
 }
 
 /* ─────────────────────────────  Normalizadores de importación  ───────────────────────────── */
@@ -416,7 +496,11 @@ export function normalizeImportKeys(obj: unknown): unknown {
         pay_day: "payDay", pay_week_day: "payWeekDay", user_id: "userId",
     };
     // Fields that should be coerced from string to number
-    const numericFields = new Set(["amount", "target", "saved", "initialBalance", "value", "count"]);
+    const numericFields = new Set([
+        "amount", "target", "saved", "initialBalance", "value", "count",
+        "creditLimit", "cutDay", "dueDay", "annualRatePct", "months",
+        "totalAmount", "alreadyPaidCount",
+    ]);
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(record)) {
         if (DANGEROUS_IMPORT_KEYS.has(k)) continue;
@@ -440,8 +524,8 @@ export function migrateImported(payload: unknown): { data: unknown; warnings: st
     const payloadRecord: Record<string, unknown> = isObj(payload) ? payload : {};
     const version: number = isNum(payloadRecord.version) ? (payloadRecord.version as number) : 1;
     const raw: unknown = isObj(payload) && payload.data !== undefined ? payload.data : (payload ?? {});
-    if (version > SCHEMA_VERSION) warnings.push(`Importando datos de una versión más nueva (${version}). Algunos campos podrían ignorarse.`);
-    if (version < SCHEMA_VERSION) warnings.push(`Migrando datos de versión ${version} a ${SCHEMA_VERSION}.`);
+    if (version > CURRENT_SCHEMA_VERSION) warnings.push(`Importando datos de una versión más nueva (${version}). Algunos campos podrían ignorarse.`);
+    if (version < CURRENT_SCHEMA_VERSION) warnings.push(`Migrando datos de versión ${version} a ${CURRENT_SCHEMA_VERSION}.`);
     // Always normalize keys (Spanish → English, snake_case → camelCase)
     const d = normalizeImportKeys(raw);
     return { data: d, warnings };

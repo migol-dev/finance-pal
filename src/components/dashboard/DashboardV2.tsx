@@ -22,6 +22,9 @@ export function DashboardV2() {
     toggleHide,
     mask,
     monthStats,
+    heroSummary,
+    hasInvestmentAccount,
+    creditUpcoming,
     wealthBreakdown,
     upcoming,
     recent,
@@ -75,6 +78,8 @@ export function DashboardV2() {
             trend={trend}
             formattedPercent={formattedPercent}
             mask={mask}
+            heroSummary={heroSummary}
+            hasInvestmentAccount={hasInvestmentAccount}
             wealthBreakdown={wealthBreakdown}
           />
 
@@ -99,6 +104,7 @@ export function DashboardV2() {
           mainGoal={mainGoal}
           goalProgress={goalProgress}
           upcoming={upcoming}
+          creditUpcoming={creditUpcoming}
           cash={wealthBreakdown.cash}
           bank={wealthBreakdown.bank}
           mask={mask}

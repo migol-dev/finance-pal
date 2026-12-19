@@ -27,7 +27,8 @@ function isRecentlyDismissed(): boolean {
 }
 
 export function NotificationPermissionPrompt() {
-  const { goals, fixedItems, transactions, appSettings, setNotificationPrefs } = useFinanceData();
+  const { goals, fixedItems, transactions, accounts, debts, appSettings, setNotificationPrefs } =
+    useFinanceData();
   const prefs = appSettings.notifications;
 
   const [visible, setVisible] = useState(false);
@@ -79,7 +80,17 @@ export function NotificationPermissionPrompt() {
             console.warn("[NotificationPermissionPrompt] Web Push subscription skipped:", err instanceof Error ? err.message : "unknown_error");
           });
         }
-        await scheduleAllNotifications(goals, fixedItems, { ...prefs, enabled: true }, transactions);
+        await scheduleAllNotifications(
+          goals,
+          fixedItems,
+          { ...prefs, enabled: true },
+          transactions,
+          new Date(),
+          [],
+          undefined,
+          accounts ?? [],
+          debts ?? [],
+        );
         toast.success("¡Notificaciones activadas correctamente!");
         setVisible(false);
       } else if (res.display === "denied") {

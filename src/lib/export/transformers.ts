@@ -1,5 +1,8 @@
 import {
   PAYMENT_METHOD_LABEL,
+  fromCents,
+  splitInstallmentCents,
+  toCents,
   type Account,
   type Transaction,
 } from "@/lib/finance";
@@ -57,6 +60,17 @@ function resolveAccountLabel(
   return accountMap.get(accountId) ?? (anonymize ? "Cuenta" : accountId);
 }
 
+function formatMsiPlan(tx: Transaction, hideAmounts?: boolean): string {
+  const meta = tx.installments;
+  if (!meta || !Number.isFinite(meta.months)) return "";
+  const months = Math.floor(meta.months);
+  if (months <= 1) return "";
+  if (hideAmounts) return "••••";
+  const totalCents = toCents(meta.totalAmount || tx.amount);
+  const firstQuota = splitInstallmentCents(totalCents, months)[0] ?? 0;
+  return `${months} MSI (${fromCents(firstQuota).toFixed(2)}/mes)`;
+}
+
 function formatTransactionCsvRow(
   tx: Transaction,
   accountMap: Map<string, string>,
@@ -80,6 +94,7 @@ function formatTransactionCsvRow(
     method,
     payee,
     note,
+    formatMsiPlan(tx, privacy.hideAmounts),
   ];
 }
 
@@ -99,6 +114,7 @@ export function buildTransactionsCsv(
     "Método de pago",
     "Beneficiario",
     "Nota",
+    "Plan MSI",
   ];
   const accountMap = buildAccountLabelMap(accounts, privacy.anonymizeAccounts);
   const csvRows = rows.map((tx) => formatTransactionCsvRow(tx, accountMap, privacy));

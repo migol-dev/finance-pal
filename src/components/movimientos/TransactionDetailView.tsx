@@ -5,6 +5,7 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { ReceiptPreview } from "@/components/app/ReceiptPreview";
 import { Button } from "@/components/ui/button";
 import { ExternalLink, Trash2 } from "lucide-react";
+import { formatInstallmentBadge } from "./transaction-form-utils";
 import { MovimientoRow } from "./types";
 
 interface TransactionDetailViewProps {
@@ -30,9 +31,18 @@ export function TransactionDetailView({
       : undefined;
   const ext = row.externalPayee;
   const receipt = row.receipt;
+  const installmentBadge = formatInstallmentBadge(row);
 
   return (
     <div className="space-y-4 text-xs">
+      {installmentBadge && (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface-subtle px-3 py-2">
+          <span className="text-[11px] font-medium text-muted-foreground">Plan MSI</span>
+          <span className="rounded bg-card px-2 py-0.5 font-mono-tabular text-[11px] font-medium text-foreground">
+            {installmentBadge}
+          </span>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 py-1">
         <div>
           <span className="text-muted-foreground block text-[11px]">Categoría</span>

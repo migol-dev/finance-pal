@@ -1,194 +1,50 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo } from "react";
 import { Link } from "react-router-dom";
-import { toast } from "sonner";
-import { ChevronDown, Copy, Pencil, PieChart, SlidersHorizontal, Trash2 } from "lucide-react";
-import DenominationsEditor from "@/components/ui/DenominationsEditor";
-import { DonutChart } from "@/components/charts/DonutChart";
+import { Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { Button } from "@/components/ui/button";
-import { useFinanceData } from "@/hooks/useFinanceData";
 import {
-  cashTotalFromDenominations,
   fmt,
   fmtDate,
   type Account,
-  type Denomination,
   type Transaction,
 } from "@/lib/finance";
-import { computeDenominationsDistribution } from "@/lib/distribution";
 import { cn } from "@/lib/utils";
-import type { AccountWithMetrics } from "./useCuentasState";
+import { BankMeta, CashBreakdown } from "./CashAccountInspector";
+import { CreditCardInspectorSection } from "./CreditCardInspectorSection";
+import { InvestmentInspectorSection } from "./InvestmentInspectorSection";
+import type {
+  AccountWithMetrics,
+  CreditYieldInput,
+  PayCreditCardInput,
+} from "./useCuentasState";
 
 interface AccountInspectorPanelProps {
   item: AccountWithMetrics | null;
+  accounts: Account[];
+  transactions: Transaction[];
   onEdit: (account: Account) => void;
   onDelete: (account: Account) => void;
+  onPayCreditCard: (input: PayCreditCardInput) => Promise<boolean>;
+  onSettleInstallmentEarly: (txId: string) => Promise<boolean>;
+  onCreditYield: (input: CreditYieldInput) => Promise<boolean>;
+  className?: string;
 }
 
 const TYPE_LABEL: Record<Account["type"], string> = {
   bank: "Cuenta bancaria",
   cash: "Efectivo",
+  credit_card: "Tarjeta de crédito",
+  investment: "Inversión",
   other: "Otra cuenta",
 };
 
-function ClabeBlock({ clabe, accountName }: { clabe: string; accountName: string }) {
-  const [copied, setCopied] = useState(false);
-  const digits = clabe.replace(/\s+/g, "");
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 2000);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(digits);
-      setCopied(true);
-      toast.success("CLABE copiada");
-    } catch {
-      toast.error("No se pudo copiar la CLABE");
-    }
-  };
-
-  return (
-    <div className="py-4 border-t border-border-subtle space-y-2">
-      <p className="text-xs font-medium text-muted-foreground">CLABE interbancaria</p>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-mono-tabular tracking-wide text-foreground break-all">
-          {digits}
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={handleCopy}
-          aria-label={`Copiar CLABE de ${accountName}`}
-          className="min-h-[48px] sm:min-h-[36px] rounded-lg text-xs font-medium gap-2 shrink-0"
-        >
-          <Copy className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-          {copied ? "Copiada" : "Copiar"}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function BankMeta({ account }: { account: Account }) {
-  return (
-    <>
-      {account.bank && (
-        <div className="py-3 border-t border-border-subtle">
-          <p className="text-xs font-medium text-muted-foreground">Banco</p>
-          <p className="text-sm text-foreground mt-1">{account.bank}</p>
-        </div>
-      )}
-      {account.holderName && (
-        <div className="py-3 border-t border-border-subtle">
-          <p className="text-xs font-medium text-muted-foreground">Titular</p>
-          <p className="text-sm text-foreground mt-1">{account.holderName}</p>
-        </div>
-      )}
-      {account.clabe && <ClabeBlock clabe={account.clabe} accountName={account.name} />}
-    </>
-  );
-}
-
-function CashDistribution({ denominations }: { denominations: Denomination[] }) {
-  const [open, setOpen] = useState(false);
-  const distribution = useMemo(
-    () => computeDenominationsDistribution(denominations),
-    [denominations],
-  );
-
-  if (distribution.slices.length === 0) return null;
-
-  return (
-    <div className="border-t border-border-subtle pt-3">
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-        className="w-full min-h-[48px] sm:min-h-[40px] flex items-center justify-between gap-2 text-left text-xs font-medium text-muted-foreground hover:text-foreground transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      >
-        <span className="inline-flex items-center gap-2">
-          <PieChart className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>Mostrar distribución en gráfico</span>
-          <span className="font-mono-tabular">({distribution.totalPieces} pzas)</span>
-        </span>
-        <ChevronDown
-          className={cn(
-            "size-4 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-            open && "rotate-180",
-          )}
-          strokeWidth={1.75}
-          aria-hidden="true"
-        />
-      </button>
-      {open && (
-        <div className="pt-3">
-          <DonutChart
-            slices={distribution.slices}
-            total={distribution.total}
-            totalLabel="Total en efectivo"
-            ariaLabel="Distribución de efectivo por denominación"
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function CashBreakdown({
-  account,
-  balance,
-}: {
-  account: Account;
-  balance: number;
-}) {
-  const { updateAccount } = useFinanceData();
-  const [denoms, setDenoms] = useState<Denomination[]>(account.denominations ?? []);
-  const total = denoms.length > 0 ? cashTotalFromDenominations(denoms) : 0;
-  const matchesBalance = total === balance;
-
-  const handleSave = async () => {
-    if (!matchesBalance) {
-      toast.error("El total del desglose no coincide con el saldo disponible.");
-      return;
-    }
-    try {
-      await updateAccount(account.id, {
-        denominations: denoms.length > 0 ? denoms : undefined,
-      });
-      toast.success("Arqueo guardado");
-    } catch {
-      toast.error("No se pudo guardar el arqueo");
-    }
-  };
-
-  return (
-    <div className="py-4 border-t border-border-subtle space-y-3">
-      <div>
-        <p className="text-sm font-semibold text-foreground">Arqueo de efectivo en vivo</p>
-        <p className="text-xs text-muted-foreground mt-0.5 font-mono-tabular">
-          Saldo disponible: {fmt(balance)} · Total contado: {fmt(total)}
-        </p>
-      </div>
-      <DenominationsEditor value={denoms} onChange={setDenoms} />
-      {!matchesBalance && denoms.length > 0 && (
-        <p role="alert" className="text-xs text-destructive">
-          El total contado difiere del saldo disponible ({fmt(balance - total)} de diferencia).
-        </p>
-      )}
-      <CashDistribution denominations={denoms} />
-      <Button
-        type="button"
-        onClick={handleSave}
-        className="w-full min-h-[48px] rounded-lg text-sm font-medium"
-      >
-        Guardar arqueo
-      </Button>
-    </div>
-  );
+function iconForType(type: Account["type"]): string {
+  if (type === "cash") return "cash";
+  if (type === "bank") return "bank";
+  if (type === "credit_card") return "card";
+  if (type === "investment") return "piggy";
+  return "wallet";
 }
 
 function formatTxAmountDisplay(tx: Transaction, accountId: string) {
@@ -272,11 +128,14 @@ function InspectorPlaceholder() {
 }
 
 function InspectorHeading({ account }: { account: Account }) {
-  const isCash = account.type === "cash";
-  const iconName = isCash ? "cash" : account.type === "bank" ? "bank" : "wallet";
   return (
     <div className="flex items-start gap-2.5 min-w-0">
-      <AppIcon name={iconName} className="size-5 mt-1 shrink-0 text-muted-foreground" />
+      <AppIcon
+        name={iconForType(account.type)}
+        className="size-5 mt-1 shrink-0 text-muted-foreground"
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
       <div className="min-w-0">
         <h2 className="text-lg font-semibold tracking-tight text-foreground break-words">
           {account.name}
@@ -327,51 +186,151 @@ function InspectorActions({
 }
 
 function AccountBalanceSummary({
+  account,
   balance,
   sharePct,
 }: {
+  account: Account;
   balance: number;
   sharePct: number;
 }) {
+  const isCard = account.type === "credit_card";
+  const isInvestment = account.type === "investment";
+  const label = isCard
+    ? "Deuda total usada"
+    : isInvestment
+      ? "Saldo invertido"
+      : "Saldo disponible";
+  const value = isCard ? Math.abs(balance) : balance;
+  const helper = isCard
+    ? "Incluye compras a meses sin intereses"
+    : `${sharePct.toFixed(1)}% de la liquidez positiva`;
   return (
     <div className="mt-4">
-      <p className="text-xs font-medium text-muted-foreground">Saldo disponible</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p
         className={cn(
           "mt-1 text-2xl sm:text-3xl font-semibold tracking-tight font-mono-tabular break-words",
-          balance < 0 ? "text-destructive" : "text-foreground",
+          balance < 0 || (isCard && value > 0) ? "text-destructive" : "text-foreground",
         )}
       >
-        {fmt(balance)}
+        {fmt(value)}
       </p>
-      <p className="mt-1 text-xs text-muted-foreground font-mono-tabular">
-        {sharePct.toFixed(1)}% de la liquidez positiva
-      </p>
+      <p className="mt-1 text-xs text-muted-foreground font-mono-tabular">{helper}</p>
     </div>
   );
 }
 
+function CreditCardIncomplete({
+  account,
+  onEdit,
+}: {
+  account: Account;
+  onEdit: (account: Account) => void;
+}) {
+  return (
+    <div className="py-4 border-t border-border-subtle space-y-2">
+      <h3 className="text-sm font-semibold text-foreground">Completa los datos de tu tarjeta</h3>
+      <p className="text-xs text-muted-foreground leading-relaxed">
+        Agrega límite de crédito, día de corte y día límite de pago para ver tu pago para no
+        generar intereses.
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => onEdit(account)}
+        className="min-h-[48px] sm:min-h-[40px] rounded-lg text-xs font-medium"
+      >
+        Editar tarjeta
+      </Button>
+    </div>
+  );
+}
+
+function AccountTypeSection({
+  item,
+  accounts,
+  transactions,
+  onEdit,
+  onPayCreditCard,
+  onSettleInstallmentEarly,
+  onCreditYield,
+}: {
+  item: AccountWithMetrics;
+  accounts: Account[];
+  transactions: Transaction[];
+  onEdit: (account: Account) => void;
+  onPayCreditCard: (input: PayCreditCardInput) => Promise<boolean>;
+  onSettleInstallmentEarly: (txId: string) => Promise<boolean>;
+  onCreditYield: (input: CreditYieldInput) => Promise<boolean>;
+}) {
+  const { account, balance, creditStatement, investmentProjection } = item;
+  if (account.type === "cash") {
+    return <CashBreakdown key={account.id} account={account} balance={balance} />;
+  }
+  if (account.type === "credit_card") {
+    if (!creditStatement) {
+      return <CreditCardIncomplete account={account} onEdit={onEdit} />;
+    }
+    return (
+      <CreditCardInspectorSection
+        key={account.id}
+        account={account}
+        statement={creditStatement}
+        accounts={accounts}
+        transactions={transactions}
+        onPay={onPayCreditCard}
+        onSettleEarly={onSettleInstallmentEarly}
+      />
+    );
+  }
+  if (account.type === "investment" && investmentProjection) {
+    return (
+      <InvestmentInspectorSection
+        key={account.id}
+        account={account}
+        projection={investmentProjection}
+        onCreditYield={onCreditYield}
+      />
+    );
+  }
+  return <BankMeta key={account.id} account={account} />;
+}
+
 export const AccountInspectorPanel = memo(function AccountInspectorPanel({
   item,
+  accounts,
+  transactions,
   onEdit,
   onDelete,
+  onPayCreditCard,
+  onSettleInstallmentEarly,
+  onCreditYield,
+  className,
 }: AccountInspectorPanelProps) {
   if (!item) return <InspectorPlaceholder />;
   const { account, balance, sharePct, recentTransactions } = item;
   return (
-    <section aria-label={`Detalle de la cuenta ${account.name}`} className="pt-5 lg:pt-0">
+    <section
+      aria-label={`Detalle de la cuenta ${account.name}`}
+      className={cn("pt-5 lg:pt-0", className)}
+    >
       <div className="pb-4">
         <div className="flex items-start justify-between gap-3">
           <InspectorHeading account={account} />
           <InspectorActions account={account} onEdit={onEdit} onDelete={onDelete} />
         </div>
-        <AccountBalanceSummary balance={balance} sharePct={sharePct} />
+        <AccountBalanceSummary account={account} balance={balance} sharePct={sharePct} />
       </div>
-      {account.type === "cash" ? (
-        <CashBreakdown key={account.id} account={account} balance={balance} />
-      ) : (
-        <BankMeta key={account.id} account={account} />
-      )}
+      <AccountTypeSection
+        item={item}
+        accounts={accounts}
+        transactions={transactions}
+        onEdit={onEdit}
+        onPayCreditCard={onPayCreditCard}
+        onSettleInstallmentEarly={onSettleInstallmentEarly}
+        onCreditYield={onCreditYield}
+      />
       <RecentTransactions transactions={recentTransactions} accountId={account.id} />
     </section>
   );

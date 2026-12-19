@@ -38,11 +38,14 @@ export function useNotificationScheduler() {
     transactions,
     budgets: rawBudgets,
     accounts: rawAccounts,
+    debts: rawDebts,
     appSettings,
     isLoading,
   } = useFinanceData();
   const budgets = useMemo(() => rawBudgets ?? [], [rawBudgets]);
-  const accountIds = useMemo(() => (rawAccounts ?? []).map((a) => a.id), [rawAccounts]);
+  const accounts = useMemo(() => rawAccounts ?? [], [rawAccounts]);
+  const debts = useMemo(() => rawDebts ?? [], [rawDebts]);
+  const accountIds = useMemo(() => accounts.map((a) => a.id), [accounts]);
   const notificationPrefs = appSettings.notifications;
 
   const [permissionState, setPermissionState] = useState<NotificationPermissionState>(
@@ -91,13 +94,15 @@ export function useNotificationScheduler() {
         new Date(),
         budgets,
         accountIds,
+        accounts,
+        debts,
       );
       sharedState.scheduledCount = list.length;
       notifySchedulerListeners();
     } catch (e) {
       console.warn("[useNotificationScheduler] Failed to schedule notifications:", e);
     }
-  }, [goals, fixedItems, transactions, budgets, accountIds, notificationPrefs, isLoading]);
+  }, [goals, fixedItems, transactions, budgets, accountIds, accounts, debts, notificationPrefs, isLoading]);
 
   // 1. Mantener el estado real del permiso sincronizado al iniciar y al recuperar el foco
   useEffect(() => {

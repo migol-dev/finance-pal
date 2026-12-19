@@ -12,9 +12,47 @@ CREATE TABLE accounts (
   bank text,
   holder_name text,
   denominations jsonb,
+  credit_card_meta jsonb,
+  investment_meta jsonb,
+  deleted_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now(),
   updated_at timestamp with time zone DEFAULT now()
 );
+
+-- v3.0.0 account types, credit card metadata and investment metadata guards
+ALTER TABLE accounts
+  DROP CONSTRAINT IF EXISTS chk_accounts_type_v3,
+  ADD CONSTRAINT chk_accounts_type_v3
+    CHECK (type IN ('bank', 'cash', 'credit_card', 'investment', 'other')),
+  DROP CONSTRAINT IF EXISTS chk_accounts_credit_card_meta,
+  ADD CONSTRAINT chk_accounts_credit_card_meta
+    CHECK (
+      credit_card_meta IS NULL
+      OR (
+        jsonb_typeof(credit_card_meta) = 'object'
+        AND NOT (credit_card_meta ? 'cardNumber')
+        AND NOT (credit_card_meta ? 'pan')
+        AND NOT (credit_card_meta ? 'cvv')
+        AND (credit_card_meta->>'creditLimit')::numeric > 0
+        AND (credit_card_meta->>'cutDay')::integer BETWEEN 1 AND 31
+        AND (credit_card_meta->>'dueDay')::integer BETWEEN 1 AND 31
+        AND (
+          NOT (credit_card_meta ? 'last4')
+          OR (credit_card_meta->>'last4') ~ '^[0-9]{4}$'
+        )
+      )
+    ),
+  DROP CONSTRAINT IF EXISTS chk_accounts_investment_meta,
+  ADD CONSTRAINT chk_accounts_investment_meta
+    CHECK (
+      investment_meta IS NULL
+      OR (
+        jsonb_typeof(investment_meta) = 'object'
+        AND (investment_meta->>'annualRatePct')::numeric BETWEEN 0 AND 100
+        AND (investment_meta->>'liquidity') IN ('instant', 'term')
+        AND (investment_meta->>'compounding') IN ('daily', 'monthly', 'at_maturity')
+      )
+    );
 
 -- 2. Tabla Fixed Items
 CREATE TABLE fixed_items (
@@ -56,9 +94,32 @@ CREATE TABLE transactions (
   transfer_to_account_id uuid REFERENCES accounts(id) ON DELETE SET NULL,
   external_payee jsonb,
   receipt text,
+  installments jsonb,
+  is_yield boolean NOT NULL DEFAULT false,
+  deleted_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now(),
   updated_at timestamp with time zone DEFAULT now()
 );
+
+ALTER TABLE transactions
+  DROP CONSTRAINT IF EXISTS chk_transactions_installments,
+  ADD CONSTRAINT chk_transactions_installments
+    CHECK (
+      installments IS NULL
+      OR (
+        jsonb_typeof(installments) = 'object'
+        AND (installments->>'months')::integer BETWEEN 2 AND 60
+        AND (installments->>'totalAmount')::numeric > 0
+        AND (installments->>'firstBillingMonth') ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
+        AND (
+          NOT (installments ? 'alreadyPaidCount')
+          OR (
+            (installments->>'alreadyPaidCount')::integer >= 0
+            AND (installments->>'alreadyPaidCount')::integer < (installments->>'months')::integer
+          )
+        )
+      )
+    );
 
 -- 4. Tabla Goals
 CREATE TABLE goals (
@@ -316,21 +377,28 @@ CREATE POLICY "Require AAL2 when MFA enabled on storage"
 -- y usan SECURITY BARRIER para evitar filtraciones vía plan de ejecución
 
 -- Vista segura para accounts (sin datos bancarios sensibles)
-CREATE OR REPLACE VIEW accounts_safe AS
-SELECT id, user_id, name, type, initial_balance, currency, denominations, created_at, updated_at
+DROP VIEW IF EXISTS accounts_safe;
+CREATE VIEW accounts_safe
+WITH (security_invoker = true, security_barrier = true) AS
+SELECT id, user_id, name, type, initial_balance, currency, denominations,
+       clabe, bank, holder_name, credit_card_meta, investment_meta,
+       created_at, updated_at
 FROM accounts
-WITH SECURITY BARRIER;
-
-ALTER VIEW accounts_safe SET (security_barrier = true);
+WHERE deleted_at IS NULL;
+REVOKE ALL ON accounts_safe FROM PUBLIC, anon;
 GRANT SELECT ON accounts_safe TO authenticated;
 
 -- Vista segura para transactions (sin external_payee)
-CREATE OR REPLACE VIEW transactions_safe AS
-SELECT id, user_id, type, category, concept, amount, date, note, icon, payment_method, fixed_id, account_id, transfer_to_account_id, receipt, created_at, updated_at
+DROP VIEW IF EXISTS transactions_safe;
+CREATE VIEW transactions_safe
+WITH (security_invoker = true, security_barrier = true) AS
+SELECT id, user_id, type, category, concept, amount, date, note, icon,
+       payment_method, fixed_id, account_id, transfer_to_account_id,
+       external_payee, receipt, installments, is_yield,
+       created_at, updated_at
 FROM transactions
-WITH SECURITY BARRIER;
-
-ALTER VIEW transactions_safe SET (security_barrier = true);
+WHERE deleted_at IS NULL;
+REVOKE ALL ON transactions_safe FROM PUBLIC, anon;
 GRANT SELECT ON transactions_safe TO authenticated;
 
 -- Vista segura para debt_payments (sin external_payee)
@@ -344,8 +412,8 @@ GRANT SELECT ON debt_payments_safe TO authenticated;
 
 -- RLS en las vistas seguras (heredan de las tablas base pero añaden capa extra)
 
-CREATE POLICY "Users can view their own safe accounts" ON accounts_safe FOR SELECT USING (auth.uid() = user_id AND deleted_at IS NULL);
-CREATE POLICY "Users can view their own safe transactions" ON transactions_safe FOR SELECT USING (auth.uid() = user_id AND deleted_at IS NULL);
+CREATE POLICY "Users can view their own safe accounts" ON accounts_safe FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can view their own safe transactions" ON transactions_safe FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can view their own safe debt payments" ON debt_payments_safe FOR SELECT USING (auth.uid() = user_id AND deleted_at IS NULL);
 
 -- =========================================

@@ -1,16 +1,19 @@
 import { parseDateLocal } from "./date";
 import { isIOweDebt } from "./debts";
 import type { Account, Debt, Denomination, PaymentMethod, Transaction } from "./types";
+import { fromCents, getTrackedPrincipalCents } from "../credit/installments";
 
 /** Compute per-account balances by applying transactions to each account's initialBalance. */
 export function computeBalances(accounts: Account[], transactions: Transaction[], debts: Debt[] = [], endDate?: Date) {
   const map: Record<string, number> = {};
   for (const a of accounts) map[a.id] = (a.initialBalance ?? 0);
 
-  // Fallback helpers
+  // Fallback helpers (credit cards and investments never act as cash fallbacks)
   const cashAccount = accounts.find((x) => x.type === "cash");
   const bankAccount = accounts.find((x) => x.type === "bank") || cashAccount;
-  const firstAccount = accounts[0];
+  const firstAccount = accounts.find(
+    (x) => x.type !== "credit_card" && x.type !== "investment",
+  );
 
   const getFallbackId = (method?: PaymentMethod) => {
     if (method === "cash") return cashAccount?.id;
@@ -42,8 +45,18 @@ export function computeBalances(accounts: Account[], transactions: Transaction[]
 
     if (!originId || map[originId] === undefined) continue;
 
-    // For normal transactions: incomes add, expenses and savings subtract
-    const signed = (t.type === "income") ? Math.abs(t.amount) : -Math.abs(t.amount);
+    // For normal transactions: incomes add, expenses and savings subtract.
+    // MSI purchases with installments already paid before the app only add
+    // the tracked remaining principal to the card ledger (no phantom debt).
+    let amount = Math.abs(t.amount);
+    if (
+      t.type === "expense" &&
+      t.installments &&
+      (t.installments.alreadyPaidCount ?? 0) > 0
+    ) {
+      amount = fromCents(getTrackedPrincipalCents(t));
+    }
+    const signed = t.type === "income" ? amount : -amount;
     map[originId] = (map[originId] ?? 0) + signed;
   }
 

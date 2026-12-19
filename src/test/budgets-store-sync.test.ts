@@ -58,8 +58,8 @@ describe("F3.4 — Budgets Store, Schema v7 Migration, Import/Export & CloudSync
     useFinance.getState().resetAll();
   });
 
-  it("migrates schema v6 -> v7 initializing budgets array safely", async () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(7);
+  it("migrates schema v6 -> current initializing budgets array safely", async () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(8);
     const { data, result } = await migrateData(
       { _meta: { schemaVersion: 6 }, accounts: [], transactions: [] },
       { isNative: false, timestamp: new Date().toISOString() },
@@ -67,7 +67,7 @@ describe("F3.4 — Budgets Store, Schema v7 Migration, Import/Export & CloudSync
 
     expect(result.success).toBe(true);
     expect(result.fromVersion).toBe(6);
-    expect(data._meta.schemaVersion).toBe(7);
+    expect(data._meta.schemaVersion).toBe(8);
     expect(data.budgets).toEqual([]);
 
     const sanitized = sanitizeMigratedData({});

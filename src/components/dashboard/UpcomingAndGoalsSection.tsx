@@ -2,13 +2,15 @@ import { Link } from "react-router-dom";
 import { FixedItem, Goal, MONTHS, fmt, iconFor } from "@/lib/finance";
 import { motion } from "@/lib/framer";
 import { IconDisplay } from "@/components/app/IconDisplay";
-import { Bell, Building2, CheckCircle2, Wallet } from "lucide-react";
+import { Bell, Building2, CheckCircle2, CreditCard, Wallet } from "lucide-react";
+import type { DashboardUpcomingCreditDue } from "./hooks/useDashboardMetrics";
 
 interface UpcomingAndGoalsSectionProps {
   activeMonth: number;
   mainGoal: Goal | undefined;
   goalProgress: number;
   upcoming: (FixedItem & { daysLeft: number })[];
+  creditUpcoming: DashboardUpcomingCreditDue[];
   cash: number;
   bank: number;
   mask: (s: string) => string;
@@ -95,43 +97,113 @@ function UpcomingRow({
   );
 }
 
+function CreditUpcomingRow({
+  item,
+  mask,
+}: {
+  item: DashboardUpcomingCreditDue;
+  mask: (s: string) => string;
+}) {
+  return (
+    <li className="py-2.5">
+      <Link
+        to="/cuentas?grupo=credit"
+        className="group flex min-h-[48px] items-center gap-3 rounded-lg transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <CreditCard className="size-4" strokeWidth={1.75} aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-semibold text-foreground">{item.name}</p>
+          <p className="text-xs text-muted-foreground">Pago para no generar intereses</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="font-mono-tabular text-xs font-semibold text-foreground">
+            {mask(fmt(item.amount))}
+          </p>
+          <span className="font-mono-tabular text-xs font-medium text-muted-foreground">
+            {item.daysLeft === 0 ? "Hoy" : `en ${item.daysLeft}d`}
+          </span>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+type PendingPayment =
+  | { kind: "credit"; id: string; daysLeft: number; credit: DashboardUpcomingCreditDue }
+  | { kind: "fixed"; id: string; daysLeft: number; fixed: FixedItem & { daysLeft: number } };
+
+function pendingPayments(
+  upcoming: (FixedItem & { daysLeft: number })[],
+  creditUpcoming: DashboardUpcomingCreditDue[],
+): PendingPayment[] {
+  const fixedEntries: PendingPayment[] = upcoming.map((item) => ({
+    kind: "fixed",
+    id: `fixed-${item.id}`,
+    daysLeft: item.daysLeft,
+    fixed: item,
+  }));
+  const creditEntries: PendingPayment[] = creditUpcoming.map((item) => ({
+    kind: "credit",
+    id: `credit-${item.accountId}`,
+    daysLeft: item.daysLeft,
+    credit: item,
+  }));
+  return [...creditEntries, ...fixedEntries].sort((a, b) => a.daysLeft - b.daysLeft);
+}
+
 function UpcomingPaymentsSection({
   activeMonth,
   upcoming,
+  creditUpcoming,
   mask,
-}: Pick<UpcomingAndGoalsSectionProps, "activeMonth" | "upcoming" | "mask">) {
+}: Pick<
+  UpcomingAndGoalsSectionProps,
+  "activeMonth" | "upcoming" | "creditUpcoming" | "mask"
+>) {
+  const payments = pendingPayments(upcoming, creditUpcoming);
   return (
-    <section aria-label="Próximos pagos fijos" className="space-y-3">
+    <section aria-label="Próximos pagos" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Bell className="size-4 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-foreground">Próximos Pagos Fijos</h3>
+          <h3 className="text-sm font-semibold text-foreground">Próximos pagos</h3>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <span className="text-xs text-muted-foreground font-mono-tabular">
-            {upcoming.length} pendientes
+            {payments.length} pendientes
           </span>
           <Link to="/fijos" className={SECTION_LINK_CLASS}>
             Ver fijos
           </Link>
+          {creditUpcoming.length > 0 && (
+            <Link to="/cuentas?grupo=credit" className={SECTION_LINK_CLASS}>
+              Ver tarjetas
+            </Link>
+          )}
         </div>
       </div>
 
-      {upcoming.length === 0 ? (
+      {payments.length === 0 ? (
         <div className="p-4 border border-border-subtle rounded-xl text-center space-y-1">
           <p className="text-xs font-semibold text-foreground flex items-center justify-center gap-1">
             <CheckCircle2 className="size-3.5 text-primary" aria-hidden="true" />
             Al día en este mes
           </p>
           <p className="text-xs text-muted-foreground">
-            No hay pagos fijos programados restantes para {MONTHS[activeMonth]}.
+            No hay pagos programados restantes para {MONTHS[activeMonth]}.
           </p>
         </div>
       ) : (
         <ul className="divide-y divide-border-subtle border-y border-border-subtle">
-          {upcoming.map((item) => (
-            <UpcomingRow key={item.id} item={item} mask={mask} />
-          ))}
+          {payments.map((payment) =>
+            payment.kind === "credit" ? (
+              <CreditUpcomingRow key={payment.id} item={payment.credit} mask={mask} />
+            ) : (
+              <UpcomingRow key={payment.id} item={payment.fixed} mask={mask} />
+            ),
+          )}
         </ul>
       )}
     </section>
@@ -197,6 +269,7 @@ export function UpcomingAndGoalsSection({
   mainGoal,
   goalProgress,
   upcoming,
+  creditUpcoming,
   cash,
   bank,
   mask,
@@ -205,7 +278,12 @@ export function UpcomingAndGoalsSection({
     <aside aria-label="Próximos pagos, metas y liquidez" className="lg:col-span-5 space-y-6 min-w-0">
       <div className="space-y-6">
         <GoalCard mainGoal={mainGoal} goalProgress={goalProgress} mask={mask} />
-        <UpcomingPaymentsSection activeMonth={activeMonth} upcoming={upcoming} mask={mask} />
+        <UpcomingPaymentsSection
+          activeMonth={activeMonth}
+          upcoming={upcoming}
+          creditUpcoming={creditUpcoming}
+          mask={mask}
+        />
         <LiquidityBreakdown cash={cash} bank={bank} mask={mask} />
       </div>
     </aside>
