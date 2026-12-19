@@ -65,6 +65,7 @@ function AccountRow({
   onSelect: (id: string) => void;
 }) {
   const { account, balance } = item;
+  const displayBalance = balance === 0 ? 0 : balance;
   return (
     <li>
       <button
@@ -101,7 +102,7 @@ function AccountRow({
               balance < 0 ? "text-destructive" : "text-foreground",
             )}
           >
-            {fmt(balance)}
+            {fmt(displayBalance)}
           </span>
           <span className="block text-xs text-muted-foreground font-mono-tabular mt-0.5">
             {balanceMeta(item)}

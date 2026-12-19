@@ -160,7 +160,7 @@ function PayNoteAndSubmit({
         disabled={disabled || submitting}
         className="w-full min-h-[48px] rounded-lg font-medium text-sm"
       >
-        {submitting ? "Registrando pago..." : "Confirmar pago"}
+        {submitting ? "Registrando pago…" : "Confirmar pago"}
       </Button>
     </>
   );
@@ -198,10 +198,16 @@ function PayDialogForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <p className="rounded-lg bg-surface-subtle px-3 py-2 text-xs text-muted-foreground">
-        Pago para no generar intereses:{" "}
-        <span className="font-semibold font-mono-tabular text-foreground">
-          {fmt(dueAmount)}
-        </span>
+        {dueAmount > 0 ? (
+          <>
+            Pago para no generar intereses:{" "}
+            <span className="font-semibold font-mono-tabular text-foreground">
+              {fmt(dueAmount)}
+            </span>
+          </>
+        ) : (
+          "Tu corte actual está cubierto. Puedes hacer un abono anticipado a tu saldo."
+        )}
       </p>
       {sources.length === 0 ? (
         <p role="alert" className="text-xs text-destructive">

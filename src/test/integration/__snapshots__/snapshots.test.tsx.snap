@@ -477,9 +477,6 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
             </div>
           </div>
           <div
-            class="mt-5 divide-y divide-border-subtle border-t border-border-subtle sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0"
-          />
-          <div
             class="mt-1"
           >
             <button

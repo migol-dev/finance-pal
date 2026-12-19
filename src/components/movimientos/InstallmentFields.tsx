@@ -48,7 +48,7 @@ function MonthChips({
             aria-pressed={selected}
             onClick={() => onSelect(value)}
             className={cn(
-              "min-h-[44px] min-w-[52px] rounded-lg border px-3 text-xs font-medium font-mono-tabular transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              "min-h-[48px] sm:min-h-[40px] min-w-[52px] rounded-lg border px-3 text-xs font-medium font-mono-tabular transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
               selected
                 ? "border-primary bg-primary text-primary-foreground font-semibold"
                 : "border-border-subtle bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground",
@@ -83,7 +83,7 @@ function AlreadyPaidDisclosure({
         aria-expanded={expanded}
         aria-controls={panelId}
         onClick={() => setExpanded((prev) => !prev)}
-        className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-border-subtle bg-card px-3 text-left text-xs font-medium text-muted-foreground transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex min-h-[48px] sm:min-h-[40px] w-full items-center justify-between gap-2 rounded-lg border border-border-subtle bg-card px-3 text-left text-xs font-medium text-muted-foreground transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span id={buttonId}>¿Ya habías empezado a pagarlo?</span>
         <ChevronDown

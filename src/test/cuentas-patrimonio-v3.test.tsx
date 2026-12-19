@@ -570,5 +570,47 @@ describe("Centro Patrimonial /cuentas — crédito, MSI e inversiones", () => {
         }),
       ),
     );
+    expect(screen.queryByText("-$0")).not.toBeInTheDocument();
+  });
+
+  it("allows advance payment when statement cut is covered but totalUsed > 0", () => {
+    const card: Account = {
+      id: "card-advance",
+      name: "BBVA Oro",
+      type: "credit_card",
+      initialBalance: 0,
+      creditCard: { creditLimit: 20000, cutDay: 20, dueDay: 10 },
+    };
+    const msiTx: Transaction = {
+      id: "tx-msi-advance",
+      type: "expense",
+      category: "Compras",
+      concept: "Laptop",
+      amount: 12000,
+      date: new Date(Date.now()).toISOString().slice(0, 10),
+      accountId: "card-advance",
+      paymentMethod: "card",
+      installments: {
+        months: 12,
+        totalAmount: 12000,
+        firstBillingMonth: "2099-01",
+      },
+    };
+    mockAccounts = [
+      { id: "debit-1", name: "Débito", type: "bank", initialBalance: 15000 },
+      card,
+    ];
+    mockTransactions = [msiTx];
+    renderCuentas("/cuentas?grupo=credit");
+    const payButton = screen.getByRole("button", { name: "Pagar tarjeta" });
+    expect(payButton).toBeEnabled();
+    expect(
+      screen.getByText(/Corte cubierto; puedes hacer un abono anticipado/i),
+    ).toBeInTheDocument();
+    fireEvent.click(payButton);
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText(/Tu corte actual está cubierto/i),
+    ).toBeInTheDocument();
   });
 });

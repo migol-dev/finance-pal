@@ -157,7 +157,7 @@ function buildCreditPayload(draft: AccountDraft): AccountTypePayload {
   const last4 = draft.last4.trim();
   const debt = parseNumber(draft.previousDebt) ?? 0;
   return {
-    initialBalance: -Math.abs(debt),
+    initialBalance: debt === 0 ? 0 : -Math.abs(debt),
     creditCard: {
       creditLimit: parseNumber(draft.creditLimit) ?? 0,
       cutDay: Math.floor(parseNumber(draft.cutDay) ?? 1),

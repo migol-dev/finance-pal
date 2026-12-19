@@ -50,13 +50,17 @@ function dueCountdownText(statement: CreditCardStatement): string {
 
 function CreditDueBlock({
   statement,
+  hasSource,
   canPay,
   onOpenPay,
 }: {
   statement: CreditCardStatement;
+  hasSource: boolean;
   canPay: boolean;
   onOpenPay: () => void;
 }) {
+  const isAdvanceOnly =
+    statement.paymentToAvoidInterest <= 0 && statement.totalUsed > 0;
   return (
     <div className="space-y-2">
       <p className="text-xs font-medium text-muted-foreground">
@@ -85,11 +89,21 @@ function CreditDueBlock({
         onClick={onOpenPay}
         disabled={!canPay}
         aria-haspopup="dialog"
-        className="w-full min-h-[48px] sm:min-h-[40px] rounded-lg text-sm font-medium gap-2"
+        className="w-full min-h-[48px] sm:min-h-[40px] rounded-lg text-sm font-medium gap-2 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
       >
         <CreditCard className="size-4" strokeWidth={1.75} aria-hidden="true" />
         Pagar tarjeta
       </Button>
+      {!hasSource && (
+        <p className="text-xs text-muted-foreground">
+          Agrega una cuenta de débito o efectivo para registrar pagos.
+        </p>
+      )}
+      {hasSource && isAdvanceOnly && (
+        <p className="text-xs text-muted-foreground">
+          Corte cubierto; puedes hacer un abono anticipado a tu saldo.
+        </p>
+      )}
     </div>
   );
 }
@@ -246,7 +260,8 @@ export function CreditCardInspectorSection({
       item.id !== account.id &&
       (item.type === "bank" || item.type === "cash" || item.type === "other"),
   );
-  const canPay = statement.paymentToAvoidInterest > 0 && hasSource;
+  const canPay =
+    (statement.paymentToAvoidInterest > 0 || statement.totalUsed > 0) && hasSource;
 
   const handleConfirmSettle = async () => {
     if (pendingSettle) await onSettleEarly(pendingSettle.transaction.id);
@@ -257,6 +272,7 @@ export function CreditCardInspectorSection({
     <div className="py-4 border-t border-border-subtle space-y-4">
       <CreditDueBlock
         statement={statement}
+        hasSource={hasSource}
         canPay={canPay}
         onOpenPay={() => setPayOpen(true)}
       />

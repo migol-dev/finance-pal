@@ -111,7 +111,7 @@ function YieldCreditForm({
         disabled={submitting}
         className="w-full min-h-[48px] sm:min-h-[40px] rounded-lg text-sm font-medium"
       >
-        {submitting ? "Abonando..." : "Confirmar abono"}
+        {submitting ? "Abonando…" : "Confirmar abono"}
       </Button>
     </form>
   );

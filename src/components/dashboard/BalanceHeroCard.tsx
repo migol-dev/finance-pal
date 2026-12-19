@@ -160,6 +160,15 @@ export function BalanceHeroCard({
   const [showDetail, setShowDetail] = useState(false);
   const panelId = useId();
   const showInvestments = heroSummary.investmentsTotal > 0 || hasInvestmentAccount;
+  const showGoals = heroSummary.goalsSaved > 0;
+  const showCredit = heroSummary.creditCardCount > 0;
+  const indicatorCount = [showInvestments, showGoals, showCredit].filter(Boolean).length;
+  const indicatorGridClass =
+    indicatorCount === 3
+      ? "sm:grid-cols-3"
+      : indicatorCount === 2
+        ? "sm:grid-cols-2"
+        : "sm:grid-cols-1";
 
   return (
     <section aria-label="Resumen de tu dinero disponible" className="pt-2">
@@ -194,27 +203,34 @@ export function BalanceHeroCard({
         </div>
       </div>
 
-      <div className="mt-5 divide-y divide-border-subtle border-t border-border-subtle sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {showInvestments && (
-          <IndicatorLink
-            to="/cuentas?grupo=investment"
-            icon={TrendingUp}
-            label="En inversiones"
-            value={mask(fmt(heroSummary.investmentsTotal))}
-          />
-        )}
-        {heroSummary.goalsSaved > 0 && (
-          <IndicatorLink
-            to="/metas"
-            icon={PiggyBank}
-            label="En metas"
-            value={mask(fmt(heroSummary.goalsSaved))}
-          />
-        )}
-        {heroSummary.creditCardCount > 0 && (
-          <CreditDueIndicator mask={mask} heroSummary={heroSummary} />
-        )}
-      </div>
+      {indicatorCount > 0 && (
+        <div
+          className={cn(
+            "mt-5 divide-y divide-border-subtle border-t border-border-subtle sm:grid sm:divide-x sm:divide-y-0",
+            indicatorGridClass,
+          )}
+        >
+          {showInvestments && (
+            <IndicatorLink
+              to="/cuentas?grupo=investment"
+              icon={TrendingUp}
+              label="En inversiones"
+              value={mask(fmt(heroSummary.investmentsTotal))}
+            />
+          )}
+          {showGoals && (
+            <IndicatorLink
+              to="/metas"
+              icon={PiggyBank}
+              label="En metas"
+              value={mask(fmt(heroSummary.goalsSaved))}
+            />
+          )}
+          {showCredit && (
+            <CreditDueIndicator mask={mask} heroSummary={heroSummary} />
+          )}
+        </div>
+      )}
 
       <div className="mt-1">
         <button
