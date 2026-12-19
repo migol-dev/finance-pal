@@ -27,6 +27,8 @@ import { CategorySelectWithCreate } from "@/components/app/CategorySelectWithCre
 import { ReceiptPreview } from "@/components/app/ReceiptPreview";
 import { BudgetImpactBadge } from "@/components/presupuestos/BudgetImpactBadge";
 import { QuickTransferFields } from "@/components/app/QuickTransferFields";
+import { InstallmentFields } from "@/components/movimientos/InstallmentFields";
+import { getInstallmentMonthlyAmount } from "@/components/movimientos/transaction-form-utils";
 import { AppIcon } from "@/components/icons/AppIcon";
 import {
   Account,
@@ -34,6 +36,8 @@ import {
   PAYMENT_METHOD_LABEL,
   PaymentMethod,
   Transaction,
+  resolveFirstBillingMonth,
+  type InstallmentMeta,
 } from "@/lib/finance";
 import {
   allowedMethodsForAccount,
@@ -73,6 +77,8 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
   const [transferToAccountId, setTransferToAccountId] = useState<string>("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
   const [date, setDate] = useState<string>(getTodayDateString);
+  const [installmentMonths, setInstallmentMonths] = useState(1);
+  const [alreadyPaidCount, setAlreadyPaidCount] = useState(0);
 
   // Detalles progresivos de transferencia y comprobante
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -94,6 +100,16 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
   );
   const autoCash = isAutoCashAccount(selectedAccount);
   const showTransferConfig = supportsTransferDetails(paymentMethod);
+  const parsedAmountForBudget = parseFloat(amount.replace(/,/g, "")) || 0;
+  const isCardExpense = type === "expense" && selectedAccount?.type === "credit_card";
+  const budgetAmount =
+    isCardExpense && installmentMonths > 1
+      ? getInstallmentMonthlyAmount(
+          parsedAmountForBudget,
+          installmentMonths,
+          alreadyPaidCount,
+        )
+      : parsedAmountForBudget;
 
   // Reiniciar campos en la transición a abierto
   useEffect(() => {
@@ -115,6 +131,8 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
       setAccountId(initialAcc?.id ?? "");
       setTransferToAccountId(secondAcc?.id ?? "");
       setPaymentMethod(resolvePaymentMethodForAccount(initialAcc));
+      setInstallmentMonths(1);
+      setAlreadyPaidCount(0);
       setDetailsOpen(false);
       setPayeeName("");
       setPayeeBank("");
@@ -204,6 +222,19 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
       return;
     }
 
+    const paidCount = Math.trunc(alreadyPaidCount);
+    if (
+      isCardExpense &&
+      installmentMonths > 1 &&
+      (!Number.isFinite(alreadyPaidCount) ||
+        !Number.isInteger(alreadyPaidCount) ||
+        paidCount < 0 ||
+        paidCount >= installmentMonths)
+    ) {
+      toast.error(`Las cuotas ya pagadas deben estar entre 0 y ${installmentMonths - 1}`);
+      return;
+    }
+
     setIsSaving(true);
     try {
       let txDate = new Date();
@@ -213,6 +244,18 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
           txDate = parsed;
         }
       }
+      const installments: InstallmentMeta | undefined =
+        isCardExpense && installmentMonths > 1
+          ? {
+              months: installmentMonths,
+              totalAmount: parsedAmount,
+              ...(paidCount > 0 ? { alreadyPaidCount: paidCount } : {}),
+              firstBillingMonth: resolveFirstBillingMonth(
+                txDate,
+                selectedAccount?.creditCard?.cutDay,
+              ),
+            }
+          : undefined;
 
       const txId = generateSecureId();
       const externalPayee =
@@ -238,6 +281,7 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
           : resolvedMethod,
         note: note.trim() || undefined,
         ...(externalPayee ? { externalPayee } : {}),
+        ...(installments ? { installments } : {}),
         ...(type !== "transfer" && preparedReceipt ? { receipt: preparedReceipt.dataUrl } : {}),
       };
 
@@ -460,10 +504,20 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
             </div>
           </div>
 
+          <InstallmentFields
+            type={type}
+            account={selectedAccount}
+            amount={parsedAmountForBudget}
+            months={installmentMonths}
+            alreadyPaidCount={alreadyPaidCount}
+            onMonthsChange={setInstallmentMonths}
+            onAlreadyPaidCountChange={setAlreadyPaidCount}
+          />
+
           <BudgetImpactBadge
             type={type}
             category={category}
-            amount={Number(amount) || 0}
+            amount={budgetAmount}
             date={date}
           />
 

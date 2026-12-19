@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trash2, Upload } from "lucide-react";
 import { FILTER_TABS, TxType } from "./types";
+import { InstallmentFields } from "./InstallmentFields";
 import { validateAndBuildTransaction } from "./transaction-form-utils";
 
 interface TransactionEditFormProps {
@@ -49,11 +50,19 @@ export function TransactionEditForm({
   const [note, setNote] = useState(transaction.note ?? "");
   const [icon, setIcon] = useState<IconRef | undefined>(transaction.icon);
   const [receipt, setReceipt] = useState<string | undefined>(transaction.receipt);
+  const [installmentMonths, setInstallmentMonths] = useState(
+    transaction.installments?.months ?? 1,
+  );
+  const [alreadyPaidCount, setAlreadyPaidCount] = useState(
+    transaction.installments?.alreadyPaidCount ?? 0,
+  );
 
   const eligibleAccounts = useMemo(
     () => getEligibleAccountsForMethod(accounts, type, paymentMethod),
     [accounts, type, paymentMethod]
   );
+  const selectedAccount = accounts.find((account) => account.id === accountId);
+  const parsedAmount = Number(amount) || 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,6 +80,9 @@ export function TransactionEditForm({
       receipt,
       externalPayee: transaction.externalPayee,
       accounts,
+      installmentMonths,
+      alreadyPaidCount,
+      settledEarlyAt: transaction.installments?.settledEarlyAt,
     });
     if (payload) onSave(payload);
   };
@@ -177,6 +189,16 @@ export function TransactionEditForm({
           </Select>
         </div>
       </div>
+
+      <InstallmentFields
+        type={type}
+        account={selectedAccount}
+        amount={parsedAmount}
+        months={installmentMonths}
+        alreadyPaidCount={alreadyPaidCount}
+        onMonthsChange={setInstallmentMonths}
+        onAlreadyPaidCountChange={setAlreadyPaidCount}
+      />
 
       {type === "transfer" ? (
         <div>

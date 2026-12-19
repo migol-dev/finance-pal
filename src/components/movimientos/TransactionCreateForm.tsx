@@ -22,7 +22,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Upload } from "lucide-react";
 import { FILTER_TABS, TxType } from "./types";
-import { validateAndBuildTransaction } from "./transaction-form-utils";
+import { InstallmentFields } from "./InstallmentFields";
+import {
+  getInstallmentMonthlyAmount,
+  validateAndBuildTransaction,
+} from "./transaction-form-utils";
 
 interface TransactionCreateFormProps {
   defaultType: TxType;
@@ -68,11 +72,20 @@ export function TransactionCreateForm({
   const [note, setNote] = useState("");
   const [icon, setIcon] = useState<IconRef | undefined>(undefined);
   const [receipt, setReceipt] = useState<string | undefined>(undefined);
+  const [installmentMonths, setInstallmentMonths] = useState(1);
+  const [alreadyPaidCount, setAlreadyPaidCount] = useState(0);
 
   const eligibleAccounts = useMemo(
     () => getEligibleAccountsForMethod(accounts, type, paymentMethod),
     [accounts, type, paymentMethod]
   );
+  const selectedAccount = accounts.find((account) => account.id === accountId);
+  const parsedAmount = Number(amount) || 0;
+  const isCardExpense = type === "expense" && selectedAccount?.type === "credit_card";
+  const budgetAmount =
+    isCardExpense && installmentMonths > 1
+      ? getInstallmentMonthlyAmount(parsedAmount, installmentMonths, alreadyPaidCount)
+      : parsedAmount;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,6 +102,8 @@ export function TransactionCreateForm({
       icon,
       receipt,
       accounts,
+      installmentMonths,
+      alreadyPaidCount,
     });
     if (payload) onSave(payload);
   };
@@ -209,10 +224,20 @@ export function TransactionCreateForm({
         </div>
       </div>
 
+      <InstallmentFields
+        type={type}
+        account={selectedAccount}
+        amount={parsedAmount}
+        months={installmentMonths}
+        alreadyPaidCount={alreadyPaidCount}
+        onMonthsChange={setInstallmentMonths}
+        onAlreadyPaidCountChange={setAlreadyPaidCount}
+      />
+
       <BudgetImpactBadge
         type={type}
         category={category}
-        amount={Number(amount) || 0}
+        amount={budgetAmount}
         date={date}
       />
 

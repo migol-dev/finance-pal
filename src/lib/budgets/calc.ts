@@ -1,4 +1,4 @@
-import { parseDateLocal } from "@/lib/finance/date";
+import { getEffectiveExpenseCentsForMonth } from "@/lib/credit/installments";
 import type { Transaction } from "@/lib/finance/types";
 import { projectEndOfMonthSpend } from "./projection";
 import { evaluateBudgetStatus, normalizeAlertThresholds } from "./status";
@@ -39,8 +39,6 @@ function toSet(input?: ReadonlySet<string> | string[]): Set<string> | null {
 
 function isCountableExpense(
   tx: Transaction,
-  year: number,
-  month: number,
   targetCategoryKey: string,
   accountIdSet: Set<string> | null,
 ): boolean {
@@ -48,9 +46,6 @@ function isCountableExpense(
   if (tx.transferToAccountId && (!accountIdSet || accountIdSet.has(tx.transferToAccountId))) {
     return false;
   }
-  const dt = parseDateLocal(tx.date);
-  if (Number.isNaN(dt.getTime())) return false;
-  if (dt.getFullYear() !== year || dt.getMonth() !== month) return false;
   return normalizeCategoryKey(tx.category) === targetCategoryKey;
 }
 
@@ -67,9 +62,8 @@ export function computeCategorySpentCentsForMonth(
   let totalCents = 0;
 
   for (const tx of transactions) {
-    if (isCountableExpense(tx, year, month, targetKey, accountIdSet)) {
-      totalCents += Math.max(0, toCents(tx.amount));
-    }
+    if (!isCountableExpense(tx, targetKey, accountIdSet)) continue;
+    totalCents += Math.max(0, getEffectiveExpenseCentsForMonth(tx, year, month));
   }
   return totalCents;
 }

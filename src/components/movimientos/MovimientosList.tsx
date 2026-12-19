@@ -2,6 +2,7 @@ import { Account, MONTHS, fmt, iconFor } from "@/lib/finance";
 import { IconDisplay } from "@/components/app/IconDisplay";
 import { Button } from "@/components/ui/button";
 import { ChevronRight, Receipt } from "lucide-react";
+import { formatInstallmentBadge } from "./transaction-form-utils";
 import { GroupedDay, MovimientoRow, TxType } from "./types";
 
 interface MovimientosListProps {
@@ -100,6 +101,7 @@ export function MovimientosList({
                     const isIncome = row.type === "income";
                     const isSaving = row.type === "saving";
                     const isTransfer = row.type === "transfer";
+                    const installmentBadge = formatInstallmentBadge(row);
 
                     return (
                       <div
@@ -156,19 +158,26 @@ export function MovimientosList({
                         </div>
 
                         <div className="text-right shrink-0 flex items-center gap-2">
-                          <p
-                            className={`font-mono-tabular text-sm font-semibold tabular-nums whitespace-nowrap ${
-                              isIncome
-                                ? "text-success"
-                                : isTransfer
-                                ? "text-primary"
-                                : isSaving
-                                ? "text-primary"
-                                : "text-destructive"
-                            }`}
-                          >
-                            {`${isIncome ? "+" : isTransfer ? "⇄" : "-"}${fmt(row.amount)}`}
-                          </p>
+                          <div className="flex flex-col items-end gap-0.5">
+                            <p
+                              className={`font-mono-tabular text-sm font-semibold tabular-nums whitespace-nowrap ${
+                                isIncome
+                                  ? "text-success"
+                                  : isTransfer
+                                  ? "text-primary"
+                                  : isSaving
+                                  ? "text-primary"
+                                  : "text-destructive"
+                              }`}
+                            >
+                              {`${isIncome ? "+" : isTransfer ? "⇄" : "-"}${fmt(row.amount)}`}
+                            </p>
+                            {installmentBadge && (
+                              <span className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono-tabular text-[10px] font-medium text-muted-foreground whitespace-nowrap">
+                                {installmentBadge}
+                              </span>
+                            )}
+                          </div>
                           <ChevronRight className="size-4 text-muted-foreground/40 group-hover:text-foreground transition-colors hidden sm:block" />
                         </div>
                       </div>
