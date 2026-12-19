@@ -478,6 +478,28 @@ describe("computeCreditCardStatement", () => {
     expect(statement.statementTotalDue).toBe(8000);
     expect(statement.paymentToAvoidInterest).toBe(8000);
 
+    const partial = computeCreditCardStatement(
+      card,
+      [
+        {
+          id: "pay-partial",
+          type: "transfer",
+          category: "Pago de tarjeta",
+          concept: "Pago parcial",
+          amount: 2000,
+          date: "2026-06-18",
+          accountId: "bank-1",
+          transferToAccountId: "card-1",
+        },
+      ],
+      [],
+      refDate,
+    );
+    expect(partial.totalUsed).toBe(6000);
+    expect(partial.statementTotalDue).toBe(8000);
+    expect(partial.paymentsAfterLastCut).toBe(2000);
+    expect(partial.paymentToAvoidInterest).toBe(6000);
+
     const paid = computeCreditCardStatement(
       card,
       [

@@ -274,6 +274,7 @@ function AccountTypeSection({
     }
     return (
       <CreditCardInspectorSection
+        key={account.id}
         account={account}
         statement={creditStatement}
         accounts={accounts}
@@ -286,6 +287,7 @@ function AccountTypeSection({
   if (account.type === "investment" && investmentProjection) {
     return (
       <InvestmentInspectorSection
+        key={account.id}
         account={account}
         projection={investmentProjection}
         onCreditYield={onCreditYield}

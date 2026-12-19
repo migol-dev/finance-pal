@@ -292,11 +292,10 @@ function statementDueCents(
   account: Account,
   transactions: Transaction[],
   window: CreditBillingWindow,
-  paymentsAfterLastCutCents: number,
 ): number {
   let dueCents = closedStatementChargesCents(account.id, transactions, window);
   const initialCents = toCents(account.initialBalance ?? 0);
-  if (initialCents < 0 && paymentsAfterLastCutCents === 0) {
+  if (initialCents < 0) {
     const paidBefore = paymentsUpToCutCents(
       account.id,
       transactions,
@@ -334,7 +333,6 @@ export function computeCreditCardStatement(
     account,
     transactions,
     window,
-    paymentsAfterLastCutCents,
   );
   const paymentToAvoidInterestCents = Math.min(
     Math.max(0, statementTotalDueCents - paymentsAfterLastCutCents),
