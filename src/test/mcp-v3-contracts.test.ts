@@ -346,11 +346,61 @@ describe("CP-06 — MCP v3 SQL migration contracts", () => {
       expect(overview).toContain(key);
     }
     expect(overview).toContain("a.type IN ('cash', 'bank', 'other')");
+    expect(overview).toContain("set_config('statement_timeout', '3000ms', true)");
+    expect(overview).toContain("public.mcp_effective_expense_amount");
     expect(migrationSql).toMatch(
       /REVOKE ALL ON FUNCTION public\.mcp_get_financial_overview\(UUID, INTEGER, INTEGER\) FROM PUBLIC, anon, authenticated;/,
     );
     expect(migrationSql).toMatch(
       /GRANT EXECUTE ON FUNCTION public\.mcp_get_financial_overview\(UUID, INTEGER, INTEGER\) TO service_role;/,
+    );
+  });
+
+  it("hardens safe views, payment-method rules, balances and MSI proration in SQL", () => {
+    expect(migrationSql).toContain("REVOKE ALL ON public.accounts_safe FROM PUBLIC, anon;");
+    expect(migrationSql).toContain("REVOKE ALL ON public.transactions_safe FROM PUBLIC, anon;");
+
+    const payMethod = sqlFunctionBlock("mcp_validate_payment_method");
+    expect(payMethod).toContain("v_acc_type = 'credit_card' AND p_payment_method <> 'card'");
+    expect(payMethod).toContain("v_acc_type = 'investment' AND p_payment_method <> 'transfer'");
+    expect(migrationSql).toContain(
+      "REVOKE ALL ON FUNCTION public.mcp_validate_payment_method(UUID, UUID, TEXT) FROM PUBLIC, anon, authenticated;",
+    );
+    expect(migrationSql).toContain(
+      "GRANT EXECUTE ON FUNCTION public.mcp_validate_payment_method(UUID, UUID, TEXT) TO service_role;",
+    );
+
+    const balances = sqlFunctionBlock("mcp_compute_account_balances");
+    expect(balances).toContain("type NOT IN ('credit_card', 'investment')");
+    expect(balances).toContain("alreadyPaidCount");
+    expect(migrationSql).toContain(
+      "REVOKE ALL ON FUNCTION public.mcp_compute_account_balances(UUID) FROM PUBLIC, anon, authenticated;",
+    );
+    expect(migrationSql).toContain(
+      "GRANT EXECUTE ON FUNCTION public.mcp_compute_account_balances(UUID) TO service_role;",
+    );
+
+    const msiFn = sqlFunctionBlock("mcp_effective_expense_amount");
+    expect(msiFn).toContain("SECURITY DEFINER");
+    expect(msiFn).toContain("SET search_path = ''");
+    expect(msiFn).toContain("settledEarlyAt");
+    expect(migrationSql).toContain(
+      "REVOKE ALL ON FUNCTION public.mcp_effective_expense_amount(TEXT, NUMERIC, TIMESTAMPTZ, JSONB, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;",
+    );
+    expect(migrationSql).toContain(
+      "GRANT EXECUTE ON FUNCTION public.mcp_effective_expense_amount(TEXT, NUMERIC, TIMESTAMPTZ, JSONB, INTEGER, INTEGER) TO service_role;",
+    );
+
+    for (const writeFn of ["mcp_create_transaction", "mcp_update_transaction"]) {
+      const block = sqlFunctionBlock(writeFn);
+      expect(block).toContain("CREDIT_CARD_TRANSFER_OUT_NOT_ALLOWED");
+      expect(block).toContain("SAVING_NOT_ALLOWED_ON_CREDIT_CARD");
+      expect(block).toContain("INSTALLMENTS_REQUIRE_CREDIT_CARD");
+    }
+
+    // Balanced $$ dollar-quote delimiters across the entire migration
+    expect(migrationSql.match(/(?:\bAS|DO)\s+\$\$/g)?.length).toBe(
+      migrationSql.match(/\$\$;/g)?.length,
     );
   });
 });

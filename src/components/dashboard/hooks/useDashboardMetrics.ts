@@ -111,7 +111,7 @@ export function useDashboardMetrics() {
 
   const monthStats = useMemo(() => {
     let income = 0;
-    let expense = 0;
+    let expenseCents = 0;
     let saving = 0;
     const today = new Date();
     const isViewingCurrentMonth =
@@ -134,7 +134,7 @@ export function useDashboardMetrics() {
       if (isInternalTransfer) continue;
       if (t.type === "expense") {
         // MSI purchases contribute only their exact 1/N installment in the active month.
-        expense += fromCents(getEffectiveExpenseCentsForMonth(t, activeYear, activeMonth));
+        expenseCents += getEffectiveExpenseCentsForMonth(t, activeYear, activeMonth);
         continue;
       }
       const d = parseDateLocal(t.date);
@@ -146,6 +146,8 @@ export function useDashboardMetrics() {
         saving += t.amount;
       }
     }
+
+    let expense = fromCents(expenseCents);
 
     const daysInMonth = new Date(activeYear, activeMonth + 1, 0).getDate();
     for (const i of fixedItems) {

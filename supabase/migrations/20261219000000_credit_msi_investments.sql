@@ -57,6 +57,13 @@ ALTER TABLE public.transactions
         AND (installments->>'months')::integer BETWEEN 2 AND 60
         AND (installments->>'totalAmount')::numeric > 0
         AND (installments->>'firstBillingMonth') ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
+        AND (
+          NOT (installments ? 'alreadyPaidCount')
+          OR (
+            (installments->>'alreadyPaidCount')::integer >= 0
+            AND (installments->>'alreadyPaidCount')::integer < (installments->>'months')::integer
+          )
+        )
       )
     );
 
@@ -69,6 +76,7 @@ SELECT id, user_id, name, type, initial_balance, currency, denominations,
        created_at, updated_at
 FROM public.accounts
 WHERE deleted_at IS NULL;
+REVOKE ALL ON public.accounts_safe FROM PUBLIC, anon;
 GRANT SELECT ON public.accounts_safe TO authenticated;
 
 DROP VIEW IF EXISTS public.transactions_safe;
@@ -80,6 +88,7 @@ SELECT id, user_id, type, category, concept, amount, date, note, icon,
        created_at, updated_at
 FROM public.transactions
 WHERE deleted_at IS NULL;
+REVOKE ALL ON public.transactions_safe FROM PUBLIC, anon;
 GRANT SELECT ON public.transactions_safe TO authenticated;
 
 -- ============================================================================
@@ -307,6 +316,297 @@ $$;
 
 REVOKE ALL ON FUNCTION public.mcp_validate_installment_meta(JSONB) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mcp_validate_installment_meta(JSONB) TO service_role;
+
+-- Update payment-method validator for v3 account types (credit_card -> card, investment -> transfer)
+CREATE OR REPLACE FUNCTION public.mcp_validate_payment_method(
+  p_user_id UUID,
+  p_account_id UUID,
+  p_payment_method TEXT
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_acc_type TEXT;
+BEGIN
+  IF p_payment_method NOT IN ('cash', 'transfer', 'card', 'other') THEN
+    RAISE EXCEPTION 'INVALID_PAYMENT_METHOD';
+  END IF;
+
+  IF p_account_id IS NULL THEN
+    RETURN;
+  END IF;
+
+  SELECT a.type INTO v_acc_type
+  FROM public.accounts a
+  WHERE a.id = p_account_id AND a.user_id = p_user_id AND a.deleted_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'ACCOUNT_NOT_FOUND';
+  END IF;
+
+  IF v_acc_type = 'cash' AND p_payment_method <> 'cash' THEN
+    RAISE EXCEPTION 'INVALID_PAYMENT_METHOD_FOR_ACCOUNT';
+  ELSIF v_acc_type = 'bank' AND p_payment_method NOT IN ('card', 'transfer') THEN
+    RAISE EXCEPTION 'INVALID_PAYMENT_METHOD_FOR_ACCOUNT';
+  ELSIF v_acc_type = 'credit_card' AND p_payment_method <> 'card' THEN
+    RAISE EXCEPTION 'INVALID_PAYMENT_METHOD_FOR_ACCOUNT';
+  ELSIF v_acc_type = 'investment' AND p_payment_method <> 'transfer' THEN
+    RAISE EXCEPTION 'INVALID_PAYMENT_METHOD_FOR_ACCOUNT';
+  ELSIF v_acc_type = 'other' AND p_payment_method NOT IN ('card', 'transfer', 'other') THEN
+    RAISE EXCEPTION 'INVALID_PAYMENT_METHOD_FOR_ACCOUNT';
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.mcp_validate_payment_method(UUID, UUID, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mcp_validate_payment_method(UUID, UUID, TEXT) TO service_role;
+
+-- Update account balance helper to match src/lib/finance/transactions.ts computeBalances() v3:
+-- excludes credit_card/investment from fallbacks and tracks remaining MSI principal when alreadyPaidCount > 0.
+CREATE OR REPLACE FUNCTION public.mcp_compute_account_balances(p_user_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_cash_acc UUID;
+  v_bank_acc UUID;
+  v_first_acc UUID;
+  v_balances JSONB := '{}'::jsonb;
+  v_acc RECORD;
+  v_tx RECORD;
+  v_debt RECORD;
+  v_pay RECORD;
+  v_origin UUID;
+  v_dest UUID;
+  v_bal NUMERIC;
+  v_tx_amount NUMERIC;
+  v_months INTEGER;
+  v_paid_before INTEGER;
+  v_total_cents BIGINT;
+  v_base BIGINT;
+  v_rem BIGINT;
+  v_is_i_owe BOOLEAN;
+BEGIN
+  SELECT id INTO v_cash_acc
+  FROM public.accounts
+  WHERE user_id = p_user_id AND deleted_at IS NULL AND type = 'cash'
+  ORDER BY created_at ASC, id ASC LIMIT 1;
+
+  SELECT id INTO v_bank_acc
+  FROM public.accounts
+  WHERE user_id = p_user_id AND deleted_at IS NULL AND type = 'bank'
+  ORDER BY created_at ASC, id ASC LIMIT 1;
+  v_bank_acc := COALESCE(v_bank_acc, v_cash_acc);
+
+  SELECT id INTO v_first_acc
+  FROM public.accounts
+  WHERE user_id = p_user_id
+    AND deleted_at IS NULL
+    AND type NOT IN ('credit_card', 'investment')
+  ORDER BY created_at ASC, id ASC LIMIT 1;
+
+  FOR v_acc IN
+    SELECT id, COALESCE(initial_balance, 0) AS initial_balance
+    FROM public.accounts
+    WHERE user_id = p_user_id AND deleted_at IS NULL
+  LOOP
+    v_balances := pg_catalog.jsonb_set(
+      v_balances,
+      ARRAY[v_acc.id::text],
+      pg_catalog.to_jsonb(v_acc.initial_balance)
+    );
+  END LOOP;
+
+  FOR v_tx IN
+    SELECT type, amount, payment_method, account_id, transfer_to_account_id, installments
+    FROM public.transactions
+    WHERE user_id = p_user_id AND deleted_at IS NULL
+  LOOP
+    v_origin := COALESCE(
+      v_tx.account_id,
+      CASE
+        WHEN v_tx.payment_method = 'cash' THEN v_cash_acc
+        WHEN v_tx.payment_method IN ('transfer', 'card') THEN v_bank_acc
+        ELSE COALESCE(v_cash_acc, v_first_acc)
+      END
+    );
+
+    IF v_tx.type = 'transfer' OR v_tx.transfer_to_account_id IS NOT NULL THEN
+      IF v_origin IS NOT NULL AND v_balances ? (v_origin::text) THEN
+        v_bal := (v_balances ->> v_origin::text)::numeric - ABS(v_tx.amount);
+        v_balances := pg_catalog.jsonb_set(v_balances, ARRAY[v_origin::text], pg_catalog.to_jsonb(v_bal));
+      END IF;
+      v_dest := v_tx.transfer_to_account_id;
+      IF v_dest IS NOT NULL AND v_balances ? (v_dest::text) THEN
+        v_bal := (v_balances ->> v_dest::text)::numeric + ABS(v_tx.amount);
+        v_balances := pg_catalog.jsonb_set(v_balances, ARRAY[v_dest::text], pg_catalog.to_jsonb(v_bal));
+      END IF;
+    ELSE
+      IF v_origin IS NOT NULL AND v_balances ? (v_origin::text) THEN
+        v_tx_amount := ABS(v_tx.amount);
+        IF v_tx.type = 'expense'
+           AND v_tx.installments IS NOT NULL
+           AND pg_catalog.jsonb_typeof(v_tx.installments) = 'object'
+           AND COALESCE((v_tx.installments ->> 'months')::integer, 0) > 1
+           AND COALESCE((v_tx.installments ->> 'alreadyPaidCount')::integer, 0) > 0 THEN
+          v_months := (v_tx.installments ->> 'months')::integer;
+          v_paid_before := LEAST(GREATEST((v_tx.installments ->> 'alreadyPaidCount')::integer, 0), v_months - 1);
+          v_total_cents := pg_catalog.round(
+            COALESCE(NULLIF((v_tx.installments ->> 'totalAmount')::numeric, 0), ABS(v_tx.amount)) * 100
+          )::bigint;
+          v_base := v_total_cents / v_months;
+          v_rem := v_total_cents - (v_base * v_months);
+          v_tx_amount := ((v_base * (v_months - v_paid_before)) + GREATEST(0, v_rem - v_paid_before))::numeric / 100.0;
+        END IF;
+        v_bal := (v_balances ->> v_origin::text)::numeric +
+          CASE WHEN v_tx.type = 'income' THEN v_tx_amount ELSE -v_tx_amount END;
+        v_balances := pg_catalog.jsonb_set(v_balances, ARRAY[v_origin::text], pg_catalog.to_jsonb(v_bal));
+      END IF;
+    END IF;
+  END LOOP;
+
+  FOR v_debt IN
+    SELECT id, amount, note, account_id
+    FROM public.debts
+    WHERE user_id = p_user_id AND deleted_at IS NULL
+  LOOP
+    v_is_i_owe := COALESCE(v_debt.note, '') LIKE '%[yo_debo]%';
+
+    IF v_debt.account_id IS NOT NULL AND v_balances ? (v_debt.account_id::text) THEN
+      v_bal := (v_balances ->> v_debt.account_id::text)::numeric +
+        CASE WHEN v_is_i_owe THEN v_debt.amount ELSE -v_debt.amount END;
+      v_balances := pg_catalog.jsonb_set(v_balances, ARRAY[v_debt.account_id::text], pg_catalog.to_jsonb(v_bal));
+    END IF;
+
+    FOR v_pay IN
+      SELECT amount, payment_method, account_id
+      FROM public.debt_payments
+      WHERE user_id = p_user_id AND debt_id = v_debt.id AND deleted_at IS NULL
+    LOOP
+      v_origin := COALESCE(
+        v_pay.account_id,
+        CASE
+          WHEN v_pay.payment_method = 'cash' THEN v_cash_acc
+          WHEN v_pay.payment_method IN ('transfer', 'card') THEN v_bank_acc
+          ELSE COALESCE(v_cash_acc, v_first_acc)
+        END
+      );
+      IF v_origin IS NOT NULL AND v_balances ? (v_origin::text) THEN
+        v_bal := (v_balances ->> v_origin::text)::numeric +
+          CASE WHEN v_is_i_owe THEN -v_pay.amount ELSE v_pay.amount END;
+        v_balances := pg_catalog.jsonb_set(v_balances, ARRAY[v_origin::text], pg_catalog.to_jsonb(v_bal));
+      END IF;
+    END LOOP;
+  END LOOP;
+
+  RETURN v_balances;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.mcp_compute_account_balances(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mcp_compute_account_balances(UUID) TO service_role;
+
+-- Integer-cent monthly expense proration helper matching getEffectiveExpenseCentsForMonth()
+CREATE OR REPLACE FUNCTION public.mcp_effective_expense_amount(
+  p_type TEXT,
+  p_amount NUMERIC,
+  p_date TIMESTAMPTZ,
+  p_installments JSONB,
+  p_year INTEGER,
+  p_month INTEGER
+)
+RETURNS NUMERIC
+LANGUAGE plpgsql
+IMMUTABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_start TIMESTAMPTZ;
+  v_end TIMESTAMPTZ;
+  v_months INTEGER;
+  v_paid_before INTEGER;
+  v_total_cents BIGINT;
+  v_base BIGINT;
+  v_rem BIGINT;
+  v_first_ym TEXT;
+  v_first_year INTEGER;
+  v_first_month INTEGER;
+  v_offset INTEGER;
+  v_settle_at TEXT;
+  v_settle_year INTEGER;
+  v_settle_month INTEGER;
+  v_settle_offset INTEGER;
+  v_idx INTEGER;
+  v_cents BIGINT;
+BEGIN
+  IF p_type <> 'expense' THEN
+    RETURN 0;
+  END IF;
+
+  IF p_installments IS NULL
+     OR pg_catalog.jsonb_typeof(p_installments) <> 'object'
+     OR COALESCE((p_installments ->> 'months')::integer, 0) <= 1 THEN
+    v_start := pg_catalog.make_timestamptz(p_year, p_month, 1, 0, 0, 0, 'UTC');
+    v_end := v_start + INTERVAL '1 month';
+    IF p_date >= v_start AND p_date < v_end THEN
+      RETURN ABS(COALESCE(p_amount, 0));
+    END IF;
+    RETURN 0;
+  END IF;
+
+  v_months := (p_installments ->> 'months')::integer;
+  v_paid_before := LEAST(GREATEST(COALESCE((p_installments ->> 'alreadyPaidCount')::integer, 0), 0), v_months - 1);
+  v_total_cents := pg_catalog.round(
+    COALESCE(NULLIF((p_installments ->> 'totalAmount')::numeric, 0), ABS(COALESCE(p_amount, 0))) * 100
+  )::bigint;
+  v_base := v_total_cents / v_months;
+  v_rem := v_total_cents - (v_base * v_months);
+
+  v_first_ym := p_installments ->> 'firstBillingMonth';
+  IF v_first_ym IS NULL OR v_first_ym !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' THEN
+    RETURN 0;
+  END IF;
+  v_first_year := pg_catalog.split_part(v_first_ym, '-', 1)::integer;
+  v_first_month := pg_catalog.split_part(v_first_ym, '-', 2)::integer;
+  v_offset := ((p_year - v_first_year) * 12) + (p_month - v_first_month);
+
+  v_settle_at := p_installments ->> 'settledEarlyAt';
+  IF v_settle_at IS NOT NULL AND v_settle_at ~ '^[0-9]{4}-(0[1-9]|1[0-2])' THEN
+    v_settle_year := pg_catalog.substr(v_settle_at, 1, 4)::integer;
+    v_settle_month := pg_catalog.substr(v_settle_at, 6, 2)::integer;
+    v_settle_offset := ((v_settle_year - v_first_year) * 12) + (v_settle_month - v_first_month);
+    IF v_offset < v_settle_offset THEN
+      v_idx := v_paid_before + v_offset;
+      IF v_offset < 0 OR v_idx >= v_months THEN
+        RETURN 0;
+      END IF;
+      v_cents := v_base + CASE WHEN v_idx < v_rem THEN 1 ELSE 0 END;
+      RETURN v_cents::numeric / 100.0;
+    ELSIF v_offset = v_settle_offset AND v_settle_offset >= 0 AND (v_paid_before + v_settle_offset) < v_months THEN
+      v_idx := v_paid_before + v_settle_offset;
+      v_cents := (v_base * (v_months - v_idx)) + GREATEST(0, v_rem - v_idx);
+      RETURN v_cents::numeric / 100.0;
+    END IF;
+    RETURN 0;
+  END IF;
+
+  v_idx := v_paid_before + v_offset;
+  IF v_offset < 0 OR v_idx >= v_months THEN
+    RETURN 0;
+  END IF;
+  v_cents := v_base + CASE WHEN v_idx < v_rem THEN 1 ELSE 0 END;
+  RETURN v_cents::numeric / 100.0;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.mcp_effective_expense_amount(TEXT, NUMERIC, TIMESTAMPTZ, JSONB, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mcp_effective_expense_amount(TEXT, NUMERIC, TIMESTAMPTZ, JSONB, INTEGER, INTEGER) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.mcp_create_account(
   p_grant_id UUID,
@@ -693,6 +993,7 @@ DECLARE
   v_icon JSONB;
   v_payee JSONB;
   v_installments JSONB;
+  v_acc_type TEXT;
   v_exists BOOLEAN;
   v_tx RECORD;
   v_res JSONB;
@@ -720,9 +1021,18 @@ BEGIN
   v_method := COALESCE(p_payment_method, CASE WHEN p_type = 'transfer' THEN 'transfer' ELSE 'cash' END);
   PERFORM public.mcp_validate_payment_method(v_user_id, p_account_id, v_method);
 
+  IF p_account_id IS NOT NULL THEN
+    SELECT a.type INTO v_acc_type
+    FROM public.accounts a
+    WHERE a.id = p_account_id AND a.user_id = v_user_id AND a.deleted_at IS NULL;
+  END IF;
+
   IF p_type = 'transfer' THEN
     IF p_account_id IS NULL OR p_transfer_to_account_id IS NULL OR p_account_id = p_transfer_to_account_id THEN
       RAISE EXCEPTION 'INVALID_TRANSFER_TARGET';
+    END IF;
+    IF v_acc_type = 'credit_card' THEN
+      RAISE EXCEPTION 'CREDIT_CARD_TRANSFER_OUT_NOT_ALLOWED';
     END IF;
     SELECT EXISTS (
       SELECT 1 FROM public.accounts a
@@ -738,11 +1048,17 @@ BEGIN
     IF p_transfer_to_account_id IS NOT NULL THEN
       RAISE EXCEPTION 'INVALID_TRANSFER_TARGET';
     END IF;
+    IF p_type = 'saving' AND v_acc_type = 'credit_card' THEN
+      RAISE EXCEPTION 'SAVING_NOT_ALLOWED_ON_CREDIT_CARD';
+    END IF;
   END IF;
 
   IF p_installments IS NOT NULL AND p_installments <> 'null'::jsonb THEN
     IF p_type <> 'expense' THEN
       RAISE EXCEPTION 'INSTALLMENTS_REQUIRE_EXPENSE';
+    END IF;
+    IF v_acc_type IS NOT NULL AND v_acc_type <> 'credit_card' THEN
+      RAISE EXCEPTION 'INSTALLMENTS_REQUIRE_CREDIT_CARD';
     END IF;
     v_installments := public.mcp_validate_installment_meta(p_installments);
   END IF;
@@ -841,6 +1157,7 @@ DECLARE
   v_payee JSONB;
   v_installments JSONB;
   v_is_yield BOOLEAN;
+  v_acc_type TEXT;
   v_exists BOOLEAN;
   v_res JSONB;
 BEGIN
@@ -916,6 +1233,19 @@ BEGIN
 
   PERFORM public.mcp_validate_payment_method(v_user_id, v_account_id, v_method);
 
+  IF v_account_id IS NOT NULL THEN
+    SELECT a.type INTO v_acc_type
+    FROM public.accounts a
+    WHERE a.id = v_account_id AND a.user_id = v_user_id AND a.deleted_at IS NULL;
+  END IF;
+
+  IF v_type = 'transfer' AND v_acc_type = 'credit_card' THEN
+    RAISE EXCEPTION 'CREDIT_CARD_TRANSFER_OUT_NOT_ALLOWED';
+  END IF;
+  IF v_type = 'saving' AND v_acc_type = 'credit_card' THEN
+    RAISE EXCEPTION 'SAVING_NOT_ALLOWED_ON_CREDIT_CARD';
+  END IF;
+
   IF COALESCE(p_clear_note, false) THEN
     v_note := NULL;
   ELSIF p_note IS NOT NULL THEN
@@ -935,6 +1265,9 @@ BEGIN
   IF COALESCE(p_clear_installments, false) THEN
     v_installments := NULL;
   ELSIF p_installments IS NOT NULL AND p_installments <> 'null'::jsonb THEN
+    IF v_acc_type IS NOT NULL AND v_acc_type <> 'credit_card' THEN
+      RAISE EXCEPTION 'INSTALLMENTS_REQUIRE_CREDIT_CARD';
+    END IF;
     v_installments := public.mcp_validate_installment_meta(p_installments);
   ELSIF v_type = 'expense' THEN
     v_installments := v_tx.installments;
@@ -1181,6 +1514,7 @@ DECLARE
   v_investments_total NUMERIC := 0;
   v_credit_cards_used NUMERIC := 0;
 BEGIN
+  PERFORM pg_catalog.set_config('statement_timeout', '3000ms', true);
   v_user_id := public.mcp_assert_grant_context(p_grant_id, 'mcp:read:overview', false);
   v_year := COALESCE(p_year, EXTRACT(YEAR FROM (pg_catalog.now() AT TIME ZONE 'UTC'))::int);
   v_month := COALESCE(p_month, EXTRACT(MONTH FROM (pg_catalog.now() AT TIME ZONE 'UTC'))::int);
@@ -1212,17 +1546,21 @@ BEGIN
   WHERE a.user_id = v_user_id AND a.deleted_at IS NULL;
 
   SELECT
-    COALESCE(SUM(CASE WHEN t.type = 'income' THEN ABS(t.amount) ELSE 0 END), 0),
-    COALESCE(SUM(CASE WHEN t.type = 'expense' THEN ABS(t.amount) ELSE 0 END), 0),
-    COALESCE(SUM(CASE WHEN t.type = 'saving' THEN ABS(t.amount) ELSE 0 END), 0),
-    COALESCE(SUM(CASE WHEN t.type = 'transfer' OR t.transfer_to_account_id IS NOT NULL THEN ABS(t.amount) ELSE 0 END), 0),
-    COUNT(*)::int
+    COALESCE(SUM(CASE WHEN t.date >= v_start AND t.date < v_end AND t.type = 'income' THEN ABS(t.amount) ELSE 0 END), 0),
+    COALESCE(SUM(CASE WHEN t.type = 'expense' AND t.transfer_to_account_id IS NULL
+      THEN public.mcp_effective_expense_amount(t.type, t.amount, t.date, t.installments, v_year, v_month)
+      ELSE 0 END), 0),
+    COALESCE(SUM(CASE WHEN t.date >= v_start AND t.date < v_end AND t.type = 'saving' THEN ABS(t.amount) ELSE 0 END), 0),
+    COALESCE(SUM(CASE WHEN t.date >= v_start AND t.date < v_end AND (t.type = 'transfer' OR t.transfer_to_account_id IS NOT NULL) THEN ABS(t.amount) ELSE 0 END), 0),
+    COUNT(*) FILTER (WHERE t.date >= v_start AND t.date < v_end)::int
   INTO v_income, v_expenses, v_savings, v_transfers, v_tx_count
   FROM public.transactions t
   WHERE t.user_id = v_user_id
     AND t.deleted_at IS NULL
-    AND t.date >= v_start
-    AND t.date < v_end;
+    AND (
+      (t.date >= v_start AND t.date < v_end)
+      OR (t.type = 'expense' AND t.installments IS NOT NULL)
+    );
 
   SELECT COALESCE(SUM(g.saved), 0), COALESCE(SUM(g.target), 0)
   INTO v_goals_saved, v_goals_target

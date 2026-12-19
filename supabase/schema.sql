@@ -111,6 +111,13 @@ ALTER TABLE transactions
         AND (installments->>'months')::integer BETWEEN 2 AND 60
         AND (installments->>'totalAmount')::numeric > 0
         AND (installments->>'firstBillingMonth') ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
+        AND (
+          NOT (installments ? 'alreadyPaidCount')
+          OR (
+            (installments->>'alreadyPaidCount')::integer >= 0
+            AND (installments->>'alreadyPaidCount')::integer < (installments->>'months')::integer
+          )
+        )
       )
     );
 
@@ -378,6 +385,7 @@ SELECT id, user_id, name, type, initial_balance, currency, denominations,
        created_at, updated_at
 FROM accounts
 WHERE deleted_at IS NULL;
+REVOKE ALL ON accounts_safe FROM PUBLIC, anon;
 GRANT SELECT ON accounts_safe TO authenticated;
 
 -- Vista segura para transactions (sin external_payee)
@@ -390,6 +398,7 @@ SELECT id, user_id, type, category, concept, amount, date, note, icon,
        created_at, updated_at
 FROM transactions
 WHERE deleted_at IS NULL;
+REVOKE ALL ON transactions_safe FROM PUBLIC, anon;
 GRANT SELECT ON transactions_safe TO authenticated;
 
 -- Vista segura para debt_payments (sin external_payee)

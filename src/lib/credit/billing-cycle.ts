@@ -27,6 +27,14 @@ function clampedDate(year: number, month: number, day: number): Date {
   return new Date(year, month, clampedDay, 12, 0, 0);
 }
 
+function toCalendarNoon(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0);
+}
+
+function parseCalendarNoon(value: string): Date {
+  return toCalendarNoon(parseDateLocal(value));
+}
+
 function calendarDayDiff(from: Date, to: Date): number {
   const start = new Date(from.getFullYear(), from.getMonth(), from.getDate());
   const end = new Date(to.getFullYear(), to.getMonth(), to.getDate());
@@ -109,13 +117,13 @@ function applyDebtsToLedgerCents(
   let delta = 0;
   for (const debt of debts) {
     const iOwe = isDebtIOwe(debt);
-    const debtDate = parseDateLocal(debt.date);
+    const debtDate = parseCalendarNoon(debt.date);
     if (debtDate.getTime() <= endTs && debt.accountId === accountId) {
       const amount = toCents(debt.amount);
       delta += iOwe ? amount : -amount;
     }
     for (const payment of debt.payments ?? []) {
-      const payDate = parseDateLocal(payment.date);
+      const payDate = parseCalendarNoon(payment.date);
       if (payDate.getTime() > endTs || payment.accountId !== accountId) continue;
       const amount = toCents(payment.amount);
       delta += iOwe ? -amount : amount;
@@ -134,7 +142,7 @@ function computeLedgerBalanceCents(
   const endTs = refDate.getTime();
 
   for (const tx of transactions) {
-    const date = parseDateLocal(tx.date);
+    const date = parseCalendarNoon(tx.date);
     if (date.getTime() > endTs) continue;
     if (isInternalTransfer(tx)) {
       if (tx.accountId === account.id) cents -= toCents(Math.abs(tx.amount));
@@ -165,7 +173,7 @@ function paymentsAfterCutCents(
   let total = 0;
   for (const tx of transactions) {
     if (!isIncomingTransferTo(tx, accountId)) continue;
-    const date = parseDateLocal(tx.date);
+    const date = parseCalendarNoon(tx.date);
     if (date.getTime() > lastCutDate.getTime() && date.getTime() <= refDate.getTime()) {
       total += toCents(Math.abs(tx.amount));
     }
@@ -181,7 +189,7 @@ function paymentsUpToCutCents(
   let total = 0;
   for (const tx of transactions) {
     if (!isIncomingTransferTo(tx, accountId)) continue;
-    const date = parseDateLocal(tx.date);
+    const date = parseCalendarNoon(tx.date);
     if (date.getTime() <= lastCutDate.getTime()) {
       total += toCents(Math.abs(tx.amount));
     }
@@ -198,13 +206,13 @@ function closedStatementChargesCents(
   const lastMonth = window.lastCutDate.getMonth();
   let total = 0;
   for (const tx of transactions) {
-    if (tx.type !== "expense" || tx.accountId !== accountId) continue;
+    if (tx.type !== "expense" || isInternalTransfer(tx) || tx.accountId !== accountId) continue;
     const hasMsi = Boolean(tx.installments && tx.installments.months > 1);
     if (hasMsi) {
       total += getEffectiveExpenseCentsForMonth(tx, lastYear, lastMonth);
       continue;
     }
-    const date = parseDateLocal(tx.date);
+    const date = parseCalendarNoon(tx.date);
     if (
       date.getTime() > window.prevCutDate.getTime() &&
       date.getTime() <= window.lastCutDate.getTime()
@@ -224,7 +232,7 @@ function nextStatementAccumulatedCents(
   const nextParsed = parseYearMonth(window.nextStatementYearMonth);
   let total = 0;
   for (const tx of transactions) {
-    if (tx.type !== "expense" || tx.accountId !== accountId) continue;
+    if (tx.type !== "expense" || isInternalTransfer(tx) || tx.accountId !== accountId) continue;
     const hasMsi = Boolean(tx.installments && tx.installments.months > 1);
     if (hasMsi) {
       if (nextParsed) {
@@ -236,7 +244,7 @@ function nextStatementAccumulatedCents(
       }
       continue;
     }
-    const date = parseDateLocal(tx.date);
+    const date = parseCalendarNoon(tx.date);
     if (
       date.getTime() > window.lastCutDate.getTime() &&
       date.getTime() <= refDate.getTime() &&
@@ -270,7 +278,7 @@ function deferredMsiCents(
 ): number {
   let total = 0;
   for (const tx of transactions) {
-    if (tx.type !== "expense" || tx.accountId !== accountId) continue;
+    if (tx.type !== "expense" || isInternalTransfer(tx) || tx.accountId !== accountId) continue;
     total += futureMsiForMonthCents(tx, closedYearMonth);
   }
   return total;
@@ -313,13 +321,14 @@ export function computeCreditCardStatement(
   referenceDate: Date = new Date(),
 ): CreditCardStatement {
   const refDate = referenceDate ?? new Date();
+  const refNoon = toCalendarNoon(refDate);
   const meta = account.creditCard;
   const creditLimitCents = toCents(meta?.creditLimit ?? 0);
   const cutDay = meta?.cutDay ?? 1;
   const dueDay = meta?.dueDay ?? cutDay;
-  const window = resolveCreditBillingWindow(cutDay, dueDay, refDate);
+  const window = resolveCreditBillingWindow(cutDay, dueDay, refNoon);
 
-  const ledgerCents = computeLedgerBalanceCents(account, transactions, debts, refDate);
+  const ledgerCents = computeLedgerBalanceCents(account, transactions, debts, refNoon);
   const totalUsedCents = Math.max(0, -ledgerCents);
   const availableCreditCents = Math.max(0, creditLimitCents - totalUsedCents);
 
@@ -327,7 +336,7 @@ export function computeCreditCardStatement(
     account.id,
     transactions,
     window.lastCutDate,
-    refDate,
+    refNoon,
   );
   const statementTotalDueCents = statementDueCents(
     account,
@@ -351,12 +360,12 @@ export function computeCreditCardStatement(
     paymentsAfterLastCut: fromCents(paymentsAfterLastCutCents),
     paymentToAvoidInterest: fromCents(paymentToAvoidInterestCents),
     nextStatementBalance: fromCents(
-      nextStatementAccumulatedCents(account.id, transactions, window, refDate),
+      nextStatementAccumulatedCents(account.id, transactions, window, refNoon),
     ),
     deferredMsiTotal: fromCents(
       deferredMsiCents(account.id, transactions, window.statementYearMonth),
     ),
-    activePlansCount: listActiveInstallmentPlansForCard(account, transactions, refDate)
+    activePlansCount: listActiveInstallmentPlansForCard(account, transactions, refNoon)
       .length,
     window,
   };

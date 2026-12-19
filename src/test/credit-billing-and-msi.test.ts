@@ -526,4 +526,23 @@ describe("computeCreditCardStatement", () => {
     expect(statement.statementTotalDue).toBe(1700);
     expect(statement.nextStatementBalance).toBe(800);
   });
+
+  it("classifies cut-day afternoon ISO timestamps by calendar day and handles midnight refDate", () => {
+    const cutDayAfternoon = new Date(2026, 5, 15, 19, 30, 0).toISOString();
+    const sameDayAfternoon = new Date(2026, 5, 20, 18, 45, 0).toISOString();
+    const midnightRef = new Date(2026, 5, 20, 0, 0, 0);
+    const statement = computeCreditCardStatement(
+      CREDIT_CARD,
+      [
+        expense({ id: "on-cut-iso", accountId: "card-1", amount: 750, date: cutDayAfternoon }),
+        expense({ id: "after-cut-iso", accountId: "card-1", amount: 250, date: sameDayAfternoon }),
+      ],
+      [],
+      midnightRef,
+    );
+    expect(statement.totalUsed).toBe(1000);
+    expect(statement.statementTotalDue).toBe(750);
+    expect(statement.paymentToAvoidInterest).toBe(750);
+    expect(statement.nextStatementBalance).toBe(250);
+  });
 });
