@@ -4,11 +4,68 @@ import { useQuickTxModal } from "@/store/ui-quick-tx-store";
 import {
   cashTotalFromDenominations,
   computeBalances,
+  computeCreditCardStatement,
+  fromCents,
+  getEffectiveExpenseCentsForMonth,
   isFixedActiveInMonth,
   isIOweDebt,
   monthlyAmount,
   parseDateLocal,
+  type Debt,
 } from "@/lib/finance";
+
+export interface DashboardHeroSummary {
+  availableMoney: number;
+  cash: number;
+  debitBank: number;
+  investmentsTotal: number;
+  goalsSaved: number;
+  creditDueThisCycle: number;
+  nextCreditDueDate: Date | null;
+  creditCardCount: number;
+  totalCreditDebt: number;
+  receivables: number;
+  yoDeboLiabilities: number;
+  netWorth: number;
+  monthlyNetFlow: number;
+}
+
+export interface DashboardWealthBreakdown {
+  cash: number;
+  bank: number;
+  liquidAssets: number;
+  investmentsTotal: number;
+  goalsSaved: number;
+  receivables: number;
+  totalAssets: number;
+  liabilities: number;
+  netWorth: number;
+  monthlyNetFlow: number;
+  percentChange: number;
+}
+
+export interface DashboardUpcomingCreditDue {
+  accountId: string;
+  name: string;
+  amount: number;
+  daysLeft: number;
+  dueDate: Date;
+  statementYearMonth: string;
+}
+
+function pendingDebtSum(debts: Debt[], endOfMonth: Date, iOwe: boolean): number {
+  return debts
+    .filter((d) => isIOweDebt(d) === iOwe)
+    .reduce((sum, d) => {
+      const debtDate = parseDateLocal(d.date);
+      if (debtDate > endOfMonth) return sum;
+      const paid = (d.payments || []).reduce((paidSum, p) => {
+        const payDate = parseDateLocal(p.date);
+        return payDate <= endOfMonth ? paidSum + p.amount : paidSum;
+      }, 0);
+      return sum + Math.max(0, d.amount - paid);
+    }, 0);
+}
 
 export function useDashboardMetrics() {
   const {
@@ -68,19 +125,25 @@ export function useDashboardMetrics() {
     };
 
     for (const t of transactions) {
-      const d = parseDateLocal(t.date);
-      if (d.getMonth() !== activeMonth || d.getFullYear() !== activeYear) continue;
       const isInternalTransfer =
         t.type === "transfer" ||
-        (t.transferToAccountId && accounts.some((a) => a.id === t.transferToAccountId));
+        Boolean(
+          t.transferToAccountId &&
+            accounts.some((a) => a.id === t.transferToAccountId),
+        );
       if (isInternalTransfer) continue;
+      if (t.type === "expense") {
+        // MSI purchases contribute only their exact 1/N installment in the active month.
+        expense += fromCents(getEffectiveExpenseCentsForMonth(t, activeYear, activeMonth));
+        continue;
+      }
+      const d = parseDateLocal(t.date);
+      if (d.getMonth() !== activeMonth || d.getFullYear() !== activeYear) continue;
       if (t.type === "income") {
         if (t.category !== "Meta") income += t.amount;
         else saving -= t.amount;
       } else if (t.type === "saving") {
         saving += t.amount;
-      } else {
-        expense += t.amount;
       }
     }
 
@@ -229,63 +292,97 @@ export function useDashboardMetrics() {
     };
   }, [fixedItems, transactions, debts, accounts, activeMonth, activeYear]);
 
-  const wealthBreakdown = useMemo(() => {
+  const heroSummary = useMemo<DashboardHeroSummary>(() => {
     const endOfMonth = new Date(activeYear, activeMonth + 1, 0, 23, 59, 59);
     const balances = computeBalances(accounts, transactions, debts, endOfMonth);
+    const now = new Date();
 
     let cash = 0;
-    let bank = 0;
-    let liabilities = 0;
+    let debitBank = 0;
+    let investmentsTotal = 0;
+    let creditDueThisCycle = 0;
+    let nextCreditDueDate: Date | null = null;
+    let creditCardCount = 0;
+    let totalCreditDebt = 0;
 
-    for (const a of accounts) {
-      const bal = balances[a.id] ?? a.initialBalance ?? 0;
-      if (bal < 0) {
-        liabilities += Math.abs(bal);
-      } else if (a.type === "cash") {
-        if (a.denominations && a.denominations.length > 0) {
-          cash += cashTotalFromDenominations(a.denominations);
-        } else {
-          cash += bal;
+    for (const account of accounts) {
+      const balance = balances[account.id] ?? account.initialBalance ?? 0;
+      if (account.type === "cash") {
+        const cashValue =
+          account.denominations && account.denominations.length > 0
+            ? cashTotalFromDenominations(account.denominations)
+            : balance;
+        cash += Math.max(0, cashValue);
+      } else if (account.type === "bank" || account.type === "other") {
+        debitBank += Math.max(0, balance);
+      } else if (account.type === "investment") {
+        investmentsTotal += Math.max(0, balance);
+      } else if (account.type === "credit_card") {
+        creditCardCount += 1;
+        const statement = computeCreditCardStatement(account, transactions, debts, now);
+        creditDueThisCycle += Math.max(0, statement.paymentToAvoidInterest);
+        totalCreditDebt += Math.max(0, statement.totalUsed);
+        if (statement.paymentToAvoidInterest > 0) {
+          const dueDate = statement.window.paymentDueDate;
+          if (!nextCreditDueDate || dueDate.getTime() < nextCreditDueDate.getTime()) {
+            nextCreditDueDate = dueDate;
+          }
         }
-      } else {
-        bank += bal;
       }
     }
 
-    const liquidAssets = cash + bank;
-    const goalsSaved = goals.reduce((sum, g) => sum + (g.saved || 0), 0);
+    const receivables = pendingDebtSum(debts, endOfMonth, false);
+    const yoDeboLiabilities = pendingDebtSum(debts, endOfMonth, true);
+    const availableMoney = Math.max(0, cash + debitBank);
+    const goalsSaved = goals.reduce((sum, goal) => sum + Math.max(0, goal.saved || 0), 0);
+    const netWorth =
+      availableMoney +
+      investmentsTotal +
+      receivables -
+      (totalCreditDebt + yoDeboLiabilities);
 
-    const receivables = debts
-      .filter((d) => !isIOweDebt(d))
-      .reduce((sum, d) => {
-        const debtDate = parseDateLocal(d.date);
-        if (debtDate > endOfMonth) return sum;
-        const paid = (d.payments || []).reduce((pSum, p) => {
-          const payDate = parseDateLocal(p.date);
-          return payDate <= endOfMonth ? pSum + p.amount : pSum;
-        }, 0);
-        return sum + Math.max(0, d.amount - paid);
-      }, 0);
+    return {
+      availableMoney,
+      cash,
+      debitBank,
+      investmentsTotal,
+      goalsSaved,
+      creditDueThisCycle,
+      nextCreditDueDate,
+      creditCardCount,
+      totalCreditDebt,
+      receivables,
+      yoDeboLiabilities,
+      netWorth,
+      monthlyNetFlow: monthStats.net,
+    };
+  }, [accounts, transactions, debts, goals, activeYear, activeMonth, monthStats.net]);
 
-    const yoDeboLiabilities = debts
-      .filter((d) => isIOweDebt(d))
-      .reduce((sum, d) => {
-        const debtDate = parseDateLocal(d.date);
-        if (debtDate > endOfMonth) return sum;
-        const paid = (d.payments || []).reduce((pSum, p) => {
-          const payDate = parseDateLocal(p.date);
-          return payDate <= endOfMonth ? pSum + p.amount : pSum;
-        }, 0);
-        return sum + Math.max(0, d.amount - paid);
-      }, 0);
+  const hasInvestmentAccount = accounts.some((account) => account.type === "investment");
 
-    liabilities += yoDeboLiabilities;
+  const creditUpcoming = useMemo<DashboardUpcomingCreditDue[]>(() => {
+    const now = new Date();
+    const items: DashboardUpcomingCreditDue[] = [];
+    for (const account of accounts) {
+      if (account.type !== "credit_card" || !account.creditCard) continue;
+      const statement = computeCreditCardStatement(account, transactions, debts, now);
+      const daysLeft = statement.window.daysUntilDue;
+      if (statement.paymentToAvoidInterest <= 0 || daysLeft < 0 || daysLeft > 14) continue;
+      items.push({
+        accountId: account.id,
+        name: account.name,
+        amount: statement.paymentToAvoidInterest,
+        daysLeft,
+        dueDate: statement.window.paymentDueDate,
+        statementYearMonth: statement.window.statementYearMonth,
+      });
+    }
+    return items.sort((a, b) => a.daysLeft - b.daysLeft);
+  }, [accounts, transactions, debts]);
 
-    const totalAssets = Math.max(0, liquidAssets + receivables);
-    const netWorth = totalAssets - liabilities;
-
-    const monthlyNetFlow = monthStats.net;
-    const prevNet = netWorth - monthlyNetFlow;
+  const wealthBreakdown = useMemo<DashboardWealthBreakdown>(() => {
+    const monthlyNetFlow = heroSummary.monthlyNetFlow;
+    const prevNet = heroSummary.netWorth - monthlyNetFlow;
     const percentChange =
       prevNet !== 0
         ? (monthlyNetFlow / Math.abs(prevNet)) * 100
@@ -296,18 +393,22 @@ export function useDashboardMetrics() {
         : 0;
 
     return {
-      cash,
-      bank,
-      liquidAssets,
-      goalsSaved,
-      receivables,
-      totalAssets,
-      liabilities,
-      netWorth,
+      cash: heroSummary.cash,
+      bank: heroSummary.debitBank,
+      liquidAssets: heroSummary.availableMoney,
+      investmentsTotal: heroSummary.investmentsTotal,
+      goalsSaved: heroSummary.goalsSaved,
+      receivables: heroSummary.receivables,
+      totalAssets: Math.max(
+        0,
+        heroSummary.availableMoney + heroSummary.investmentsTotal + heroSummary.receivables,
+      ),
+      liabilities: heroSummary.totalCreditDebt + heroSummary.yoDeboLiabilities,
+      netWorth: heroSummary.netWorth,
       monthlyNetFlow,
       percentChange,
     };
-  }, [accounts, transactions, debts, goals, monthStats.net, activeYear, activeMonth]);
+  }, [heroSummary]);
 
   const upcoming = useMemo(() => {
     const today = new Date();
@@ -378,7 +479,7 @@ export function useDashboardMetrics() {
 
   const mask = (s: string) => (hide ? "••••••" : s);
   const trend: "up" | "down" | "flat" =
-    wealthBreakdown.monthlyNetFlow > 0 ? "up" : wealthBreakdown.monthlyNetFlow < 0 ? "down" : "flat";
+    heroSummary.monthlyNetFlow > 0 ? "up" : heroSummary.monthlyNetFlow < 0 ? "down" : "flat";
   const formattedPercent =
     Math.abs(wealthBreakdown.percentChange) < 0.05
       ? "0.0"
@@ -393,6 +494,9 @@ export function useDashboardMetrics() {
     toggleHide,
     mask,
     monthStats,
+    heroSummary,
+    hasInvestmentAccount,
+    creditUpcoming,
     wealthBreakdown,
     upcoming,
     recent,

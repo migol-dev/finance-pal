@@ -19,6 +19,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   CalendarClock,
+  CreditCard,
   Volume2,
   EyeOff,
   Plus,
@@ -468,7 +469,36 @@ export const NotificacionesSection = memo(function NotificacionesSection({
             )}
           </div>
 
-          {/* 4. Metas de Ahorro y Presupuestos */}
+          {/* 4. Recordatorios de fecha límite de tarjetas */}
+          <div className="rounded-xl bg-card border border-border/60 p-5 shadow-soft space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <CreditCard className="size-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-foreground">
+                    Recordatorios de fecha límite de tarjetas
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Te avisamos antes del pago para no generar intereses en tus tarjetas de crédito
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={prefs.creditCardReminders ?? true}
+                onCheckedChange={(v) => updatePref("creditCardReminders", v)}
+                aria-label="Alternar recordatorios de fecha límite de tarjetas"
+              />
+            </div>
+            {(prefs.creditCardReminders ?? true) && (
+              <p className="border-t border-border/60 pt-3 text-xs text-muted-foreground">
+                Avisos locales programados según tu fecha límite de pago y tus preferencias de privacidad.
+              </p>
+            )}
+          </div>
+
+          {/* 5. Metas de Ahorro y Presupuestos */}
           <NotificacionesGoalsAndBudgetsCard
             prefs={prefs}
             allGoalDayChips={allGoalDayChips}
@@ -485,7 +515,7 @@ export const NotificacionesSection = memo(function NotificacionesSection({
             }
           />
 
-          {/* 5 & 6. Horario Preferido, Silencioso y Diagnóstico */}
+          {/* 6 & 7. Horario Preferido, Silencioso y Diagnóstico */}
           <NotificacionesScheduleCard
             prefs={prefs}
             scheduledCount={scheduledCount}

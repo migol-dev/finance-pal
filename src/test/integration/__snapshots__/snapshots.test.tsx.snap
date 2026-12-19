@@ -394,33 +394,30 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
         class="lg:col-span-7 space-y-8 min-w-0"
       >
         <section
-          aria-label="Resumen de patrimonio"
+          aria-label="Resumen de tu dinero disponible"
           class="pt-2"
         >
           <div
-            class="flex items-baseline justify-between gap-4 flex-wrap"
+            class="flex flex-wrap items-baseline justify-between gap-4"
           >
-            <div>
+            <div
+              class="min-w-0"
+            >
               <p
                 class="text-xs font-medium text-muted-foreground"
               >
-                Tu dinero total
-                <span
-                  class="sr-only"
-                >
-                  Patrimonio Neto Total
-                </span>
+                Disponible para usar
               </p>
               <p
-                class="text-xs text-muted-foreground mt-0.5"
+                class="mt-0.5 text-xs text-muted-foreground"
               >
-                Lo que tienes menos lo que debes
+                Efectivo y cuentas de débito
               </p>
               <div
-                class="flex items-baseline gap-3 mt-1.5 flex-wrap"
+                class="mt-1.5 flex flex-wrap items-baseline gap-3"
               >
                 <span
-                  class="font-display font-mono-tabular text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-foreground"
+                  class="font-display font-mono-tabular text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-6xl"
                 >
                   $0
                 </span>
@@ -454,6 +451,11 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
                     0.0
                     %)
                   </span>
+                  <span
+                    class="sr-only"
+                  >
+                    Sin cambio este mes
+                  </span>
                 </div>
               </div>
             </div>
@@ -461,12 +463,12 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
               class="text-right"
             >
               <span
-                class="text-xs text-muted-foreground block"
+                class="block text-xs text-muted-foreground"
               >
                 Mes actual
               </span>
               <span
-                class="text-xs font-mono-tabular text-foreground font-medium"
+                class="font-mono-tabular text-xs font-medium text-foreground"
               >
                 Diciembre
                  
@@ -475,87 +477,38 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
             </div>
           </div>
           <div
-            class="mt-6 pt-5 border-t border-border-subtle space-y-3"
+            class="mt-5 divide-y divide-border-subtle border-t border-border-subtle sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+          />
+          <div
+            class="mt-1"
           >
-            <div
-              class="space-y-2"
+            <button
+              aria-controls=":r3:"
+              aria-expanded="false"
+              class="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground sm:min-h-[40px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              type="button"
             >
-              <div
-                class="flex items-center justify-between gap-x-4 gap-y-2 text-xs font-mono-tabular flex-wrap"
+              <span>
+                Ver resumen completo
+              </span>
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-chevron-down size-4 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.75"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
               >
-                <div
-                  class="flex items-center gap-2 shrink-0"
-                >
-                  <span
-                    aria-hidden="true"
-                    class="size-2 rounded-full bg-primary shrink-0"
-                  />
-                  <span
-                    class="text-muted-foreground font-sans"
-                  >
-                    Lo que tienes:
-                    <span
-                      class="sr-only"
-                    >
-                      Activos Totales:
-                    </span>
-                  </span>
-                  <span
-                    class="font-semibold text-foreground"
-                  >
-                    $0
-                  </span>
-                </div>
-                <div
-                  class="flex items-center gap-2 shrink-0"
-                >
-                  <span
-                    aria-hidden="true"
-                    class="size-2 rounded-full bg-destructive shrink-0"
-                  />
-                  <span
-                    class="text-muted-foreground font-sans"
-                  >
-                    Lo que debes:
-                    <span
-                      class="sr-only"
-                    >
-                      Pasivos / Obligaciones:
-                    </span>
-                  </span>
-                  <span
-                    class="font-semibold text-foreground"
-                  >
-                    $0
-                  </span>
-                </div>
-              </div>
-              <div
-                class="flex flex-wrap items-center justify-between text-xs text-muted-foreground gap-2"
-              >
-                <span>
-                  Disponibles en cuentas y efectivo:
-                   
-                  <strong
-                    class="text-foreground font-mono-tabular"
-                  >
-                    $0
-                  </strong>
-                </span>
-              </div>
-            </div>
-            <div
-              class="h-1.5 w-full bg-muted rounded-full overflow-hidden flex"
-            >
-              <div
-                class="h-full bg-primary transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                style="width: 100%;"
-              />
-              <div
-                class="h-full bg-destructive transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                style="width: 0%;"
-              />
-            </div>
+                <path
+                  d="m6 9 6 6 6-6"
+                />
+              </svg>
+            </button>
           </div>
         </section>
         <div
@@ -902,7 +855,7 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
           class="space-y-6"
         >
           <section
-            aria-label="Próximos pagos fijos"
+            aria-label="Próximos pagos"
             class="space-y-3"
           >
             <div
@@ -934,11 +887,11 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
                 <h3
                   class="text-sm font-semibold text-foreground"
                 >
-                  Próximos Pagos Fijos
+                  Próximos pagos
                 </h3>
               </div>
               <div
-                class="flex items-center gap-3"
+                class="flex flex-wrap items-center justify-end gap-3"
               >
                 <span
                   class="text-xs text-muted-foreground font-mono-tabular"
@@ -988,7 +941,7 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
               <p
                 class="text-xs text-muted-foreground"
               >
-                No hay pagos fijos programados restantes para 
+                No hay pagos programados restantes para 
                 Diciembre
                 .
               </p>

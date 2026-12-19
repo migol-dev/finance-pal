@@ -1,5 +1,21 @@
-import { MONTHS, fmt } from "@/lib/finance";
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { useId, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  ChevronDown,
+  CreditCard,
+  Minus,
+  PiggyBank,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
+import { MONTHS, fmt, fmtDate } from "@/lib/finance";
+import { cn } from "@/lib/utils";
+import type {
+  DashboardHeroSummary,
+  DashboardWealthBreakdown,
+} from "./hooks/useDashboardMetrics";
 
 interface BalanceHeroCardProps {
   activeMonth: number;
@@ -7,15 +23,9 @@ interface BalanceHeroCardProps {
   trend: "up" | "down" | "flat";
   formattedPercent: string;
   mask: (s: string) => string;
-  wealthBreakdown: {
-    netWorth: number;
-    monthlyNetFlow: number;
-    totalAssets: number;
-    liabilities: number;
-    liquidAssets: number;
-    receivables: number;
-    goalsSaved: number;
-  };
+  heroSummary: DashboardHeroSummary;
+  hasInvestmentAccount: boolean;
+  wealthBreakdown: DashboardWealthBreakdown;
 }
 
 const TREND_BASE =
@@ -23,6 +33,8 @@ const TREND_BASE =
 const TREND_UP = "bg-primary/10 text-primary border-primary/20";
 const TREND_DOWN = "bg-destructive/10 text-destructive border-destructive/20";
 const TREND_FLAT = "bg-muted text-muted-foreground border-border-subtle";
+const LINK_TRANSITION =
+  "transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
 function trendTone(trend: BalanceHeroCardProps["trend"]): string {
   if (trend === "up") return TREND_UP;
@@ -31,64 +43,107 @@ function trendTone(trend: BalanceHeroCardProps["trend"]): string {
 }
 
 function TrendIcon({ trend }: { trend: BalanceHeroCardProps["trend"] }) {
-  if (trend === "up") return <ArrowUpRight className="size-3.5" strokeWidth={1.75} />;
-  if (trend === "down") return <ArrowDownRight className="size-3.5" strokeWidth={1.75} />;
-  return <Minus className="size-3.5" strokeWidth={1.75} />;
+  if (trend === "up") {
+    return <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden="true" />;
+  }
+  if (trend === "down") {
+    return <ArrowDownRight className="size-3.5" strokeWidth={1.75} aria-hidden="true" />;
+  }
+  return <Minus className="size-3.5" strokeWidth={1.75} aria-hidden="true" />;
 }
 
-function AssetBreakdownRows({
-  mask,
-  wealthBreakdown,
-}: Pick<BalanceHeroCardProps, "mask" | "wealthBreakdown">) {
+function trendLabel(trend: BalanceHeroCardProps["trend"]): string {
+  if (trend === "up") return "Subió este mes";
+  if (trend === "down") return "Bajó este mes";
+  return "Sin cambio este mes";
+}
+
+interface IndicatorLinkProps {
+  to: string;
+  icon: typeof Wallet;
+  label: string;
+  value: string;
+  hint?: string;
+}
+
+function IndicatorLink({ to, icon: Icon, label, value, hint }: IndicatorLinkProps) {
   return (
-    <>
-      <div className="flex items-center justify-between gap-x-4 gap-y-2 text-xs font-mono-tabular flex-wrap">
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="size-2 rounded-full bg-primary shrink-0" aria-hidden="true" />
-          <span className="text-muted-foreground font-sans">
-            Lo que tienes:
-            <span className="sr-only">Activos Totales:</span>
-          </span>
-          <span className="font-semibold text-foreground">
-            {mask(fmt(wealthBreakdown.totalAssets))}
-          </span>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="size-2 rounded-full bg-destructive shrink-0" aria-hidden="true" />
-          <span className="text-muted-foreground font-sans">
-            Lo que debes:
-            <span className="sr-only">Pasivos / Obligaciones:</span>
-          </span>
-          <span className="font-semibold text-foreground">
-            {mask(fmt(wealthBreakdown.liabilities))}
-          </span>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-between text-xs text-muted-foreground gap-2">
-        <span>
-          Disponibles en cuentas y efectivo:{" "}
-          <strong className="text-foreground font-mono-tabular">
-            {mask(fmt(wealthBreakdown.liquidAssets))}
-          </strong>
+    <Link
+      to={to}
+      className={cn(
+        "group flex min-h-[48px] items-center justify-between gap-3 rounded-lg py-3 sm:min-h-[40px] sm:px-4 sm:first:pl-0 sm:last:pr-0 hover:bg-muted/40",
+        LINK_TRANSITION,
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground group-hover:text-foreground">
+        <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <span className="truncate">{label}</span>
+      </span>
+      <span className="shrink-0 text-right">
+        <span className="block font-mono-tabular text-sm font-semibold text-foreground">
+          {value}
         </span>
-        {wealthBreakdown.receivables > 0 && (
-          <span>
-            Por cobrar:{" "}
-            <strong className="text-foreground font-mono-tabular">
-              {mask(fmt(wealthBreakdown.receivables))}
-            </strong>
+        {hint && (
+          <span className="block text-[11px] font-mono-tabular text-muted-foreground">
+            {hint}
           </span>
         )}
-        {wealthBreakdown.goalsSaved > 0 && (
-          <span>
-            En metas de ahorro:{" "}
-            <strong className="text-foreground font-mono-tabular">
-              {mask(fmt(wealthBreakdown.goalsSaved))}
-            </strong>
-          </span>
-        )}
-      </div>
-    </>
+      </span>
+    </Link>
+  );
+}
+
+function CreditDueIndicator({
+  mask,
+  heroSummary,
+}: Pick<BalanceHeroCardProps, "mask" | "heroSummary">) {
+  const pending = heroSummary.creditDueThisCycle > 0;
+  return (
+    <IndicatorLink
+      to="/cuentas?grupo=credit"
+      icon={CreditCard}
+      label="Por pagar al corte"
+      value={pending ? mask(fmt(heroSummary.creditDueThisCycle)) : "Al corriente"}
+      hint={
+        pending && heroSummary.nextCreditDueDate
+          ? `Vence ${fmtDate(heroSummary.nextCreditDueDate)}`
+          : "Sin pagos pendientes"
+      }
+    />
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 text-xs">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-mono-tabular font-semibold text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+function FullSummary({
+  panelId,
+  heroSummary,
+  wealthBreakdown,
+  mask,
+}: {
+  panelId: string;
+  heroSummary: DashboardHeroSummary;
+  wealthBreakdown: DashboardWealthBreakdown;
+  mask: (s: string) => string;
+}) {
+  return (
+    <dl id={panelId} className="space-y-2 border-t border-border-subtle pt-3 pb-1">
+      <DetailRow label="Efectivo" value={mask(fmt(heroSummary.cash))} />
+      <DetailRow label="Débito" value={mask(fmt(heroSummary.debitBank))} />
+      <DetailRow label="Por cobrar" value={mask(fmt(heroSummary.receivables))} />
+      <DetailRow
+        label="Deuda total tarjetas (incl. MSI)"
+        value={mask(fmt(heroSummary.totalCreditDebt))}
+      />
+      <DetailRow label="Patrimonio neto" value={mask(fmt(wealthBreakdown.netWorth))} />
+    </dl>
   );
 }
 
@@ -98,61 +153,99 @@ export function BalanceHeroCard({
   trend,
   formattedPercent,
   mask,
+  heroSummary,
+  hasInvestmentAccount,
   wealthBreakdown,
 }: BalanceHeroCardProps) {
-  const totalBase = wealthBreakdown.totalAssets + wealthBreakdown.liabilities;
-  const assetsPct = totalBase > 0 ? (wealthBreakdown.totalAssets / totalBase) * 100 : 100;
-  const liabilitiesPct = totalBase > 0 ? (wealthBreakdown.liabilities / totalBase) * 100 : 0;
+  const [showDetail, setShowDetail] = useState(false);
+  const panelId = useId();
+  const showInvestments = heroSummary.investmentsTotal > 0 || hasInvestmentAccount;
 
   return (
-    <section aria-label="Resumen de patrimonio" className="pt-2">
-      <div className="flex items-baseline justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-xs font-medium text-muted-foreground">
-            Tu dinero total
-            <span className="sr-only">Patrimonio Neto Total</span>
-          </p>
-          <p className="text-xs text-muted-foreground mt-0.5">Lo que tienes menos lo que debes</p>
-          <div className="flex items-baseline gap-3 mt-1.5 flex-wrap">
-            <span className="font-display font-mono-tabular text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-foreground">
-              {mask(fmt(wealthBreakdown.netWorth))}
+    <section aria-label="Resumen de tu dinero disponible" className="pt-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-muted-foreground">Disponible para usar</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Efectivo y cuentas de débito</p>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-3">
+            <span className="font-display font-mono-tabular text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+              {mask(fmt(heroSummary.availableMoney))}
             </span>
             <div className={`${TREND_BASE} ${trendTone(trend)}`}>
               <TrendIcon trend={trend} />
               <span>
                 {trend === "up" ? "+" : ""}
-                {mask(fmt(wealthBreakdown.monthlyNetFlow))}
+                {mask(fmt(heroSummary.monthlyNetFlow))}
               </span>
               <span className="opacity-75">
                 ({trend === "up" ? "+" : ""}
                 {formattedPercent}%)
               </span>
+              <span className="sr-only">{trendLabel(trend)}</span>
             </div>
           </div>
         </div>
 
         <div className="text-right">
-          <span className="text-xs text-muted-foreground block">Mes actual</span>
-          <span className="text-xs font-mono-tabular text-foreground font-medium">
+          <span className="block text-xs text-muted-foreground">Mes actual</span>
+          <span className="font-mono-tabular text-xs font-medium text-foreground">
             {MONTHS[activeMonth]} {activeYear}
           </span>
         </div>
       </div>
 
-      <div className="mt-6 pt-5 border-t border-border-subtle space-y-3">
-        <div className="space-y-2">
-          <AssetBreakdownRows mask={mask} wealthBreakdown={wealthBreakdown} />
-        </div>
-        <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden flex">
-          <div
-            className="h-full bg-primary transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            style={{ width: `${assetsPct}%` }}
+      <div className="mt-5 divide-y divide-border-subtle border-t border-border-subtle sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {showInvestments && (
+          <IndicatorLink
+            to="/cuentas?grupo=investment"
+            icon={TrendingUp}
+            label="En inversiones"
+            value={mask(fmt(heroSummary.investmentsTotal))}
           />
-          <div
-            className="h-full bg-destructive transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            style={{ width: `${liabilitiesPct}%` }}
+        )}
+        {heroSummary.goalsSaved > 0 && (
+          <IndicatorLink
+            to="/metas"
+            icon={PiggyBank}
+            label="En metas"
+            value={mask(fmt(heroSummary.goalsSaved))}
           />
-        </div>
+        )}
+        {heroSummary.creditCardCount > 0 && (
+          <CreditDueIndicator mask={mask} heroSummary={heroSummary} />
+        )}
+      </div>
+
+      <div className="mt-1">
+        <button
+          type="button"
+          aria-expanded={showDetail}
+          aria-controls={panelId}
+          onClick={() => setShowDetail((prev) => !prev)}
+          className={cn(
+            "flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground sm:min-h-[40px]",
+            LINK_TRANSITION,
+          )}
+        >
+          <span>Ver resumen completo</span>
+          <ChevronDown
+            className={cn(
+              "size-4 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+              showDetail && "rotate-180",
+            )}
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        </button>
+
+        {showDetail && (
+          <FullSummary
+            panelId={panelId}
+            heroSummary={heroSummary}
+            wealthBreakdown={wealthBreakdown}
+            mask={mask}
+          />
+        )}
       </div>
     </section>
   );

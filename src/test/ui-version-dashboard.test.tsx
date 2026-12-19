@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Dashboard from "@/pages/Dashboard";
 import { DashboardV2 } from "@/components/dashboard/DashboardV2";
@@ -149,7 +149,7 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
       );
 
       // Debe contener elementos característicos de DashboardV2
-      expect(screen.getByText("Patrimonio Neto Total")).toBeInTheDocument();
+      expect(screen.getByText("Disponible para usar")).toBeInTheDocument();
       expect(screen.getByText("Flujo del Mes")).toBeInTheDocument();
       expect(screen.getByText("Movimientos Recientes")).toBeInTheDocument();
       expect(screen.queryByText("v2")).not.toBeInTheDocument();
@@ -179,7 +179,7 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
         </MemoryRouter>
       );
 
-      expect(screen.getByText("Patrimonio Neto Total")).toBeInTheDocument();
+      expect(screen.getByText("Disponible para usar")).toBeInTheDocument();
       expect(screen.getByText("Ingresos")).toBeInTheDocument();
       expect(screen.getByText("Gastos")).toBeInTheDocument();
       expect(screen.getByText("Ahorro")).toBeInTheDocument();
@@ -190,31 +190,41 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
       expect(screen.getByText("Café de Especialidad")).toBeInTheDocument();
     });
 
-    it("muestra el desglose de activos totales y pasivos con balance contable exacto", () => {
+    it("muestra Disponible para usar y el desglose progresivo con patrimonio neto exacto", () => {
       render(
         <MemoryRouter>
           <DashboardV2 />
         </MemoryRouter>
       );
 
-      // Activos totales ($36,180 liquid + $3,000 receivables = $39,180)
-      expect(screen.getByText("Activos Totales:")).toBeInTheDocument();
-      expect(screen.getByText("$39,180")).toBeInTheDocument();
-
-      // Pasivos / Obligaciones (-$4,000 en tarjeta de crédito = $4,000)
-      expect(screen.getByText("Pasivos / Obligaciones:")).toBeInTheDocument();
-      expect(screen.getByText("$4,000")).toBeInTheDocument();
-
-      // Patrimonio Neto Total = Activos - Pasivos ($39,180 - $4,000 = $35,180)
-      expect(screen.getByText("$35,180")).toBeInTheDocument();
-
-      // Subdesglose de activos
-      expect(screen.getByText(/Disponibles en cuentas y efectivo:/)).toBeInTheDocument();
+      // Disponible para usar = efectivo $4,380 + débito $31,800 = $36,180 (sin metas ni deudas por cobrar)
+      expect(screen.getByText("Disponible para usar")).toBeInTheDocument();
       expect(screen.getByText("$36,180")).toBeInTheDocument();
-      expect(screen.getByText(/Por cobrar:/)).toBeInTheDocument();
-      expect(screen.getByText("$3,000")).toBeInTheDocument();
-      expect(screen.getByText(/En metas de ahorro:/)).toBeInTheDocument();
+
+      // En metas se muestra como indicador separado, nunca sumado al disponible
+      expect(screen.getByRole("link", { name: /En metas/ })).toHaveAttribute("href", "/metas");
       expect(screen.getAllByText("$25,000").length).toBeGreaterThan(0);
+
+      // El desglose completo solo aparece al abrir el botón progresivo
+      expect(screen.queryByText("Patrimonio neto")).not.toBeInTheDocument();
+      const toggle = screen.getByRole("button", { name: "Ver resumen completo" });
+      fireEvent.click(toggle);
+      const panel = document.getElementById(
+        toggle.getAttribute("aria-controls") as string,
+      ) as HTMLElement;
+
+      expect(within(panel).getByText("Efectivo")).toBeInTheDocument();
+      expect(within(panel).getByText("$4,380")).toBeInTheDocument();
+      expect(within(panel).getByText("Débito")).toBeInTheDocument();
+      expect(within(panel).getByText("$31,800")).toBeInTheDocument();
+      expect(within(panel).getByText("Por cobrar")).toBeInTheDocument();
+      expect(within(panel).getByText("$3,000")).toBeInTheDocument();
+      expect(
+        within(panel).getByText("Deuda total tarjetas (incl. MSI)"),
+      ).toBeInTheDocument();
+      // Patrimonio neto = disponible $36,180 + por cobrar $3,000 = $39,180
+      expect(within(panel).getByText("Patrimonio neto")).toBeInTheDocument();
+      expect(within(panel).getByText("$39,180")).toBeInTheDocument();
     });
 
     it("muestra indicador de tendencia neutral cuando el flujo neto del mes es exactamente cero", () => {
@@ -288,7 +298,12 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
       // En Septiembre:
       // - debt-future (noviembre) no se cuenta ($0)
       // - debt-past: $6,000 inicial - $1,000 pagado en septiembre = $5,000 por cobrar
-      expect(screen.getByText("$5,000")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Ver resumen completo" }));
+      const panelId = screen.getByRole("button", { name: "Ver resumen completo" }).getAttribute("aria-controls");
+      const panel = document.getElementById(panelId as string) as HTMLElement;
+      expect(within(panel).getByText("Por cobrar")).toBeInTheDocument();
+      expect(within(panel).getByText("$5,000")).toBeInTheDocument();
+      expect(within(panel).queryByText("$3,000")).not.toBeInTheDocument();
     });
 
     it("muestra 'Hoy' cuando el pago fijo programado vence el día actual", () => {
@@ -393,7 +408,7 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
 
       const fixedLink = screen.getByRole("link", { name: "Ver fijos" });
       expect(fixedLink).toHaveAttribute("href", "/fijos");
-      expect(screen.getByText("Próximos Pagos Fijos")).toBeInTheDocument();
+      expect(screen.getByText("Próximos pagos")).toBeInTheDocument();
 
       expect(
         screen.queryByRole("button", { name: "Registrar gasto rápido" })
@@ -470,12 +485,23 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
       );
 
       // Saldo líquido en banco: 10,000 + 1,000 (abono recibido) - 1,500 (abono pagado) = 9,500
-      // Activos totales: saldo líquido 9,500 + 2,000 (me_deben pendiente) = 11,500
-      // Pasivos totales: 3,500 (yo_debo pendiente)
-      // Patrimonio neto: 11,500 - 3,500 = 8,000
-      expect(screen.getAllByText(/3,500/).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getAllByText(/11,500/).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getAllByText(/8,000/).length).toBeGreaterThanOrEqual(1);
+      // Disponible para usar = $9,500 (solo efectivo/débito)
+      const hero = screen.getByRole("region", {
+        name: "Resumen de tu dinero disponible",
+      });
+      expect(within(hero).getByText("Disponible para usar")).toBeInTheDocument();
+      expect(within(hero).getByText("$9,500")).toBeInTheDocument();
+
+      // Activos por cobrar (me_deben pendiente) = 2,000
+      // Pasivos yo_debo pendientes = 3,500
+      // Patrimonio neto: 9,500 + 2,000 - 3,500 = 8,000
+      fireEvent.click(screen.getByRole("button", { name: "Ver resumen completo" }));
+      const panelId = screen.getByRole("button", { name: "Ver resumen completo" }).getAttribute("aria-controls");
+      const panel = document.getElementById(panelId as string) as HTMLElement;
+      expect(within(panel).getByText("Por cobrar")).toBeInTheDocument();
+      expect(within(panel).getByText("$2,000")).toBeInTheDocument();
+      expect(within(panel).getByText("Patrimonio neto")).toBeInTheDocument();
+      expect(within(panel).getByText("$8,000")).toBeInTheDocument();
     });
   });
 });

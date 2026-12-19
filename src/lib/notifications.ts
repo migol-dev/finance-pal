@@ -2,6 +2,8 @@ import { LocalNotifications, PermissionStatus } from "@capacitor/local-notificat
 import { PushNotifications, PushNotificationSchema, Token } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
 import {
+  Account,
+  Debt,
   Goal,
   FixedItem,
   Transaction,
@@ -23,6 +25,7 @@ import {
 } from "./notifications/delivery-log";
 import { computeGoalNotifications } from "./notifications/goal-alerts";
 import { computeFixedItemNotifications } from "./notifications/fixed-alerts";
+import { computeCreditCardNotifications } from "./notifications/credit-alerts";
 import { toast } from "sonner";
 
 // Re-export obligatorio para mantener compatibilidad con consumidores y tests existentes
@@ -48,6 +51,7 @@ export {
 } from "./notifications/delivery-log";
 export { computeGoalNotifications } from "./notifications/goal-alerts";
 export { computeFixedItemNotifications } from "./notifications/fixed-alerts";
+export { computeCreditCardNotifications } from "./notifications/credit-alerts";
 
 let channelCreated = false;
 
@@ -469,6 +473,8 @@ async function executeScheduleAllNotifications(
   now: Date = new Date(),
   budgets: Budget[] = [],
   accountIds?: ReadonlySet<string> | string[],
+  accounts: Account[] = [],
+  debts: Debt[] = [],
 ): Promise<ScheduledNotification[]> {
   await cancelAllLocalNotifications();
 
@@ -490,6 +496,12 @@ async function executeScheduleAllNotifications(
   if (budgets.length > 0) {
     allNotifications.push(
       ...computeBudgetNotifications(budgets, transactions, prefs, now, accountIds),
+    );
+  }
+
+  if (accounts.length > 0) {
+    allNotifications.push(
+      ...computeCreditCardNotifications(accounts, transactions, debts, prefs, now),
     );
   }
 
@@ -557,6 +569,8 @@ export async function scheduleAllNotifications(
   now: Date = new Date(),
   budgets: Budget[] = [],
   accountIds?: ReadonlySet<string> | string[],
+  accounts: Account[] = [],
+  debts: Debt[] = [],
 ): Promise<ScheduledNotification[]> {
   const nextRun = scheduleQueuePromise
     .catch(() => {})
@@ -569,6 +583,8 @@ export async function scheduleAllNotifications(
         now,
         budgets,
         accountIds,
+        accounts,
+        debts,
       ),
     );
   scheduleQueuePromise = nextRun;
