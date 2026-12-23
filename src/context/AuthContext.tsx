@@ -7,6 +7,7 @@ import { audit, clearAuditLogs } from '@/lib/audit-logger';
 import { useFinance } from '@/store/finance-store';
 import { useSyncStore } from '@/store/sync-store';
 import { purgeAllEncryptedStorage } from '@/lib/encrypted-storage';
+import { DEFAULT_ACCESSIBILITY_SETTINGS, DEFAULT_NOTIFICATION_PREFS } from '@/lib/finance';
 import { queryClient } from '@/lib/queryClient';
 
 export const PASSWORD_RECOVERY_STORAGE_KEY = 'fp_password_recovery';
@@ -118,15 +119,29 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
     }
     
-    // Clear local data completely to avoid merging it into another user's session
+    // Clear local data completely to avoid merging it into another user's session.
+    // Reset every user-scoped slice (including budgets, profile and accounts) so
+    // nothing survives in memory or is re-persisted after the purge (SEC-015).
     useFinance.setState({
       fixedItems: [],
       transactions: [],
       goals: [],
       debts: [],
       goalFolders: [],
+      budgets: [],
       changeLog: [],
       accounts: [],
+      profile: { name: '', currency: 'MXN' },
+      theme: 'system',
+      appSettings: {
+        accentColor: 'emerald',
+        compactMode: false,
+        glassEffect: true,
+        conflictResolved: false,
+        notifications: DEFAULT_NOTIFICATION_PREFS,
+        accessibility: DEFAULT_ACCESSIBILITY_SETTINGS,
+        customCategories: [],
+      },
     });
     useSyncStore.getState().clearQueue();
 
@@ -138,6 +153,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       localStorage.removeItem('finance-pal-client-id');
       localStorage.removeItem('finance-pal-device-id');
+      localStorage.removeItem('fp-theme-pref');
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
         if (key?.startsWith('sb-')) {
