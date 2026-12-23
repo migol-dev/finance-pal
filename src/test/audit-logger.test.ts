@@ -111,4 +111,52 @@ describe("audit-logger", () => {
 
     await expect(queryAuditLogs({ limit: 10000 })).resolves.toHaveLength(0);
   });
+
+  it("serializes concurrent writes with HMAC-SHA256 without forking prevHash (SEC-M01-04)", async () => {
+    const userId = `concurrent-${Date.now()}`;
+    await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        logAudit({
+          userId,
+          action: "transaction.create",
+          resource: "transaction",
+          resourceId: `tx-${i}`,
+          details: { seq: i, cardNumber: "4111111111111111", cvv: "123" },
+        }),
+      ),
+    );
+
+    const logs = await queryAuditLogs({ userId, limit: 50 });
+    expect(logs).toHaveLength(20);
+    expect(logs.every((l) => l.hashAlgo === "hmac-sha256")).toBe(true);
+    expect(logs[0].details).toMatchObject({ cardNumber: "[REDACTED]", cvv: "[REDACTED]" });
+
+    const integrity = await verifyAuditIntegrity(userId);
+    expect(integrity.valid).toBe(true);
+  });
+
+  it("detects tampering of an HMAC-signed audit entry (SEC-M01-04)", async () => {
+    const userId = `tamper-${Date.now()}`;
+    await audit.login(userId, { ok: true });
+    await audit.mfaVerified(userId, { ok: true });
+
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("finance-pal-audit", 2);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const logs = await queryAuditLogs({ userId });
+    const victim = logs[logs.length - 1];
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("audit_log", "readwrite");
+      tx.objectStore("audit_log").put({ ...victim, details: { ok: false, forged: true } });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+
+    const integrity = await verifyAuditIntegrity(userId);
+    expect(integrity.valid).toBe(false);
+    expect(integrity.brokenAt).toBe(victim.id);
+  });
 });

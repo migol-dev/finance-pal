@@ -10,9 +10,11 @@ const mocks = vi.hoisted(() => {
     getSession: vi.fn(async () => ({
       data: { session: { user: { id: userId, email: "ana@example.com" } } },
     })),
-    onAuthStateChange: vi.fn(() => ({
-      data: { subscription: { unsubscribe: vi.fn() } },
-    })),
+    authCallback: null as ((event: string, session: unknown) => Promise<void> | void) | null,
+    onAuthStateChange: vi.fn((cb: (event: string, session: unknown) => Promise<void> | void) => {
+      mocks.authCallback = cb;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    }),
     getAal: vi.fn(async () => ({
       data: { currentLevel: "aal1", nextLevel: "aal1" },
       error: null,
@@ -182,7 +184,8 @@ describe("AuthContext.signOut — SEC-015 local cleanup", () => {
     await waitFor(() => expect(mocks.clearAuditLogs).toHaveBeenCalled());
 
     expect(mocks.signOut).toHaveBeenCalled();
-    expect(mocks.auditLogout).toHaveBeenCalledWith(mocks.userId, { reason: "manual" });
+    // LOG-M01-04 / SEC-015: do not write an audit.logout entry right before clearAuditLogs() wipes it.
+    expect(mocks.auditLogout).not.toHaveBeenCalled();
 
     const state = useFinance.getState();
     expect(state.fixedItems).toEqual([]);
@@ -202,6 +205,28 @@ describe("AuthContext.signOut — SEC-015 local cleanup", () => {
     expect(localStorage.getItem("finance-pal-client-id")).toBeNull();
     expect(localStorage.getItem("finance-pal-device-id")).toBeNull();
     expect(localStorage.getItem("fp-theme-pref")).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("also purges local data on external SIGNED_OUT event (SEC-M01-03)", async () => {
+    render(
+      <AuthProvider>
+        <SignOutHarness />
+      </AuthProvider>,
+    );
+
+    await screen.findByText("ready");
+    expect(mocks.authCallback).toBeTypeOf("function");
+
+    await mocks.authCallback!("SIGNED_OUT", null);
+
+    await waitFor(() =>
+      expect(mocks.purgeAllEncryptedStorage).toHaveBeenCalledWith(mocks.userId),
+    );
+    await waitFor(() => expect(mocks.clearAuditLogs).toHaveBeenCalled());
+    expect(useFinance.getState().transactions).toEqual([]);
+    expect(useSyncStore.getState().syncQueue).toEqual([]);
+    expect(localStorage.getItem("sb-test-auth-token")).toBeNull();
     expect(sessionStorage.length).toBe(0);
   });
 });

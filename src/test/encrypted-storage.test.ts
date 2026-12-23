@@ -24,6 +24,7 @@ import {
   clearEncryptedState, isEncryptionAvailable,
   saveReceipt, loadReceipt, deleteReceipt,
   clearAllReceipts, purgeAllEncryptedStorage, getOrCreateDevicePepper,
+  rotateEncryptionKey, ALL_ENCRYPTED_STATE_KEYS,
   STORAGE_KEY,
 } from "../lib/encrypted-storage";
 
@@ -280,6 +281,48 @@ describe("encrypted-storage", () => {
 
       const pepperAfter = await getOrCreateDevicePepper(userId);
       expect(pepperAfter).not.toBe(pepperBefore);
+    });
+  });
+
+  describe("SEC-M01-01 — atomic rotateEncryptionKey across all stores and receipts", () => {
+    it("re-encrypts all ALL_ENCRYPTED_STATE_KEYS and receipts with new salt and pepper", async () => {
+      const userId = "66666666-6666-4666-8666-666666666666";
+      await saveEncryptedState("v1-data", ALL_ENCRYPTED_STATE_KEYS[0], userId);
+      await saveEncryptedState("main-store-data", ALL_ENCRYPTED_STATE_KEYS[1], userId);
+      await saveEncryptedState("sync-queue-data", ALL_ENCRYPTED_STATE_KEYS[2], userId);
+      await saveEncryptedState("query-cache-data", ALL_ENCRYPTED_STATE_KEYS[3], userId);
+      await clearAllReceipts();
+      await saveReceipt("tx:rotate-1", "data:image/png;base64,ROTATE", userId);
+
+      const saltBefore = localStorage.getItem(`${STORAGE_KEY}-salt:${userId}`);
+      const pepperBefore = await getOrCreateDevicePepper(userId);
+
+      await rotateEncryptionKey(userId);
+
+      const saltAfter = localStorage.getItem(`${STORAGE_KEY}-salt:${userId}`);
+      const pepperAfter = await getOrCreateDevicePepper(userId);
+
+      expect(saltAfter).not.toBe(saltBefore);
+      expect(pepperAfter).not.toBe(pepperBefore);
+      await expect(loadEncryptedState(ALL_ENCRYPTED_STATE_KEYS[0], userId)).resolves.toBe("v1-data");
+      await expect(loadEncryptedState(ALL_ENCRYPTED_STATE_KEYS[1], userId)).resolves.toBe("main-store-data");
+      await expect(loadEncryptedState(ALL_ENCRYPTED_STATE_KEYS[2], userId)).resolves.toBe("sync-queue-data");
+      await expect(loadEncryptedState(ALL_ENCRYPTED_STATE_KEYS[3], userId)).resolves.toBe("query-cache-data");
+      await expect(loadReceipt("tx:rotate-1", userId)).resolves.toBe("data:image/png;base64,ROTATE");
+    });
+
+    it("rolls back all blobs when any store cannot be decrypted before rotation", async () => {
+      const userId = "77777777-7777-4777-8777-777777777777";
+      await saveEncryptedState("keep-me", ALL_ENCRYPTED_STATE_KEYS[1], userId);
+      localStorage.setItem(ALL_ENCRYPTED_STATE_KEYS[2], "CORRUPT_CIPHERTEXT");
+      const saltBefore = localStorage.getItem(`${STORAGE_KEY}-salt:${userId}`);
+      const pepperBefore = await getOrCreateDevicePepper(userId);
+
+      await expect(rotateEncryptionKey(userId)).rejects.toThrow();
+
+      expect(localStorage.getItem(`${STORAGE_KEY}-salt:${userId}`)).toBe(saltBefore);
+      await expect(getOrCreateDevicePepper(userId)).resolves.toBe(pepperBefore);
+      await expect(loadEncryptedState(ALL_ENCRYPTED_STATE_KEYS[1], userId)).resolves.toBe("keep-me");
     });
   });
 });
