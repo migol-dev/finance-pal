@@ -4,7 +4,7 @@ import { useFinanceData } from "@/hooks/useFinanceData";
 import {
   buildAnnualSummaryCsv,
   deliverExportFile,
-  type ExportPrivacyOptions,
+  type ReportExportPrivacyOptions,
 } from "@/lib/export";
 import {
   MONTHS,
@@ -309,7 +309,7 @@ export function useAnualData() {
   }, [debts, activeYear]);
 
   const exportCsv = useCallback(
-    async (privacy?: ExportPrivacyOptions) => {
+    async (privacy?: ReportExportPrivacyOptions) => {
       const csv = buildAnnualSummaryCsv(monthly, totals, savingsRate, privacy);
       const filename = `resumen-${activeYear}.csv`;
       await deliverExportFile({

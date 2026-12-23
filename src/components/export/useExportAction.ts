@@ -7,7 +7,7 @@ import {
   deliverExportFile,
   type AnnualCsvMonthRow,
   type AnnualCsvTotals,
-  type ExportPrivacyOptions,
+  type ReportExportPrivacyOptions,
 } from "@/lib/export";
 import {
   MONTHS,
@@ -162,7 +162,7 @@ interface ExecuteExportInput {
   filteredTransactions?: Transaction[];
   annualSummary?: AnnualSummaryPayload;
   pdfSections: PdfSectionsState;
-  privacy: ExportPrivacyOptions;
+  privacy: ReportExportPrivacyOptions;
 }
 
 async function executeExportRequest(input: ExecuteExportInput): Promise<string> {
@@ -218,7 +218,7 @@ async function runExportFromFinance(params: {
   filteredTransactions?: Transaction[];
   annualSummary?: AnnualSummaryPayload;
   pdfSections: PdfSectionsState;
-  privacy: ExportPrivacyOptions;
+  privacy: ReportExportPrivacyOptions;
 }): Promise<string> {
   const { finance } = params;
   return executeExportRequest({
@@ -239,7 +239,7 @@ async function runExportFromFinance(params: {
   });
 }
 
-const DEFAULT_PRIVACY: ExportPrivacyOptions = {
+const DEFAULT_PRIVACY: ReportExportPrivacyOptions = {
   hideAmounts: false,
   excludeNotes: false,
   excludePayee: false,
@@ -264,7 +264,7 @@ export function useExportAction({
     budgets: true,
     movements: true,
   });
-  const [privacy, setPrivacy] = useState<ExportPrivacyOptions>(DEFAULT_PRIVACY);
+  const [privacy, setPrivacy] = useState<ReportExportPrivacyOptions>(DEFAULT_PRIVACY);
   const [exporting, setExporting] = useState(false);
 
   const handleExport = async () => {

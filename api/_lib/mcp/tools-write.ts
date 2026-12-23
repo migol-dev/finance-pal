@@ -107,7 +107,7 @@ function normalizeExternalPayeeInput(
 
 function normalizePurchaseUrlInput(url: string | null | undefined): string | null | undefined {
   if (typeof url !== 'string') return url;
-  return normalizeSafePurchaseUrl(url) ?? url;
+  return normalizeSafePurchaseUrl(url);
 }
 
 function goalIconParams(icon: unknown, imageUrl: unknown): RpcParams {

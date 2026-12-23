@@ -8,7 +8,7 @@ import {
 } from "@/lib/finance";
 import { buildCsv, formatCsvAmount, formatIsoDate, type CsvCell } from "./csv";
 
-export interface ExportPrivacyOptions {
+export interface ReportExportPrivacyOptions {
   hideAmounts?: boolean;
   excludeNotes?: boolean;
   excludePayee?: boolean;
@@ -79,7 +79,7 @@ function formatMsiPlan(tx: Transaction, hideAmounts?: boolean): string {
 function formatTransactionCsvRow(
   tx: Transaction,
   accountMap: Map<string, string>,
-  privacy: ExportPrivacyOptions
+  privacy: ReportExportPrivacyOptions
 ): CsvCell[] {
   const amountCell: CsvCell = privacy.hideAmounts ? "••••" : formatCsvAmount(tx.amount);
   const origin = resolveAccountLabel(tx.accountId, accountMap, privacy.anonymizeAccounts);
@@ -106,7 +106,7 @@ function formatTransactionCsvRow(
 export function buildTransactionsCsv(
   rows: Transaction[],
   accounts: Account[],
-  privacy: ExportPrivacyOptions = {}
+  privacy: ReportExportPrivacyOptions = {}
 ): string {
   const headers = [
     "Fecha",
@@ -130,7 +130,7 @@ export function buildAnnualSummaryCsv(
   monthly: AnnualCsvMonthRow[],
   totals: AnnualCsvTotals,
   savingsRate: number,
-  privacy: ExportPrivacyOptions = {}
+  privacy: ReportExportPrivacyOptions = {}
 ): string {
   const headers = ["Mes", "Ingresos", "Gastos", "Ahorros", "Neto", "Tasa de ahorro (%)"];
   const maskOrNum = (n: number): CsvCell => (privacy.hideAmounts ? "••••" : Number(n.toFixed(2)));

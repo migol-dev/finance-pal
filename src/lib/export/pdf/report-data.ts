@@ -9,7 +9,7 @@ import {
   type Transaction,
 } from "@/lib/finance";
 import { formatIsoDate } from "../csv";
-import type { ExportPrivacyOptions } from "../transformers";
+import type { ReportExportPrivacyOptions } from "../transformers";
 
 export interface MonthlyReportOptions {
   year: number;
@@ -21,7 +21,7 @@ export interface MonthlyReportOptions {
   includeCategories?: boolean;
   includeBudgets?: boolean;
   includeTopMovements?: boolean;
-  privacy?: ExportPrivacyOptions;
+  privacy?: ReportExportPrivacyOptions;
 }
 
 export interface MonthlyCategoryRow {
@@ -169,7 +169,7 @@ function buildBudgetRows(
 function buildTopMovementRows(
   monthTxs: Transaction[],
   accountMap: Map<string, string>,
-  privacy: ExportPrivacyOptions,
+  privacy: ReportExportPrivacyOptions,
   year: number,
   month: number,
 ): MonthlyMovementRow[] {

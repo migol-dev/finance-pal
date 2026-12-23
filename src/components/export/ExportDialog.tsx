@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MONTHS, type Transaction } from "@/lib/finance";
-import type { ExportPrivacyOptions } from "@/lib/export";
+import type { ReportExportPrivacyOptions } from "@/lib/export";
 import { cn } from "@/lib/utils";
 import {
   useExportAction,
@@ -148,16 +148,16 @@ function PrivacyToggles({
   privacy,
   onChange,
 }: {
-  privacy: ExportPrivacyOptions;
-  onChange: (next: ExportPrivacyOptions) => void;
+  privacy: ReportExportPrivacyOptions;
+  onChange: (next: ReportExportPrivacyOptions) => void;
 }) {
-  const items: { key: keyof ExportPrivacyOptions; label: string }[] = [
+  const items: { key: keyof ReportExportPrivacyOptions; label: string }[] = [
     { key: "hideAmounts", label: "Modo privado (ocultar montos)" },
     { key: "excludeNotes", label: "Omitir notas y beneficiarios" },
     { key: "anonymizeAccounts", label: "Anonimizar nombres de cuentas y perfil" },
   ];
 
-  const handleToggle = (key: keyof ExportPrivacyOptions, checked: boolean) => {
+  const handleToggle = (key: keyof ReportExportPrivacyOptions, checked: boolean) => {
     if (key === "excludeNotes") {
       onChange({ ...privacy, excludeNotes: checked, excludePayee: checked });
       return;
