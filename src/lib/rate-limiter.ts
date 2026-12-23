@@ -11,6 +11,14 @@ interface RateLimitInfo {
   blockUntil?: number;
 }
 
+/**
+ * SEC-008: client-side rate limiting is UX-only (friendly feedback and
+ * accidental double-submit protection). It runs in memory and can be bypassed,
+ * so it is NOT the security control. The authoritative brute-force protection
+ * is Supabase Auth's server-side rate limits (supabase/config.toml
+ * [auth.rate_limit]), together with the 12-char password policy, HIBP checks
+ * and MFA/TOTP.
+ */
 class RateLimiter {
   private store: Map<string, RateLimitInfo> = new Map();
   private configs: Map<string, RateLimitConfig> = new Map();

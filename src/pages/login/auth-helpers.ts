@@ -136,6 +136,7 @@ export function getSafeAuthError(error: unknown, fallback: string): string {
   return fallback;
 }
 
+/** SEC-008: UX-only client throttle. Security enforcement lives in Supabase Auth server-side rate limits. */
 export async function checkAuthRateLimit(identifier: string): Promise<boolean> {
   const limit = await rateLimiter.checkLimit(`${getClientIdentifier()}:${identifier}`, "auth");
   if (!limit.allowed) {

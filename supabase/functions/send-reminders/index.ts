@@ -15,10 +15,9 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-function-secret",
 };
 
-// Rate limiting in-memory store
-const rateLimit = new Map<string, { count: number; resetTime: number }>();
+// SEC-013: persistent rate limit (Postgres-backed, see migration 20261222000000_rate_limit_hits.sql)
 const RATE_LIMIT_MAX = 5;
-const RATE_LIMIT_WINDOW_MS = 60000;
+const RATE_LIMIT_WINDOW_SECONDS = 60;
 
 const DEFAULT_PREFS = {
   enabled: true,
@@ -209,22 +208,6 @@ Deno.serve(async (req) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
-  // Rate Limiting Logic
-  const ip = req.headers.get("x-forwarded-for") || "unknown-ip";
-  const now = Date.now();
-  const clientLimit = rateLimit.get(ip);
-  if (clientLimit && clientLimit.resetTime > now) {
-    if (clientLimit.count >= RATE_LIMIT_MAX) {
-      return new Response(JSON.stringify({ error: "Too many requests" }), {
-        status: 429,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    clientLimit.count++;
-  } else {
-    rateLimit.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
-  }
-
   try {
     const FUNCTION_SECRET = Deno.env.get("FUNCTION_SECRET");
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -251,7 +234,49 @@ Deno.serve(async (req) => {
       });
     }
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    if (!supabaseUrl || !supabaseServiceKey) {
+      return new Response(JSON.stringify({ error: "Server configuration error" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // SEC-013: persistent fixed-window counter in Postgres, keyed by the
+    // authenticated credential class instead of a spoofable client IP header.
+    const rateLimitBucket = isAuthorizedByServiceRole
+      ? "send-reminders:service_role"
+      : "send-reminders:function_secret";
+    const { data: rateLimitData, error: rateLimitError } = await supabase.rpc("check_rate_limit", {
+      p_bucket_key: rateLimitBucket,
+      p_window_seconds: RATE_LIMIT_WINDOW_SECONDS,
+      p_max_requests: RATE_LIMIT_MAX,
+    });
+
+    if (rateLimitError || !rateLimitData || typeof rateLimitData.allowed !== "boolean") {
+      console.error("[send-reminders] Rate limit check failed:", rateLimitError?.message);
+      return new Response(JSON.stringify({ error: "Service temporarily unavailable" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (!rateLimitData.allowed) {
+      const retryAfter = Math.max(
+        1,
+        Math.ceil(Number(rateLimitData.retry_after_seconds ?? RATE_LIMIT_WINDOW_SECONDS)),
+      );
+      return new Response(JSON.stringify({ error: "Too many requests" }), {
+        status: 429,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/json",
+          "Retry-After": String(retryAfter),
+        },
+      });
+    }
+
     const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY");
     const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY");
     const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:soporte@financepal.com";
@@ -261,8 +286,6 @@ Deno.serve(async (req) => {
     }
 
     webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
-
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     // 1. Obtener todas las suscripciones push agrupadas por usuario
     const { data: subscriptions, error: subError } = await supabase
@@ -546,7 +569,7 @@ Deno.serve(async (req) => {
     );
   } catch (error: any) {
     console.error("[send-reminders] Fatal error:", error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });
