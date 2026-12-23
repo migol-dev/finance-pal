@@ -96,7 +96,12 @@ describe("CP-05 — Recordatorios locales de fecha límite de tarjetas", () => {
     expect(statement.window.daysUntilDue).toBe(5);
 
     const list = computeCreditCardNotifications([card], [tx], [], enabledPrefs, NOW);
-    expect(list).toHaveLength(1);
+    expect(list).toHaveLength(3);
+    expect(list.map((a) => a.dedupeKey)).toEqual([
+      "credit_card_due_card-1_2026-10_5",
+      "credit_card_due_card-1_2026-10_2",
+      "credit_card_due_card-1_2026-10_0",
+    ]);
     const [alert] = list;
     expect(alert.type).toBe("credit_card_due");
     expect(alert.entityId).toBe("card-1");
@@ -118,7 +123,7 @@ describe("CP-05 — Recordatorios locales de fecha límite de tarjetas", () => {
       { ...enabledPrefs, hideAmountsInNotifications: false },
       NOW,
     );
-    expect(list).toHaveLength(1);
+    expect(list).toHaveLength(3);
     expect(list[0].body).toContain("$1,000");
     expect(list[0].payload?.paymentToAvoidInterest).toBe(1000);
   });
@@ -187,8 +192,11 @@ describe("CP-05 — Recordatorios locales de fecha límite de tarjetas", () => {
 
     const inTwoDays = new Date(2026, 9, 18, 10, 0, 0);
     const twoDayList = computeCreditCardNotifications([card], [tx], [], enabledPrefs, inTwoDays);
-    expect(twoDayList).toHaveLength(1);
-    expect(twoDayList[0].dedupeKey).toBe("credit_card_due_card-1_2026-10_2");
+    expect(twoDayList).toHaveLength(2);
+    expect(twoDayList.map((a) => a.dedupeKey)).toEqual([
+      "credit_card_due_card-1_2026-10_2",
+      "credit_card_due_card-1_2026-10_0",
+    ]);
     expect(twoDayList[0].body).toContain("en 2 días");
   });
 
@@ -225,7 +233,7 @@ describe("CP-05 — Recordatorios locales de fecha límite de tarjetas", () => {
       [card],
       debts,
     );
-    expect(scheduled).toHaveLength(1);
+    expect(scheduled).toHaveLength(3);
     expect(scheduled[0].type).toBe("credit_card_due");
     expect(scheduled[0].dedupeKey).toBe("credit_card_due_card-1_2026-10_5");
   });

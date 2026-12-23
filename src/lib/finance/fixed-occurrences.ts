@@ -75,6 +75,54 @@ export function buildScheduledTxId(fixedId: string, occISO: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
+export function getBiweeklyDaysInMonth(payDay: number | undefined, daysInMonth: number): number[] {
+  const rawPayDay = typeof payDay === "number" && Number.isFinite(payDay) ? payDay : 1;
+  const baseDay = Math.min(Math.max(1, Math.floor(rawPayDay)), daysInMonth);
+  const firstHalfDay = baseDay <= 15 ? baseDay : Math.max(1, baseDay - 15);
+  const secondHalfDay = Math.min(firstHalfDay + 15, daysInMonth);
+  return Array.from(new Set([firstHalfDay, secondHalfDay])).sort((a, b) => a - b);
+}
+
+function collectWeeklyCandidateDates(
+  startISO: string,
+  endISO: string,
+  today: Date,
+  payWeekDay: number,
+  transactions: Transaction[],
+  fixedId: string,
+): Date[] {
+  const daysSincePayDay = (today.getDay() - payWeekDay + 7) % 7;
+  const latest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysSincePayDay, 12, 0, 0);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+  let hasPriorTx = false;
+  let stopISO = startISO;
+  for (const t of transactions) {
+    if (t.fixedId !== fixedId) continue;
+    const td = parseDateLocal(t.date ?? "");
+    if (isNaN(td.getTime())) continue;
+    hasPriorTx = true;
+    const tISO = ymd(td);
+    if (tISO > stopISO) stopISO = tISO;
+  }
+
+  // First evaluation without prior history: emit only the latest occurrence <= today
+  if (!hasPriorTx) {
+    const latestISO = ymd(latest);
+    return latestISO >= startISO && latestISO <= endISO ? [latest] : [];
+  }
+
+  const dates: Date[] = [];
+  for (let w = 0; w < 52; w += 1) {
+    const occDate = new Date(latest.getFullYear(), latest.getMonth(), latest.getDate() - w * 7, 12, 0, 0);
+    const occISO = ymd(occDate);
+    if (occISO < startISO || occISO <= stopISO) break;
+    if (occISO <= endISO) dates.push(occDate);
+  }
+  return dates;
+}
+
 /**
  * Evalúa un concepto fijo activo y devuelve las transacciones programadas del periodo actual
  * cuya fecha de cobro ya llegó o ya pasó (<= today) y que aún no existen en `transactions`.
@@ -119,19 +167,12 @@ export function getDueOccurrencesForFixedItem(
   const candidateDates: Date[] = [];
 
   if (freq === "weekly" && typeof f.payWeekDay === "number" && Number.isFinite(f.payWeekDay)) {
-    const daysSincePayDay = (today.getDay() - f.payWeekDay + 7) % 7;
-    const occDate = new Date(year, month, today.getDate() - daysSincePayDay, 12, 0, 0);
-    const occISO = toYMD(occDate);
-    if (occISO >= startISO && occISO <= endISO) {
-      candidateDates.push(occDate);
-    }
+    candidateDates.push(
+      ...collectWeeklyCandidateDates(startISO, endISO, today, f.payWeekDay, transactions, f.id),
+    );
   } else if (freq === "biweekly") {
     if (isFixedActiveInMonth(f, year, month)) {
-      const rawPayDay = typeof f.payDay === "number" && Number.isFinite(f.payDay) ? f.payDay : 1;
-      const baseDay = Math.min(Math.max(1, rawPayDay), daysInMonth);
-      const firstHalfDay = baseDay <= 15 ? baseDay : Math.max(1, baseDay - 15);
-      const secondHalfDay = Math.min(firstHalfDay + 15, daysInMonth);
-      const biweeklyDays = Array.from(new Set([firstHalfDay, secondHalfDay])).sort((a, b) => a - b);
+      const biweeklyDays = getBiweeklyDaysInMonth(f.payDay, daysInMonth);
       for (const d of biweeklyDays) {
         if (today.getDate() >= d) {
           const occDate = new Date(year, month, d, 12, 0, 0);
@@ -176,7 +217,6 @@ export function getDueOccurrencesForFixedItem(
   if (f.type === "income_fixed") txType = "income";
   else if (f.type === "saving_fixed") txType = "saving";
 
-  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const validPayMethods: PaymentMethod[] = ["cash", "transfer", "card", "other"];
 
   const due: Transaction[] = [];
@@ -218,8 +258,8 @@ export function getDueOccurrencesForFixedItem(
       icon: validIcon,
       paymentMethod:
         f.paymentMethod && validPayMethods.includes(f.paymentMethod) ? f.paymentMethod : undefined,
-      fixedId: uuidRe.test(f.id) ? f.id : undefined,
-      accountId: f.accountId && uuidRe.test(f.accountId) ? f.accountId : undefined,
+      fixedId: f.id || undefined,
+      accountId: f.accountId || undefined,
     });
   }
 

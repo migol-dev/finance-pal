@@ -78,6 +78,18 @@ export function mapDebtPaymentFromDb(row: DebtPaymentRow): DebtPayment {
   };
 }
 
+function encodeDebtNoteWithType(note: string | undefined, type?: Debt['type']): string | undefined {
+  if (type === 'yo_debo') {
+    const base = note ?? '';
+    return base.includes('[yo_debo]') ? base : `${base}${base ? ' ' : ''}[yo_debo]`;
+  }
+  if (type === 'me_deben' && note?.includes('[yo_debo]')) {
+    const cleaned = note.replace(/\s*\[yo_debo\]\s*/g, ' ').trim();
+    return cleaned || undefined;
+  }
+  return note;
+}
+
 export function mapDebtFromDb(row: DebtRow): Debt {
   return {
     id: row.id,
@@ -87,6 +99,7 @@ export function mapDebtFromDb(row: DebtRow): Debt {
     date: row.date,
     dueDate: row.due_date ?? undefined,
     note: row.note ?? undefined,
+    type: row.note?.includes('[yo_debo]') ? 'yo_debo' : 'me_deben',
     icon: row.icon ?? undefined,
     payments: (row.payments ?? []).map(mapDebtPaymentFromDb),
     accountId: row.account_id ?? undefined,
@@ -102,7 +115,7 @@ function toInsertPayload(userId: string, debt: Debt): DebtInsertPayload {
     amount: debt.amount,
     date: debt.date,
     due_date: debt.dueDate,
-    note: debt.note,
+    note: encodeDebtNoteWithType(debt.note, debt.type),
     icon: debt.icon,
     account_id: debt.accountId,
   };
@@ -115,7 +128,9 @@ function toUpdatePayload(patch: Partial<Debt>): DebtUpdatePayload {
   if ('amount' in patch) payload.amount = patch.amount;
   if ('date' in patch) payload.date = patch.date;
   if ('dueDate' in patch) payload.due_date = patch.dueDate;
-  if ('note' in patch) payload.note = patch.note;
+  if ('note' in patch || 'type' in patch) {
+    payload.note = encodeDebtNoteWithType(patch.note, patch.type);
+  }
   if ('icon' in patch) payload.icon = patch.icon;
   if ('accountId' in patch) payload.account_id = patch.accountId;
   return payload;

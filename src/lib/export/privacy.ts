@@ -6,7 +6,7 @@ import {
   sanitizeTransactionForExport,
 } from "@/lib/sanitizers";
 
-export interface ExportPrivacyOptions {
+export interface JsonExportPrivacyOptions {
   excludePII?: boolean;
   excludeBankDetails?: boolean;
   excludeEmail?: boolean;
@@ -14,7 +14,7 @@ export interface ExportPrivacyOptions {
   anonymizeSensitiveFields?: boolean;
 }
 
-export type ResolvedExportPrivacy = Required<ExportPrivacyOptions>;
+export type ResolvedExportPrivacy = Required<JsonExportPrivacyOptions>;
 
 export const DEFAULT_EXPORT_PRIVACY: ResolvedExportPrivacy = {
   excludePII: false,
@@ -25,7 +25,7 @@ export const DEFAULT_EXPORT_PRIVACY: ResolvedExportPrivacy = {
 };
 
 export function resolveExportPrivacy(
-  scopes?: Partial<ExportPrivacyOptions>
+  scopes?: Partial<JsonExportPrivacyOptions>
 ): ResolvedExportPrivacy {
   const anonymize = Boolean(scopes?.anonymizeSensitiveFields);
   const fullPii = Boolean(scopes?.excludePII) || anonymize;

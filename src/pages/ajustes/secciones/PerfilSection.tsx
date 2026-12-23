@@ -14,8 +14,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { User, Pencil, LogOut, ShieldCheck, ShieldOff, Key, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
-import { supabase, isSupabaseEnabled, supabaseUrl, supabaseAnonKey } from "@/lib/supabase";
-import { createClient } from "@supabase/supabase-js";
+import { logger } from "@/lib/app-error";
+import {
+  cleanupUnverifiedMfaFactors,
+  enrollTotpFactor,
+  findVerifiedTotpFactorId,
+  isCloudSyncAvailable,
+  unenrollMfaFactor,
+  updateUserEmail,
+  updateUserPasswordAndRevokePeers,
+  verifyPasswordEphemeral,
+  verifyTotpChallenge,
+} from "@/services/auth.service";
 import { audit } from "@/lib/audit-logger";
 import { checkHibpPwnedPassword, getClientIdentifier, rateLimiter, validatePasswordStrength } from "@/lib/rate-limiter";
 import { useNavigate } from "react-router-dom";
@@ -96,13 +106,11 @@ function AccountSettings() {
   const checkMfaStatus = useCallback(async () => {
     if (!session) return;
     try {
-      const { data, error } = await supabase.auth.mfa.listFactors();
-      if (error) throw error;
-      const totpFactor = data?.all?.find((f: any) => f.factor_type === "totp" && f.status === "verified");
-      setMfaEnrolled(!!totpFactor);
-      if (totpFactor) setMfaFactorId(totpFactor.id);
+      const totpFactorId = await findVerifiedTotpFactorId();
+      setMfaEnrolled(!!totpFactorId);
+      if (totpFactorId) setMfaFactorId(totpFactorId);
     } catch (e) {
-      console.error("Failed to check MFA status:", e);
+      logger.error("Failed to check MFA status", undefined, { error: e });
     }
   }, [session]);
 
@@ -123,9 +131,14 @@ function AccountSettings() {
     }
 
     setChangingEmail(true);
-    const { error } = await supabase.auth.updateUser({ email: newEmail });
+    try {
+      await updateUserEmail(newEmail);
+    } catch (error: any) {
+      setChangingEmail(false);
+      toast.error(error?.message || "No se pudo actualizar el correo");
+      return;
+    }
     setChangingEmail(false);
-    if (error) { toast.error(error.message); return; }
     toast.success("Correo actualizado. Revisa tu bandeja para confirmar.");
     setEmailOpen(false);
     setNewEmail("");
@@ -153,23 +166,15 @@ function AccountSettings() {
       toast.error(hibp.message ?? "Esta contraseña ha sido filtrada públicamente. Elige otra diferente.");
       return;
     }
-    const { error } = await supabase.auth.updateUser({ password: newPass });
-    setChangingPass(false);
-    if (error) { toast.error(error.message); return; }
-    // SEC-M01-02: revoke other active sessions and peer device rows after password change.
     try {
-      await supabase.auth.signOut({ scope: "others" });
-    } catch {
-      // Best-effort revocation when offline.
+      await updateUserPasswordAndRevokePeers(newPass, session?.user?.id);
+    } catch (error: any) {
+      setChangingPass(false);
+      toast.error(error?.message || "No se pudo actualizar la contraseña");
+      return;
     }
+    setChangingPass(false);
     if (session?.user?.id) {
-      try {
-        const currentDeviceId = localStorage.getItem("finance-pal-device-id");
-        const q = supabase.from("user_sessions").delete().eq("user_id", session.user.id);
-        await (currentDeviceId ? q.neq("device_id", currentDeviceId) : q);
-      } catch {
-        // Best-effort peer row cleanup.
-      }
       audit.passwordChanged(session.user.id, { peerSessionsRevoked: true });
     }
     toast.success("Contraseña actualizada correctamente");
@@ -183,28 +188,16 @@ function AccountSettings() {
     try {
       // Clean up any unverified factors left from abandoned enrollments
       try {
-        const { data: factorList } = await supabase.auth.mfa.listFactors();
-        if (factorList?.all) {
-          for (const f of factorList.all) {
-            if (f.status === "unverified") {
-              await supabase.auth.mfa.unenroll({ factorId: f.id });
-            }
-          }
-        }
+        await cleanupUnverifiedMfaFactors();
       } catch (cleanupErr) {
-        console.warn("Error cleaning up unverified factors:", cleanupErr);
+        logger.warn("Error cleaning up unverified factors", { error: cleanupErr });
       }
 
-      const { data, error } = await supabase.auth.mfa.enroll({
-        factorType: "totp",
-        issuer: "Finance Pal",
-        friendlyName: session?.user?.email ?? "Finance Pal",
-      });
-      if (error) throw error;
-      if (data?.totp?.qr_code) {
-        setMfaQrCode(data.totp.qr_code);
-        setMfaSecret(data.totp.secret);
-        setMfaFactorId(data.id || (data as any)?.totp?.id || (data as any)?.totp?.factor_id);
+      const enrolled = await enrollTotpFactor(session?.user?.email ?? "Finance Pal");
+      if (enrolled) {
+        setMfaQrCode(enrolled.qrCode);
+        setMfaSecret(enrolled.secret);
+        setMfaFactorId(enrolled.factorId);
         setMfaOpen(true);
       }
     } catch (e: any) {
@@ -229,15 +222,7 @@ function AccountSettings() {
 
     setVerifyingMfa(true);
     try {
-      const { data: challengeData, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
-      if (challengeError) throw challengeError;
-
-      const { error } = await supabase.auth.mfa.verify({
-        factorId: mfaFactorId,
-        challengeId: challengeData.id,
-        code: mfaCode,
-      });
-      if (error) throw error;
+      await verifyTotpChallenge(mfaFactorId, mfaCode);
 
       await refreshSession();
       await checkAuthMfa();
@@ -259,14 +244,13 @@ function AccountSettings() {
     let factorId = mfaFactorId;
     if (!factorId) {
       try {
-        const { data: factorList } = await supabase.auth.mfa.listFactors();
-        const totp = factorList?.all?.find((f: any) => f.factor_type === "totp" && f.status === "verified");
-        if (totp) {
-          factorId = totp.id;
-          setMfaFactorId(totp.id);
+        const totpId = await findVerifiedTotpFactorId();
+        if (totpId) {
+          factorId = totpId;
+          setMfaFactorId(totpId);
         }
       } catch (err) {
-        console.warn("Failed to fetch factor ID fallback:", err);
+        logger.warn("Failed to fetch factor ID fallback", { error: err });
       }
     }
 
@@ -292,15 +276,7 @@ function AccountSettings() {
           setUnenrollingMfa(false);
           return;
         }
-        const { data: challengeData, error: challengeError } = await supabase.auth.mfa.challenge({ factorId });
-        if (challengeError) throw challengeError;
-
-        const { error: verifyError } = await supabase.auth.mfa.verify({
-          factorId,
-          challengeId: challengeData.id,
-          code: unenrollCode,
-        });
-        if (verifyError) throw verifyError;
+        await verifyTotpChallenge(factorId, unenrollCode);
       } else {
         if (!unenrollPassword) {
           toast.error("Ingresa tu contraseña actual");
@@ -313,24 +289,10 @@ function AccountSettings() {
           return;
         }
 
-        // Use an isolated ephemeral client to verify password without downgrading
-        // or replacing the current AAL2 session in localStorage/memory
-        const tempClient = createClient(supabaseUrl, supabaseAnonKey, {
-          auth: {
-            persistSession: false,
-            autoRefreshToken: false,
-            detectSessionInUrl: false,
-          },
-        });
-        const { error: passError } = await tempClient.auth.signInWithPassword({
-          email: session.user.email,
-          password: unenrollPassword,
-        });
-        if (passError) throw new Error("Contraseña actual incorrecta");
+        await verifyPasswordEphemeral(session.user.email, unenrollPassword);
       }
 
-      const { error } = await supabase.auth.mfa.unenroll({ factorId });
-      if (error) throw error;
+      await unenrollMfaFactor(factorId);
 
       await refreshSession();
       await checkAuthMfa();
@@ -350,7 +312,7 @@ function AccountSettings() {
     }
   };
 
-  if (!isSupabaseEnabled || !session) {
+  if (!isCloudSyncAvailable() || !session) {
     return (
       <div className="rounded-xl bg-card border border-border p-4 sm:p-5 shadow-soft space-y-3">
         <h3 className="font-bold text-sm text-foreground">Cuenta en la nube</h3>

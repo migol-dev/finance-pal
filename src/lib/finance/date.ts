@@ -1,9 +1,11 @@
 export function fmt(n: number): string {
-  return n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
+  const safe = !Number.isFinite(n) || Math.abs(n) < 0.5 ? 0 : n;
+  return safe.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 }
 
 export function fmt2(n: number): string {
-  return n.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+  const safe = !Number.isFinite(n) || Math.abs(n) < 0.005 ? 0 : n;
+  return safe.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 }
 
 /** Format a date as dd/mm/yyyy (local) with safety check against Invalid Date */

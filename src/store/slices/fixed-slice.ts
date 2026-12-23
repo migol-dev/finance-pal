@@ -1,5 +1,5 @@
 import { StateCreator } from 'zustand';
-import { FixedItem, Transaction, ChangeLogEntry, parseDateLocal } from '@/lib/finance';
+import { FixedItem, Transaction, ChangeLogEntry, buildScheduledTxId } from '@/lib/finance';
 import { generateSecureId, logEntry, diffFields, validateAndThrow } from '@/lib/sanitizers';
 
 export interface FixedSlice {
@@ -46,16 +46,15 @@ export const createFixedSlice: StateCreator<
     removeFixed: (idv) => {
         const s = get();
         const prev = s.fixedItems.find((x) => x.id === idv);
-        // Also remove today's automatically created transaction for this fixed item (but keep historical ones)
+        // Remove today's auto-generated scheduled transaction only if untouched (no receipt/manual edits)
         const pad = (n: number) => String(n).padStart(2, '0');
         const today = new Date();
         const todayISO = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+        const scheduledTodayId = buildScheduledTxId(idv, todayISO);
         const remainingTx = s.transactions.filter((t) => {
             if (t.fixedId !== idv) return true;
-            const td = parseDateLocal(t.date ?? '');
-            const tISO = `${td.getFullYear()}-${pad(td.getMonth() + 1)}-${pad(td.getDate())}`;
-            // keep transaction unless it's for today
-            return tISO !== todayISO;
+            if (t.id === scheduledTodayId && !t.receipt) return false;
+            return true;
         });
         set({
             fixedItems: s.fixedItems.filter((x) => x.id !== idv),

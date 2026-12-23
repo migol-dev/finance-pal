@@ -164,6 +164,11 @@ function isIncomingTransferTo(tx: Transaction, accountId: string): boolean {
   );
 }
 
+function isPaymentOrRefundAfterCut(tx: Transaction, accountId: string): boolean {
+  if (isIncomingTransferTo(tx, accountId)) return true;
+  return tx.type === "income" && !isInternalTransfer(tx) && tx.accountId === accountId;
+}
+
 function paymentsAfterCutCents(
   accountId: string,
   transactions: Transaction[],
@@ -172,52 +177,10 @@ function paymentsAfterCutCents(
 ): number {
   let total = 0;
   for (const tx of transactions) {
-    if (!isIncomingTransferTo(tx, accountId)) continue;
+    if (!isPaymentOrRefundAfterCut(tx, accountId)) continue;
     const date = parseCalendarNoon(tx.date);
     if (date.getTime() > lastCutDate.getTime() && date.getTime() <= refDate.getTime()) {
       total += toCents(Math.abs(tx.amount));
-    }
-  }
-  return total;
-}
-
-function paymentsUpToCutCents(
-  accountId: string,
-  transactions: Transaction[],
-  lastCutDate: Date,
-): number {
-  let total = 0;
-  for (const tx of transactions) {
-    if (!isIncomingTransferTo(tx, accountId)) continue;
-    const date = parseCalendarNoon(tx.date);
-    if (date.getTime() <= lastCutDate.getTime()) {
-      total += toCents(Math.abs(tx.amount));
-    }
-  }
-  return total;
-}
-
-function closedStatementChargesCents(
-  accountId: string,
-  transactions: Transaction[],
-  window: CreditBillingWindow,
-): number {
-  const lastYear = window.lastCutDate.getFullYear();
-  const lastMonth = window.lastCutDate.getMonth();
-  let total = 0;
-  for (const tx of transactions) {
-    if (tx.type !== "expense" || isInternalTransfer(tx) || tx.accountId !== accountId) continue;
-    const hasMsi = Boolean(tx.installments && tx.installments.months > 1);
-    if (hasMsi) {
-      total += getEffectiveExpenseCentsForMonth(tx, lastYear, lastMonth);
-      continue;
-    }
-    const date = parseCalendarNoon(tx.date);
-    if (
-      date.getTime() > window.prevCutDate.getTime() &&
-      date.getTime() <= window.lastCutDate.getTime()
-    ) {
-      total += toCents(tx.amount);
     }
   }
   return total;
@@ -275,10 +238,13 @@ function deferredMsiCents(
   accountId: string,
   transactions: Transaction[],
   closedYearMonth: string,
+  maxDate?: Date,
 ): number {
+  const maxTs = maxDate ? maxDate.getTime() : Infinity;
   let total = 0;
   for (const tx of transactions) {
     if (tx.type !== "expense" || isInternalTransfer(tx) || tx.accountId !== accountId) continue;
+    if (parseCalendarNoon(tx.date).getTime() > maxTs) continue;
     total += futureMsiForMonthCents(tx, closedYearMonth);
   }
   return total;
@@ -299,19 +265,22 @@ function computeUtilizationPct(usedCents: number, limitCents: number): number {
 function statementDueCents(
   account: Account,
   transactions: Transaction[],
+  debts: Debt[],
   window: CreditBillingWindow,
 ): number {
-  let dueCents = closedStatementChargesCents(account.id, transactions, window);
-  const initialCents = toCents(account.initialBalance ?? 0);
-  if (initialCents < 0) {
-    const paidBefore = paymentsUpToCutCents(
-      account.id,
-      transactions,
-      window.lastCutDate,
-    );
-    dueCents += Math.max(0, Math.abs(initialCents) - paidBefore);
-  }
-  return Math.max(0, dueCents);
+  const ledgerAtCutCents = computeLedgerBalanceCents(
+    account,
+    transactions,
+    debts,
+    window.lastCutDate,
+  );
+  const unbilledMsiAtCutCents = deferredMsiCents(
+    account.id,
+    transactions,
+    window.statementYearMonth,
+    window.lastCutDate,
+  );
+  return Math.max(0, -ledgerAtCutCents - unbilledMsiAtCutCents);
 }
 
 export function computeCreditCardStatement(
@@ -341,6 +310,7 @@ export function computeCreditCardStatement(
   const statementTotalDueCents = statementDueCents(
     account,
     transactions,
+    debts,
     window,
   );
   const paymentToAvoidInterestCents = Math.min(
@@ -363,7 +333,7 @@ export function computeCreditCardStatement(
       nextStatementAccumulatedCents(account.id, transactions, window, refNoon),
     ),
     deferredMsiTotal: fromCents(
-      deferredMsiCents(account.id, transactions, window.statementYearMonth),
+      deferredMsiCents(account.id, transactions, window.statementYearMonth, refNoon),
     ),
     activePlansCount: listActiveInstallmentPlansForCard(account, transactions, refNoon)
       .length,

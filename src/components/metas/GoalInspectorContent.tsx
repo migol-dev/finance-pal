@@ -63,7 +63,7 @@ export function GoalInspectorContent({
   const handleContributeSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const a = parseFloat(amount);
-    if (!a || a <= 0) {
+    if (!Number.isFinite(a) || a <= 0 || a > 1e12) {
       toast.error("Ingresa un monto válido para aportar");
       return;
     }
@@ -194,23 +194,28 @@ export function GoalInspectorContent({
         </div>
       </div>
 
-      {pace && (
+      {!completed && pace && (
         <div className="p-3.5 rounded-xl bg-warning/10 border border-warning/20 space-y-1.5 text-xs">
           <div className="flex items-center justify-between text-warning font-semibold">
             <span className="flex items-center gap-1">
-              <Clock className="size-3.5" /> Ahorro mensual sugerido
+              <Clock className="size-3.5" />{" "}
+              {pace.overdue ? "Fecha límite vencida" : "Ahorro mensual sugerido"}
               <span className="sr-only">Ritmo de Ahorro</span>
             </span>
-            <span className="font-mono-tabular text-sm">{fmt(pace.perMonth)}/mes</span>
+            {!pace.overdue && (
+              <span className="font-mono-tabular text-sm">{fmt(pace.perMonth)}/mes</span>
+            )}
           </div>
-          <div className="flex items-center justify-between text-[11px] text-warning/80">
-            <span>
-              Ahorro semanal sugerido: <span className="font-mono-tabular font-medium">{fmt(pace.perWeek)}</span>
-            </span>
-            <span>
-              Días restantes: <span className="font-mono-tabular font-medium">{pace.days}d</span>
-            </span>
-          </div>
+          {!pace.overdue && (
+            <div className="flex items-center justify-between text-[11px] text-warning/80">
+              <span>
+                Ahorro semanal sugerido: <span className="font-mono-tabular font-medium">{fmt(pace.perWeek)}</span>
+              </span>
+              <span>
+                Días restantes: <span className="font-mono-tabular font-medium">{pace.days}d</span>
+              </span>
+            </div>
+          )}
         </div>
       )}
 
@@ -252,11 +257,13 @@ export function GoalInspectorContent({
                 <SelectValue placeholder="Seleccionar" />
               </SelectTrigger>
               <SelectContent>
-                {accounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id} className="text-xs">
-                    {a.name}
-                  </SelectItem>
-                ))}
+                {accounts
+                  .filter((a) => a.type !== "credit_card")
+                  .map((a) => (
+                    <SelectItem key={a.id} value={a.id} className="text-xs">
+                      {a.name}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </div>

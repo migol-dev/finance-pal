@@ -8,7 +8,7 @@ import {
 } from "@/lib/finance";
 import { buildCsv, formatCsvAmount, formatIsoDate, type CsvCell } from "./csv";
 
-export interface ExportPrivacyOptions {
+export interface ReportExportPrivacyOptions {
   hideAmounts?: boolean;
   excludeNotes?: boolean;
   excludePayee?: boolean;
@@ -65,16 +65,21 @@ function formatMsiPlan(tx: Transaction, hideAmounts?: boolean): string {
   if (!meta || !Number.isFinite(meta.months)) return "";
   const months = Math.floor(meta.months);
   if (months <= 1) return "";
+  if (meta.settledEarlyAt) return `${months} MSI (Liquidado)`;
   if (hideAmounts) return "••••";
   const totalCents = toCents(meta.totalAmount || tx.amount);
-  const firstQuota = splitInstallmentCents(totalCents, months)[0] ?? 0;
-  return `${months} MSI (${fromCents(firstQuota).toFixed(2)}/mes)`;
+  const paid = Math.min(Math.max(0, Math.floor(meta.alreadyPaidCount ?? 0)), months - 1);
+  const quota = splitInstallmentCents(totalCents, months)[paid] ?? 0;
+  if (paid > 0) {
+    return `${months - paid}/${months} MSI (${fromCents(quota).toFixed(2)}/mes)`;
+  }
+  return `${months} MSI (${fromCents(quota).toFixed(2)}/mes)`;
 }
 
 function formatTransactionCsvRow(
   tx: Transaction,
   accountMap: Map<string, string>,
-  privacy: ExportPrivacyOptions
+  privacy: ReportExportPrivacyOptions
 ): CsvCell[] {
   const amountCell: CsvCell = privacy.hideAmounts ? "••••" : formatCsvAmount(tx.amount);
   const origin = resolveAccountLabel(tx.accountId, accountMap, privacy.anonymizeAccounts);
@@ -101,7 +106,7 @@ function formatTransactionCsvRow(
 export function buildTransactionsCsv(
   rows: Transaction[],
   accounts: Account[],
-  privacy: ExportPrivacyOptions = {}
+  privacy: ReportExportPrivacyOptions = {}
 ): string {
   const headers = [
     "Fecha",
@@ -125,7 +130,7 @@ export function buildAnnualSummaryCsv(
   monthly: AnnualCsvMonthRow[],
   totals: AnnualCsvTotals,
   savingsRate: number,
-  privacy: ExportPrivacyOptions = {}
+  privacy: ReportExportPrivacyOptions = {}
 ): string {
   const headers = ["Mes", "Ingresos", "Gastos", "Ahorros", "Neto", "Tasa de ahorro (%)"];
   const maskOrNum = (n: number): CsvCell => (privacy.hideAmounts ? "••••" : Number(n.toFixed(2)));

@@ -71,7 +71,7 @@ function AlreadyPaidDisclosure({
   alreadyPaidCount: number;
   onAlreadyPaidCountChange: (count: number) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(alreadyPaidCount > 0);
   const buttonId = useId();
   const panelId = useId();
   const inputId = useId();
@@ -159,7 +159,7 @@ export function InstallmentFields({
           aria-live="polite"
         >
           Pagarás {fmt2(previewMonthlyAmount(parsedAmount, safeMonths, paid))} / mes durante{" "}
-          {safeMonths} meses
+          {paid > 0 ? `las ${safeMonths - paid} cuotas restantes` : `${safeMonths} meses`}
         </p>
       )}
       {safeMonths > 1 && (

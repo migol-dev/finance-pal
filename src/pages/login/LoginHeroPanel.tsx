@@ -12,7 +12,7 @@ const PILLARS: readonly Pillar[] = [
   {
     icon: Shield,
     title: "Privacidad local-first",
-    description: "Tus datos viven en tu navegador y dispositivo, sin rastreadores intrusivos.",
+    description: "Tus datos se cifran en tu dispositivo y usas tu cuenta para respaldar y sincronizar.",
   },
   {
     icon: Database,
@@ -47,7 +47,7 @@ export function LoginHeroPanel() {
       className="order-2 lg:order-1 lg:col-span-5 p-8 sm:p-10 border-t lg:border-t-0 lg:border-r border-border-subtle bg-surface-subtle flex flex-col justify-between gap-8"
     >
       <div className="space-y-8">
-        <div className="flex items-center gap-3">
+        <div className="hidden lg:flex items-center gap-3">
           <BrandLogo size="md" />
           <div>
             <p className="text-lg font-semibold text-foreground leading-tight">Finance Pal</p>

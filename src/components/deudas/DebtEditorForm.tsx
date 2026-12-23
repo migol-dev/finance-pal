@@ -34,7 +34,7 @@ export function DebtEditorForm({ initial, accounts, onSave }: DebtEditorFormProp
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const parsedAmount = parseFloat(amount);
-    if (!person.trim() || !parsedAmount || parsedAmount <= 0) {
+    if (!person.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 1e12) {
       toast.error("Por favor completa el nombre de la persona y un monto válido");
       return;
     }

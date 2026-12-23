@@ -11,6 +11,7 @@ import {
   NotificationPermissionState,
 } from "./finance";
 import { sanitizeNotificationPrefs } from "./sanitizers";
+import { logger } from "./app-error";
 import { computeBudgetNotifications, type Budget } from "./budgets";
 import {
   ANDROID_CHANNEL_ID,
@@ -103,7 +104,7 @@ export async function ensureAndroidNotificationChannel(
     });
     channelCreated = true;
   } catch (e) {
-    console.warn("[Notifications] Failed to create Android notification channel:", e);
+    logger.warn("[Notifications] Failed to create Android notification channel", { error: e });
   }
 }
 
@@ -118,14 +119,14 @@ export async function requestNotificationPermissions(
           import("./web-push")
             .then((m) => m.subscribeToWebPush())
             .catch((err) => {
-              console.warn("[Notifications] Web Push subscription skipped:", err instanceof Error ? err.message : "unknown_error");
+              logger.warn("[Notifications] Web Push subscription skipped", { error: err instanceof Error ? err.message : "unknown_error" });
             });
         }
         return {
           display: perm === "granted" ? "granted" : perm === "denied" ? "denied" : "prompt",
         };
       } catch (e) {
-        console.warn("Web notification permission request failed:", e);
+        logger.warn("Web notification permission request failed", { error: e });
         return { display: "denied" };
       }
     }
@@ -144,7 +145,7 @@ export async function requestNotificationPermissions(
     }
     return localPerm;
   } catch (e) {
-    console.warn("Native notification permission request failed:", e);
+    logger.warn("Native notification permission request failed", { error: e });
     return { display: "denied" };
   }
 }
@@ -159,7 +160,7 @@ export async function registerPushNotifications(): Promise<string | null> {
     await PushNotifications.register();
     return null;
   } catch (e) {
-    console.warn("Push registration failed:", e);
+    logger.warn("Push registration failed", { error: e });
     return null;
   }
 }
@@ -175,7 +176,7 @@ export function setupPushListeners(
   });
 
   PushNotifications.addListener("registrationError", (err) => {
-    console.error("Push registration error:", err);
+    logger.error("Push registration error", undefined, { error: err });
   });
 
   PushNotifications.addListener("pushNotificationReceived", onNotification);
@@ -225,7 +226,7 @@ export async function showWebNotification(
         return true;
       }
     } catch (swErr) {
-      console.warn("[Notifications] ServiceWorker showNotification fallback:", swErr);
+      logger.warn("[Notifications] ServiceWorker showNotification fallback", { error: swErr });
     }
   }
 
@@ -240,7 +241,7 @@ export async function showWebNotification(
     });
     return true;
   } catch (err) {
-    console.warn("[Notifications] Web Notification constructor failed:", err);
+    logger.warn("[Notifications] Web Notification constructor failed", { error: err });
     return false;
   }
 }
@@ -317,7 +318,7 @@ export async function scheduleLocalNotification(
         ],
       });
     } catch (e) {
-      console.warn("Native local notification scheduling failed:", e);
+      logger.warn("Native local notification scheduling failed", { error: e });
     }
     return;
   }
@@ -351,7 +352,7 @@ export async function scheduleLocalNotification(
             }
           }
         } catch (e) {
-          console.warn("Web Notification trigger failed:", e);
+          logger.warn("Web Notification trigger failed", { error: e });
         } finally {
           webNotificationTimers.delete(notification.id);
         }
@@ -368,7 +369,7 @@ export async function cancelLocalNotification(id: string): Promise<void> {
       recentImmediateAndroidIds.delete(numericId);
       await LocalNotifications.cancel({ notifications: [{ id: numericId }] });
     } catch (e) {
-      console.warn("Native notification cancel failed:", e);
+      logger.warn("Native notification cancel failed", { error: e });
     }
     return;
   }
@@ -396,7 +397,7 @@ export async function cancelAllLocalNotifications(): Promise<void> {
         });
       }
     } catch (e) {
-      console.warn("Native cancel all notifications failed:", e);
+      logger.warn("Native cancel all notifications failed", { error: e });
     }
     return;
   }
@@ -554,7 +555,7 @@ async function executeScheduleAllNotifications(
         await scheduleLocalNotification(notif, prefs);
       }
     } catch (e) {
-      console.warn("Failed to schedule notification:", notif.id, e);
+      logger.warn("Failed to schedule notification", { notifId: notif.id, error: e });
     }
   }
 

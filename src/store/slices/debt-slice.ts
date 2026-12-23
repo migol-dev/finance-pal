@@ -61,6 +61,11 @@ export const createDebtSlice: StateCreator<
     removeDebt: (idv) => {
         const s = get();
         const prev = s.debts.find((x) => x.id === idv);
+        prev?.payments?.forEach((p) => {
+            if (p.receipt) {
+                deleteReceiptFromIndexedDB(`pay:${p.id}`).catch(() => { });
+            }
+        });
 
         set({
             debts: s.debts.filter((x) => x.id !== idv),
@@ -104,7 +109,7 @@ export const createDebtSlice: StateCreator<
         const prev = get().debts.find((x) => x.id === debtId);
         const removedPayment = prev?.payments.find((p) => p.id === paymentId);
 
-        if (removedPayment?.receipt && removedPayment.receipt.startsWith('data:')) {
+        if (removedPayment?.receipt) {
             deleteReceiptFromIndexedDB(`pay:${paymentId}`).catch(() => { });
         }
 

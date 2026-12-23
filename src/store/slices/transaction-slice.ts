@@ -1,7 +1,7 @@
 import { StateCreator } from 'zustand';
 import { Transaction, Account, FixedItem, ChangeLogEntry, parseDateLocal } from '@/lib/finance';
 import { validateAndThrow, generateSecureId, logEntry, diffFields } from '@/lib/sanitizers';
-import { saveReceipt as saveReceiptToIndexedDB } from '@/lib/encrypted-storage';
+import { saveReceipt as saveReceiptToIndexedDB, deleteReceipt as deleteReceiptFromIndexedDB } from '@/lib/encrypted-storage';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 
@@ -45,8 +45,8 @@ export const createTransactionSlice: StateCreator<
         }
         const nv = { ...t, id: t.id || generateSecureId() } as Transaction;
 
-        // Enforce cash account if paymentMethod is cash
-        if (nv.paymentMethod === 'cash') {
+        // Enforce cash account only for non-transfer cash movements (preserve bank -> cash withdrawals)
+        if (nv.paymentMethod === 'cash' && nv.type !== 'transfer' && !nv.transferToAccountId) {
             const cashAcc = s.accounts.find((a) => a.type === 'cash');
             if (cashAcc) nv.accountId = cashAcc.id;
         }
@@ -84,27 +84,44 @@ export const createTransactionSlice: StateCreator<
         if (!prev) return;
         const patch = { ...p } as Partial<Transaction>;
 
-        // Enforce cash account if paymentMethod is cash
-        if (patch.paymentMethod === 'cash') {
+        // Enforce cash account only for non-transfer cash movements (preserve bank -> cash withdrawals)
+        const effectiveType = patch.type ?? prev.type;
+        const effectiveTransferTo = 'transferToAccountId' in patch ? patch.transferToAccountId : prev.transferToAccountId;
+        if (patch.paymentMethod === 'cash' && effectiveType !== 'transfer' && !effectiveTransferTo) {
             const cashAcc = s.accounts.find((a) => a.type === 'cash');
             if (cashAcc) patch.accountId = cashAcc.id;
         }
 
-        // If new receipt is a data URL, persist it to local filesystem then delete old
-        if (typeof p.receipt === 'string' && p.receipt.startsWith('data:') && Capacitor.isNativePlatform()) {
-            const saved = await get().saveReceiptFile(idv, p.receipt as string);
-            if (saved) {
-                patch.receipt = saved;
-                await get().deleteReceiptIfExists(prev.receipt);
+        // Persist updated receipt to IndexedDB (web & native) and clear when removed
+        if (typeof p.receipt === 'string' && p.receipt.startsWith('data:')) {
+            saveReceiptToIndexedDB(`tx:${idv}`, p.receipt).catch(() => {});
+            if (Capacitor.isNativePlatform()) {
+                const saved = await get().saveReceiptFile(idv, p.receipt);
+                if (saved) {
+                    patch.receipt = saved;
+                    await get().deleteReceiptIfExists(prev.receipt);
+                }
             }
+        } else if ('receipt' in patch && !patch.receipt) {
+            deleteReceiptFromIndexedDB(`tx:${idv}`).catch(() => {});
         }
 
-        // Validate merged transaction with Zod
+        // Validate merged transaction with Zod; strip installments when explicitly cleared
         const merged = { ...prev, ...patch };
+        if ('installments' in patch && patch.installments === undefined) {
+            delete merged.installments;
+        }
         validateAndThrow('transaction', merged);
 
         set((s2) => ({
-            transactions: s2.transactions.map((x) => (x.id === idv ? { ...x, ...patch } : x)),
+            transactions: s2.transactions.map((x) => {
+                if (x.id !== idv) return x;
+                const next = { ...x, ...patch };
+                if ('installments' in patch && patch.installments === undefined) {
+                    delete next.installments;
+                }
+                return next;
+            }),
             changeLog: [logEntry('transaction', idv, 'update', `Editó "${prev.concept}"`, diffFields(prev, patch)), ...s2.changeLog].slice(0, 500),
         }));
     },
@@ -112,7 +129,10 @@ export const createTransactionSlice: StateCreator<
     removeTx: async (idv) => {
         const s = get();
         const prev = s.transactions.find((x) => x.id === idv);
-        if (prev?.receipt) await get().deleteReceiptIfExists(prev.receipt);
+        if (prev?.receipt) {
+            deleteReceiptFromIndexedDB(`tx:${idv}`).catch(() => {});
+            await get().deleteReceiptIfExists(prev.receipt);
+        }
         set((s2) => ({
             transactions: s2.transactions.filter((x) => x.id !== idv),
             changeLog: [logEntry('transaction', idv, 'delete', `Eliminó "${prev?.concept ?? 'movimiento'}"`), ...s2.changeLog].slice(0, 500),

@@ -116,9 +116,13 @@ function settledMonthCents(
     if (offset < 0 || index >= months) return 0;
     return schedule[index] ?? 0;
   }
+  if (settleOffset < 0) {
+    return offset === settleOffset
+      ? schedule.slice(paidBefore).reduce((sum, cents) => sum + cents, 0)
+      : 0;
+  }
   if (
     offset === settleOffset &&
-    settleOffset >= 0 &&
     paidBefore + settleOffset < months
   ) {
     return schedule
@@ -232,11 +236,29 @@ export function listActiveInstallmentPlansForCard(
   transactions: Transaction[],
   asOfDate: Date = new Date(),
 ): ActiveInstallmentPlan[] {
+  const refNoon = new Date(
+    asOfDate.getFullYear(),
+    asOfDate.getMonth(),
+    asOfDate.getDate(),
+    12,
+    0,
+    0,
+  ).getTime();
   const plans: ActiveInstallmentPlan[] = [];
   for (const tx of transactions) {
     if (tx.accountId !== account.id || tx.type !== "expense") continue;
     const meta = tx.installments;
     if (!isInstallmentPlan(meta)) continue;
+    const txDate = parseDateLocal(tx.date);
+    const txNoon = new Date(
+      txDate.getFullYear(),
+      txDate.getMonth(),
+      txDate.getDate(),
+      12,
+      0,
+      0,
+    ).getTime();
+    if (txNoon > refNoon) continue;
     const plan = buildInstallmentPlan(account, tx, meta, asOfDate);
     if (plan && !plan.isSettled) plans.push(plan);
   }

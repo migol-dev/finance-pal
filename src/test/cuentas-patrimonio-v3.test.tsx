@@ -378,6 +378,7 @@ describe("Centro Patrimonial /cuentas — crédito, MSI e inversiones", () => {
 
     await waitFor(() =>
       expect(mockAddTransaction).toHaveBeenCalledWith({
+        id: expect.any(String),
         type: "income",
         category: "Rendimientos",
         concept: "Rendimientos Cajita Nu",
@@ -566,6 +567,7 @@ describe("Centro Patrimonial /cuentas — crédito, MSI e inversiones", () => {
             liquidity: "term",
             compounding: "at_maturity",
             maturityDate: "2027-01-15",
+            lastYieldCreditedAt: expect.any(String),
           },
         }),
       ),

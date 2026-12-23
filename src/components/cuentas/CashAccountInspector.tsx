@@ -131,7 +131,8 @@ export function CashBreakdown({
   const { updateAccount } = useFinanceData();
   const [denoms, setDenoms] = useState<Denomination[]>(account.denominations ?? []);
   const total = denoms.length > 0 ? cashTotalFromDenominations(denoms) : 0;
-  const matchesBalance = total === balance;
+  const matchesBalance =
+    denoms.length === 0 || Math.round(total * 100) === Math.round(balance * 100);
 
   const handleSave = async () => {
     if (!matchesBalance) {

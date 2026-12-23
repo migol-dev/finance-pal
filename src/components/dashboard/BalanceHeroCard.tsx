@@ -137,10 +137,15 @@ function FullSummary({
     <dl id={panelId} className="space-y-2 border-t border-border-subtle pt-3 pb-1">
       <DetailRow label="Efectivo" value={mask(fmt(heroSummary.cash))} />
       <DetailRow label="Débito" value={mask(fmt(heroSummary.debitBank))} />
+      <DetailRow label="En inversiones" value={mask(fmt(heroSummary.investmentsTotal))} />
       <DetailRow label="Por cobrar" value={mask(fmt(heroSummary.receivables))} />
       <DetailRow
         label="Deuda total tarjetas (incl. MSI)"
         value={mask(fmt(heroSummary.totalCreditDebt))}
+      />
+      <DetailRow
+        label="Otras deudas (Yo debo)"
+        value={mask(fmt(heroSummary.yoDeboLiabilities))}
       />
       <DetailRow label="Patrimonio neto" value={mask(fmt(wealthBreakdown.netWorth))} />
     </dl>
@@ -224,6 +229,7 @@ export function BalanceHeroCard({
               icon={PiggyBank}
               label="En metas"
               value={mask(fmt(heroSummary.goalsSaved))}
+              hint="Apartado de tu dinero"
             />
           )}
           {showCredit && (

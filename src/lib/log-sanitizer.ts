@@ -10,11 +10,14 @@ const SENSITIVE_KEY_TOKENS = [
   'cookie',
   'apikey',
   'api_key',
+  'privatekey',
+  'private_key',
+  'secretkey',
+  'secret_key',
   'clabe',
   'accountnumber',
   'cardnumber',
   'cvv',
-  'pin',
   'email',
   'clientid',
   'client_id',
@@ -22,9 +25,19 @@ const SENSITIVE_KEY_TOKENS = [
   'session_id',
   'receipt',
   'dataurl',
-  'key',
   'pepper',
 ];
+
+const EXACT_SENSITIVE_KEYS = new Set([
+  'key',
+  'pin',
+  'pincode',
+  'pin_code',
+  'userpin',
+  'user_pin',
+  'passcode',
+  'otp',
+]);
 
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const JWT_RE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
@@ -42,6 +55,7 @@ function maskEmailInline(email: string): string {
 
 function isSensitiveKey(key: string): boolean {
   const normalized = key.toLowerCase().replace(/[^a-z0-9_]/g, '');
+  if (EXACT_SENSITIVE_KEYS.has(normalized)) return true;
   return SENSITIVE_KEY_TOKENS.some((token) => normalized.includes(token));
 }
 

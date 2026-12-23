@@ -23,6 +23,7 @@ export interface AccountDraft {
   cutDay: string;
   dueDay: string;
   previousDebt: string;
+  creditBalanceSign?: "debt" | "credit";
   last4: string;
   annualRatePct: string;
   liquidity: InvestmentLiquidity;
@@ -44,6 +45,7 @@ function makeBlankDraft(defaultType: Account["type"]): AccountDraft {
     cutDay: "",
     dueDay: "",
     previousDebt: "",
+    creditBalanceSign: "debt",
     last4: "",
     annualRatePct: "",
     liquidity: "instant",
@@ -59,6 +61,7 @@ function creditDraftFrom(initial: Account) {
     cutDay: card ? String(card.cutDay) : "",
     dueDay: card ? String(card.dueDay) : "",
     previousDebt: card ? String(Math.abs(initial.initialBalance ?? 0)) : "",
+    creditBalanceSign: ((initial.initialBalance ?? 0) > 0 ? "credit" : "debt") as "debt" | "credit",
     last4: card?.last4 ?? "",
   };
 }
@@ -153,11 +156,15 @@ export interface AccountTypePayload {
   investment?: InvestmentMeta;
 }
 
-function buildCreditPayload(draft: AccountDraft): AccountTypePayload {
+function buildCreditPayload(draft: AccountDraft, initial: Account | null): AccountTypePayload {
   const last4 = draft.last4.trim();
   const debt = parseNumber(draft.previousDebt) ?? 0;
+  const keepPositive =
+    draft.creditBalanceSign === "credit" ||
+    (draft.creditBalanceSign === undefined && (initial?.initialBalance ?? 0) > 0);
+  const initialBalance = debt === 0 ? 0 : keepPositive ? Math.abs(debt) : -Math.abs(debt);
   return {
-    initialBalance: debt === 0 ? 0 : -Math.abs(debt),
+    initialBalance,
     creditCard: {
       creditLimit: parseNumber(draft.creditLimit) ?? 0,
       cutDay: Math.floor(parseNumber(draft.cutDay) ?? 1),
@@ -172,7 +179,9 @@ function buildInvestmentPayload(
   fallbackBalance: number,
   initial: Account | null,
 ): AccountTypePayload {
-  const lastYieldCreditedAt = initial?.investment?.lastYieldCreditedAt;
+  const lastYieldCreditedAt =
+    initial?.investment?.lastYieldCreditedAt ??
+    (!initial ? new Date().toISOString() : undefined);
   return {
     initialBalance: fallbackBalance,
     investment: {
@@ -192,7 +201,7 @@ export function resolveTypePayload(
   fallbackBalance: number,
   initial: Account | null,
 ): AccountTypePayload {
-  if (draft.type === "credit_card") return buildCreditPayload(draft);
+  if (draft.type === "credit_card") return buildCreditPayload(draft, initial);
   if (draft.type === "investment") {
     return buildInvestmentPayload(draft, fallbackBalance, initial);
   }

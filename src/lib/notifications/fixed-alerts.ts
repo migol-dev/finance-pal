@@ -8,7 +8,7 @@ import {
 import { sanitizeNotificationPrefs } from "../sanitizers";
 import { applyPreferredTimeAndQuietHours } from "./delivery-log";
 import {
-  formatCurrency,
+  formatNotificationAmount,
   generateNotificationId,
   type ScheduledNotification,
 } from "./types";
@@ -56,7 +56,7 @@ export function computeFixedItemNotifications(
   );
   if (occurrences.length === 0) return [];
 
-  const fmtAmt = (n: number) => (prefs.hideAmountsInNotifications ? "$•••" : formatCurrency(n));
+  const fmtAmt = (n: number) => formatNotificationAmount(n, prefs);
   const kindLabel =
     item.type === "income_fixed"
       ? "Ingreso"
@@ -109,7 +109,7 @@ export function computeFixedItemNotifications(
         title: `${titlePrefix}: ${item.concept}`,
         body: `${kindLabel} de ${fmtAmt(item.amount)} ${whenLabel}.`,
         scheduledAt,
-        url: "/ajustes?seccion=fijos",
+        url: "/fijos",
         payload: {
           fixedItemId: item.id,
           dueISO: occ.dueISO,

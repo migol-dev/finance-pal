@@ -110,7 +110,7 @@ export function validateAndBuildTransaction(
   input: ValidateTransactionInput,
 ): Omit<Transaction, "id"> | null {
   const parsedAmount = parseFloat(input.amount);
-  if (isNaN(parsedAmount) || parsedAmount <= 0) {
+  if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 1e12) {
     toast.error("Ingresa un monto válido");
     return null;
   }
@@ -176,6 +176,6 @@ export function validateAndBuildTransaction(
       ? { externalPayee: input.externalPayee }
       : {}),
     receipt: input.receipt,
-    ...(installments ? { installments } : {}),
+    installments: installments ?? undefined,
   };
 }

@@ -38,11 +38,14 @@ function payableSourceAccounts(accounts: Account[], cardId: string): Account[] {
   );
 }
 
-function defaultSourceId(sources: Account[]): string {
+function defaultSourceId(sources: Account[], cardCurrency?: string): string {
+  const sameCurrency = sources.filter((a) => !cardCurrency || !a.currency || a.currency === cardCurrency);
+  const pool = sameCurrency.length > 0 ? sameCurrency : sources;
   const preferred =
-    sources.find((account) => account.type === "bank") ??
-    sources.find((account) => account.type === "cash") ??
-    sources[0];
+    pool.find((a) => a.type === "bank" && (a.initialBalance ?? 0) > 0) ??
+    pool.find((a) => a.type === "bank") ??
+    pool.find((a) => a.type === "cash") ??
+    pool[0];
   return preferred?.id ?? "";
 }
 
@@ -168,6 +171,8 @@ function PayNoteAndSubmit({
 
 interface PayDialogFormProps {
   sources: Account[];
+  cardCurrency?: string;
+  totalUsed: number;
   dueAmount: number;
   fromAccountId: string;
   onFromChange: (value: string) => void;
@@ -181,8 +186,31 @@ interface PayDialogFormProps {
   onSubmit: (e: React.FormEvent) => void;
 }
 
+function PayWarnings({
+  sources,
+  fromAccountId,
+  cardCurrency,
+  amount,
+  totalUsed,
+}: Pick<PayDialogFormProps, "sources" | "fromAccountId" | "cardCurrency" | "amount" | "totalUsed">) {
+  const source = sources.find((a) => a.id === fromAccountId);
+  const parsed = Number(amount);
+  const currencyMismatch =
+    Boolean(source?.currency && cardCurrency && source.currency !== cardCurrency);
+  const isOverpay = Number.isFinite(parsed) && parsed > totalUsed && totalUsed >= 0 && parsed > 0;
+  if (!currencyMismatch && !isOverpay) return null;
+  return (
+    <div role="alert" className="space-y-1 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+      {currencyMismatch && <p>La cuenta origen ({source?.currency}) tiene distinta moneda que la tarjeta ({cardCurrency}).</p>}
+      {isOverpay && <p>El monto supera la deuda total actual ({fmt(totalUsed)}) y generará saldo a favor.</p>}
+    </div>
+  );
+}
+
 function PayDialogForm({
   sources,
+  cardCurrency,
+  totalUsed,
   dueAmount,
   fromAccountId,
   onFromChange,
@@ -222,6 +250,13 @@ function PayDialogForm({
         onAmountChange={onAmountChange}
         onDateChange={onDateChange}
       />
+      <PayWarnings
+        sources={sources}
+        fromAccountId={fromAccountId}
+        cardCurrency={cardCurrency}
+        amount={amount}
+        totalUsed={totalUsed}
+      />
       <PayNoteAndSubmit
         note={note}
         onNoteChange={onNoteChange}
@@ -240,7 +275,7 @@ function PayDialogContent({
   onPay,
 }: Omit<PayCreditCardDialogProps, "open">) {
   const sources = payableSourceAccounts(accounts, card.id);
-  const [fromAccountId, setFromAccountId] = useState(() => defaultSourceId(sources));
+  const [fromAccountId, setFromAccountId] = useState(() => defaultSourceId(sources, card.currency));
   const [amount, setAmount] = useState(() => initialAmount(statement.paymentToAvoidInterest));
   const [date, setDate] = useState(() => todayYMD());
   const [note, setNote] = useState("");
@@ -276,6 +311,8 @@ function PayDialogContent({
       </DialogHeader>
       <PayDialogForm
         sources={sources}
+        cardCurrency={card.currency}
+        totalUsed={statement.totalUsed}
         dueAmount={statement.paymentToAvoidInterest}
         fromAccountId={fromAccountId}
         onFromChange={setFromAccountId}

@@ -154,11 +154,15 @@ function MovimientosInspector({
             <TransactionEditForm
               transaction={selectedRow as Transaction}
               accounts={accounts}
-              onSave={(updated) => {
-                updateTx(selectedRow.id, updated);
-                void syncInlineReceipt(selectedRow.id, updated.receipt);
-                setIsEditingSelected(false);
-                toast.success("Movimiento actualizado");
+              onSave={async (updated) => {
+                try {
+                  await updateTx(selectedRow.id, updated);
+                  void syncInlineReceipt(selectedRow.id, updated.receipt);
+                  setIsEditingSelected(false);
+                  toast.success("Movimiento actualizado");
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "No se pudo actualizar el movimiento");
+                }
               }}
               onCancel={() => setIsEditingSelected(false)}
               onDelete={() => setDeleteConfirm(selectedRow)}
@@ -239,12 +243,16 @@ function MovimientosMobileDrawer({
               <TransactionEditForm
                 transaction={selectedRow as Transaction}
                 accounts={accounts}
-                onSave={(updated) => {
-                  updateTx(selectedRow.id, updated);
-                  void syncInlineReceipt(selectedRow.id, updated.receipt);
-                  setIsEditingSelected(false);
-                  setIsMobileDrawerOpen(false);
-                  toast.success("Movimiento actualizado");
+                onSave={async (updated) => {
+                  try {
+                    await updateTx(selectedRow.id, updated);
+                    void syncInlineReceipt(selectedRow.id, updated.receipt);
+                    setIsEditingSelected(false);
+                    setIsMobileDrawerOpen(false);
+                    toast.success("Movimiento actualizado");
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "No se pudo actualizar el movimiento");
+                  }
                 }}
                 onCancel={() => setIsEditingSelected(false)}
                 onDelete={() => {
@@ -321,15 +329,17 @@ function MovimientosCreateDialog({
           accounts={accounts}
           activeYear={activeYear}
           activeMonth={activeMonth}
-          onSave={(newTx) => {
-            const maybeIdPromise = addTx(newTx);
-            if (newTx.receipt?.startsWith("data:image/")) {
-              void Promise.resolve(maybeIdPromise).then((createdId) =>
-                syncInlineReceipt(createdId, newTx.receipt),
-              );
+          onSave={async (newTx) => {
+            try {
+              const createdId = await addTx(newTx);
+              if (newTx.receipt?.startsWith("data:image/")) {
+                void syncInlineReceipt(createdId, newTx.receipt);
+              }
+              setIsNewModalOpen(false);
+              toast.success("Movimiento registrado");
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : "No se pudo registrar el movimiento");
             }
-            setIsNewModalOpen(false);
-            toast.success("Movimiento registrado");
           }}
           onCancel={() => setIsNewModalOpen(false)}
         />

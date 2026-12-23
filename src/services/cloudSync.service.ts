@@ -415,3 +415,23 @@ export async function loadSettingsFromCloud(
   };
 }
 
+export async function fetchCloudRecordCounts(userId: string): Promise<{ txs: number; items: number }> {
+  const [txRes, fixedRes, goalsRes, debtsRes, foldersRes, budgetsRes] = await Promise.all([
+    supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('fixed_items').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('goals').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('debts').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('goal_folders').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('budgets').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+  ]);
+  return {
+    txs: txRes.count ?? 0,
+    items:
+      (fixedRes.count ?? 0) +
+      (goalsRes.count ?? 0) +
+      (debtsRes.count ?? 0) +
+      (foldersRes.count ?? 0) +
+      (budgetsRes.count ?? 0),
+  };
+}
+

@@ -14,7 +14,7 @@ import {
   hasNotificationBeenDelivered,
 } from "./delivery-log";
 import {
-  formatCurrency,
+  formatNotificationAmount,
   generateNotificationId,
   toYMD,
   type ScheduledNotification,
@@ -54,7 +54,7 @@ export function computeGoalNotifications(
   const pace = paceForGoal(goal, now);
   const status = statusForGoal(goal, prefs.behindPaceTolerancePct, now);
   const remaining = Math.max(0, goal.target - goal.saved);
-  const fmtAmt = (n: number) => (prefs.hideAmountsInNotifications ? "$•••" : formatCurrency(n));
+  const fmtAmt = (n: number) => formatNotificationAmount(n, prefs);
 
   if (prefs.goalDeadlineReminders && prefs.upcomingDays.length > 0 && !pace?.overdue) {
     for (const daysBefore of prefs.upcomingDays) {

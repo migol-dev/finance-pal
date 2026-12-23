@@ -190,7 +190,7 @@ describe("Notifications Engine, Preferences Sanitizer & Calculators", () => {
       expect(notifs).toHaveLength(0);
     });
 
-    it("oculta los montos con $••• cuando hideAmountsInNotifications está activo", () => {
+    it("oculta los montos con $*** cuando hideAmountsInNotifications está activo", () => {
       const overdueGoal: Goal = {
         id: "44444444-4444-4444-8444-444444444444",
         name: "Moto",
@@ -213,7 +213,7 @@ describe("Notifications Engine, Preferences Sanitizer & Calculators", () => {
 
       expect(notifs).toHaveLength(1);
       expect(notifs[0].type).toBe("goal_overdue");
-      expect(notifs[0].body).toContain("$•••");
+      expect(notifs[0].body).toContain("$***");
       expect(notifs[0].body).not.toContain("20,000");
     });
   });

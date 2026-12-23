@@ -40,9 +40,12 @@ export function readInitialThemePref(): ThemePrefPayload {
  */
 export function syncThemeColorMeta() {
   if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  const isDark = root.classList.contains("dark");
+  root.style.backgroundColor = isDark ? "#0C0C0B" : "#FAF8F5";
   const meta = document.querySelector('meta[name="theme-color"]');
   if (!meta) return;
-  const background = getComputedStyle(document.documentElement)
+  const background = getComputedStyle(root)
     .getPropertyValue("--background")
     .trim();
   if (background) meta.setAttribute("content", `hsl(${background})`);
@@ -68,6 +71,7 @@ export function writeThemePref(patch: Partial<ThemePrefPayload>) {
     root.classList.toggle("dark", isDark);
     root.classList.add("ui-v2");
     root.classList.remove("ui-classic");
+    root.style.backgroundColor = isDark ? "#0C0C0B" : "#FAF8F5";
     syncThemeColorMeta();
   } catch {
     /* ignore storage errors */

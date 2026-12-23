@@ -131,9 +131,11 @@ function CreditLimitFields({ draft, patch }: DraftFieldProps) {
         id="account-last4"
         label="Últimos 4 dígitos (opcional)"
         value={draft.last4}
-        onChange={(last4) => patch({ last4 })}
+        onChange={(raw) => {
+          const digits = raw.replace(/\D/g, "");
+          patch({ last4: digits.length >= 13 ? digits.slice(-4) : digits });
+        }}
         inputMode="numeric"
-        maxLength={4}
         placeholder="Ej. 4821"
         help="Solo los últimos 4 números. Nunca el número completo."
       />

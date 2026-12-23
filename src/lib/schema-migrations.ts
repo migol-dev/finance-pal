@@ -106,7 +106,7 @@ const migrations: Record<number, (data: any, ctx: MigrationContext) => Promise<a
       transactions: (data.transactions ?? []).map((t: any) => ({
         ...t,
         receipt: t.receipt ?? undefined,
-        paymentMethod: t.payment_method ?? t.paymentMethod ?? 'cash',
+        paymentMethod: t.payment_method ?? t.paymentMethod ?? undefined,
         transferToAccountId: t.transfer_to_account_id ?? t.transferToAccountId,
         externalPayee: t.external_payee ?? t.externalPayee,
       })),
@@ -114,7 +114,7 @@ const migrations: Record<number, (data: any, ctx: MigrationContext) => Promise<a
         ...d,
         payments: (d.payments ?? []).map((p: any) => ({
           ...p,
-          paymentMethod: p.payment_method ?? p.paymentMethod ?? 'cash',
+          paymentMethod: p.payment_method ?? p.paymentMethod ?? undefined,
           accountId: p.account_id ?? p.accountId,
           transferToAccountId: p.transfer_to_account_id ?? p.transferToAccountId,
           externalPayee: p.external_payee ?? p.externalPayee,
@@ -216,7 +216,7 @@ const migrations: Record<number, (data: any, ctx: MigrationContext) => Promise<a
  */
 function getDefaultAppSettings(): AppSettings {
   return {
-    accentColor: 'rose',
+    accentColor: 'emerald',
     compactMode: false,
     glassEffect: true,
     conflictResolved: false,
@@ -356,7 +356,7 @@ export function sanitizeMigratedData(data: any): any {
   sanitized.transactions = sanitized.transactions.map((t: any) => ({
     ...t,
     receipt: t.receipt,
-    paymentMethod: t.paymentMethod ?? t.payment_method ?? 'cash',
+    paymentMethod: t.paymentMethod ?? t.payment_method ?? undefined,
     installments: sanitizeInstallmentMeta(t.installments),
     isYield: typeof t.isYield === 'boolean' ? t.isYield : undefined,
   }));
