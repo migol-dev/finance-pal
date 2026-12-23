@@ -1,8 +1,9 @@
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/lib/supabase";
-import { checkHibpPwnedPassword } from "@/lib/rate-limiter";
-import { getValidatedRedirectUri } from "./auth-helpers";
+import { audit } from "@/lib/audit-logger";
+import { checkHibpPwnedPassword, validatePasswordStrength } from "@/lib/rate-limiter";
+import { getPasswordResetRedirectUri, getSafeAuthError, getValidatedRedirectUri } from "./auth-helpers";
 
 export type OAuthProvider = "google" | "github";
 
@@ -70,4 +71,66 @@ export async function verifyMfaChallenge(factorId: string, code: string): Promis
     code,
   });
   if (verifyError) throw verifyError;
+}
+
+function isNetworkOrServerAuthError(error: { message?: string; status?: number }): boolean {
+  if (typeof error.status === "number" && error.status >= 500) return true;
+  return /fetch|network|timeout|unavailable|connection|offline|failed to fetch/i.test(error.message ?? "");
+}
+
+export async function sendRecoveryRequest(email: string): Promise<string | null> {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return "Sin conexión a internet. Verifica tu red e inténtalo de nuevo.";
+  }
+  const redirectTo = getPasswordResetRedirectUri();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  if (!error) return null;
+  if (/rate limit|too many/i.test(error.message ?? "")) {
+    return getSafeAuthError(error, "Demasiados intentos. Intenta más tarde.");
+  }
+  if (isNetworkOrServerAuthError(error)) {
+    return "No se pudo conectar con el servicio de recuperación. Inténtalo de nuevo más tarde.";
+  }
+  return null;
+}
+
+export async function revokeOtherSessions(userId?: string): Promise<void> {
+  try {
+    await supabase.auth.signOut({ scope: "others" });
+  } catch {
+    // Non-blocking fallback when offline/mocked without scope support.
+  }
+  if (!userId) return;
+  try {
+    const currentDeviceId = localStorage.getItem("finance-pal-device-id");
+    const q = supabase.from("user_sessions").delete().eq("user_id", userId);
+    await (currentDeviceId ? q.neq("device_id", currentDeviceId) : q);
+  } catch {
+    // Non-blocking cleanup.
+  }
+}
+
+export async function updateRecoveryPassword(password: string): Promise<string | null> {
+  const hibp = await checkHibpPwnedPassword(password);
+  if (hibp.pwned) {
+    return hibp.message ?? "Esta contraseña ha sido filtrada públicamente. Elige otra diferente.";
+  }
+  const { data, error } = await supabase.auth.updateUser({ password });
+  if (error) return getSafeAuthError(error, "No se pudo actualizar tu contraseña.");
+  const userId = data?.user?.id;
+  await revokeOtherSessions(userId);
+  if (userId) {
+    await audit.passwordChanged(userId, { flow: "recovery", peerSessionsRevoked: true }).catch(() => undefined);
+  }
+  return null;
+}
+
+export function validateRecoveryUpdate(password: string, confirm: string): string | null {
+  if (password.length < 12) return "La nueva contraseña debe tener al menos 12 caracteres.";
+  const policy = validatePasswordStrength(password);
+  if (!policy.valid) {
+    return policy.message ?? "La contraseña no cumple los requisitos de seguridad.";
+  }
+  if (password !== confirm) return "Las contraseñas no coinciden.";
+  return null;
 }

@@ -64,8 +64,9 @@ export function getValidatedRedirectUri(_provider: "google" | "github"): string 
     return redirectUri;
   }
 
-  // Web: use VITE_PUBLIC_URL or current origin
-  const baseUrl = import.meta.env.VITE_PUBLIC_URL || (typeof window !== "undefined" ? window.location.origin : "");
+  // Web: use VITE_PUBLIC_URL or current origin (normalized without trailing slashes)
+  const rawBaseUrl = import.meta.env.VITE_PUBLIC_URL || (typeof window !== "undefined" ? window.location.origin : "");
+  const baseUrl = rawBaseUrl.replace(/\/+$/, "");
   const redirectUri = `${baseUrl}/auth/callback`;
 
   if (!isValidRedirectUri(redirectUri)) {

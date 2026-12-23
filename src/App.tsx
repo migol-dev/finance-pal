@@ -29,7 +29,8 @@ const Login = lazy(() => import("./pages/Login"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const MigracionNube = lazy(() => import("./pages/MigracionNube"));
 
-import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { AuthProvider, PASSWORD_RECOVERY_STORAGE_KEY, useAuth } from '@/context/AuthContext';
+import { isValidRedirectUri } from '@/pages/login/auth-helpers';
 import { isSupabaseEnabled, supabase } from '@/lib/supabase';
 import { setupSyncListener } from '@/lib/sync-engine';
 import { useFinance } from '@/store/finance-store';
@@ -433,22 +434,8 @@ function extractParamFromUrl(url: string, param: string): string | null {
   }
 }
 
-const NATIVE_AUTH_CALLBACK_URLS = new Set([
-  'app.financepal.com://auth/callback',
-  'financepal://auth/callback',
-]);
-
 function isAllowedAuthCallbackUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    const baseUrl = url.split(/[?#]/)[0];
-    if (NATIVE_AUTH_CALLBACK_URLS.has(baseUrl)) return true;
-    if (parsed.pathname !== '/auth/callback') return false;
-    if (parsed.protocol === 'https:' && parsed.origin === 'https://finance-pal.app') return true;
-    return parsed.origin === window.location.origin;
-  } catch {
-    return false;
-  }
+  return isValidRedirectUri(url);
 }
 
 function containsImplicitTokens(url: string): boolean {
@@ -491,9 +478,18 @@ const App = () => {
 
       // PKCE flow only: exchange the authorization code.
       const code = extractParamFromUrl(url, 'code');
+      const isRecovery = extractParamFromUrl(url, 'type') === 'recovery';
       if (code) {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) console.error('[Auth] PKCE exchange error:', error.message);
+        if (error) {
+          console.error('[Auth] PKCE exchange error:', error.message);
+        } else if (isRecovery) {
+          try {
+            sessionStorage.setItem(PASSWORD_RECOVERY_STORAGE_KEY, '1');
+          } catch {
+            // Ignore storage access errors.
+          }
+        }
       }
     }).then(h => { handle = h; });
 

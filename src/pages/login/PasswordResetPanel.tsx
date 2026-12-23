@@ -3,14 +3,16 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, CheckCircle2, KeyRound, Loader2, Lock, Mail } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/lib/supabase";
-import { audit } from "@/lib/audit-logger";
 import {
   calculatePasswordStrength,
   checkAuthRateLimit,
-  getPasswordResetRedirectUri,
   getSafeAuthError,
 } from "./auth-helpers";
+import {
+  sendRecoveryRequest,
+  updateRecoveryPassword,
+  validateRecoveryUpdate,
+} from "./auth-flows";
 
 interface PasswordResetPanelProps {
   mode: "request" | "update";
@@ -27,34 +29,6 @@ interface PasswordStrength {
 
 const FIELD_CLASS =
   "w-full pl-9 pr-3 min-h-[48px] rounded-lg bg-background border border-border-subtle text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-
-async function sendRecoveryRequest(email: string): Promise<string | null> {
-  const redirectTo = getPasswordResetRedirectUri();
-  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-  if (error && /rate limit|too many/i.test(error.message ?? "")) {
-    return getSafeAuthError(error, "Demasiados intentos. Intenta más tarde.");
-  }
-  return null;
-}
-
-async function updateRecoveryPassword(password: string): Promise<string | null> {
-  const { data, error } = await supabase.auth.updateUser({ password });
-  if (error) return getSafeAuthError(error, "No se pudo actualizar tu contraseña.");
-  const userId = data?.user?.id;
-  if (userId) {
-    await audit.passwordChanged(userId, { flow: "recovery" }).catch(() => undefined);
-  }
-  return null;
-}
-
-function validateRecoveryUpdate(password: string, confirm: string, score: number): string | null {
-  if (password.length < 12) return "La nueva contraseña debe tener al menos 12 caracteres.";
-  if (score < 2) {
-    return "La contraseña es demasiado débil. Combina mayúsculas, minúsculas y números o símbolos.";
-  }
-  if (password !== confirm) return "Las contraseñas no coinciden.";
-  return null;
-}
 
 function FormAlert({ message }: { message: string | null }) {
   if (!message) return null;
@@ -363,7 +337,7 @@ function PasswordResetUpdate({
   const handleUpdateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    const validation = validateRecoveryUpdate(newPassword, confirmPassword, strength.score);
+    const validation = validateRecoveryUpdate(newPassword, confirmPassword);
     if (validation) {
       setErrorMessage(validation);
       return;
