@@ -6,6 +6,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { constantTimeEqual } from "./secret-compare.ts";
 
 const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") || "*";
 const corsHeaders = {
@@ -231,12 +232,17 @@ Deno.serve(async (req) => {
     const bearerToken = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
 
     // SEC-003: Permitir tanto FUNCTION_SECRET como SUPABASE_SERVICE_ROLE_KEY (usado por pg_cron)
-    const isAuthorizedBySecret = Boolean(
-      FUNCTION_SECRET && (secretHeader === FUNCTION_SECRET || bearerToken === FUNCTION_SECRET),
-    );
-    const isAuthorizedByServiceRole = Boolean(
-      supabaseServiceKey && bearerToken === supabaseServiceKey,
-    );
+    // Comparación en tiempo constante sobre los digests SHA-256 (nunca `===` sobre secretos).
+    const matchesFunctionSecretHeader = FUNCTION_SECRET
+      ? await constantTimeEqual(secretHeader ?? "", FUNCTION_SECRET)
+      : false;
+    const matchesFunctionSecretBearer = FUNCTION_SECRET
+      ? await constantTimeEqual(bearerToken ?? "", FUNCTION_SECRET)
+      : false;
+    const isAuthorizedBySecret = matchesFunctionSecretHeader || matchesFunctionSecretBearer;
+    const isAuthorizedByServiceRole = supabaseServiceKey
+      ? await constantTimeEqual(bearerToken ?? "", supabaseServiceKey)
+      : false;
 
     if (!isAuthorizedBySecret && !isAuthorizedByServiceRole) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
