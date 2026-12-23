@@ -412,12 +412,13 @@ WHERE deleted_at IS NULL;
 REVOKE ALL ON transactions_safe FROM PUBLIC, anon;
 GRANT SELECT ON transactions_safe TO authenticated;
 
--- Vista segura para debt_payments (sin external_payee)
+-- Vista segura para debt_payments (preserva external_payee y alias receipt para compatibilidad)
 DROP VIEW IF EXISTS debt_payments_safe;
 CREATE VIEW debt_payments_safe
 WITH (security_invoker = true, security_barrier = true) AS
 SELECT id, user_id, debt_id, amount, date, note, payment_method,
-       account_id, transfer_to_account_id, receipt_url, created_at
+       account_id, transfer_to_account_id, external_payee, receipt_url,
+       receipt_url AS receipt, created_at
 FROM debt_payments
 WHERE deleted_at IS NULL;
 REVOKE ALL ON debt_payments_safe FROM PUBLIC, anon;

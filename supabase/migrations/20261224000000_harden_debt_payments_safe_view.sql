@@ -14,7 +14,8 @@ DROP VIEW IF EXISTS public.debt_payments_safe;
 CREATE VIEW public.debt_payments_safe
 WITH (security_invoker = true, security_barrier = true) AS
 SELECT id, user_id, debt_id, amount, date, note, payment_method,
-       account_id, transfer_to_account_id, receipt_url, created_at
+       account_id, transfer_to_account_id, external_payee, receipt_url,
+       receipt_url AS receipt, created_at
 FROM public.debt_payments
 WHERE deleted_at IS NULL;
 
