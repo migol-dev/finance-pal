@@ -159,7 +159,7 @@ function LoginPasswordField({
           <button
             type="button"
             onClick={onForgotPassword}
-            className="min-h-[32px] rounded-lg px-1 text-xs font-medium text-primary hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-h-[48px] sm:min-h-[36px] inline-flex items-center rounded-lg px-2 text-xs font-medium text-primary hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             ¿Olvidaste tu contraseña?
           </button>
@@ -222,7 +222,7 @@ function LoginSubmitButton({ loading, isLogin }: { loading: boolean; isLogin: bo
     <button
       type="submit"
       disabled={loading}
-      className="w-full mt-2 min-h-[48px] rounded-lg bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="w-full mt-2 min-h-[48px] rounded-lg bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 transition-colors duration-75 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       {loading ? (
         <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -249,7 +249,7 @@ function LoginOAuthButtons({
   onOAuth: (provider: OAuthProvider) => void;
 }) {
   const buttonClass =
-    "min-h-[48px] rounded-lg border border-border-subtle bg-card px-3 text-sm font-medium text-foreground flex items-center justify-center gap-2 hover:bg-surface-subtle transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    "min-h-[48px] rounded-lg border border-border-subtle bg-card px-3 text-sm font-medium text-foreground flex items-center justify-center gap-2 hover:bg-surface-subtle transition-colors duration-75 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
   return (
     <div className="grid grid-cols-2 gap-3">
       <button
@@ -339,7 +339,7 @@ export function LoginFormPanel(props: LoginFormPanelProps) {
         />
       ) : (
         <>
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-start sm:justify-between gap-3">
             <div className="min-w-0">
               <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
                 {props.isLogin ? "Iniciar Sesión" : "Crear una Cuenta"}

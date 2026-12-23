@@ -9,6 +9,9 @@ import { MovimientosV2 } from "@/components/movimientos/MovimientosV2";
 import { MetasV2 } from "@/components/metas/MetasV2";
 import { PageHeader } from "@/components/app/PageHeader";
 import { IconDisplay } from "@/components/app/IconDisplay";
+import { LoginFormPanel } from "@/pages/login/LoginFormPanel";
+import { LoginHeroPanel } from "@/pages/login/LoginHeroPanel";
+import { writeThemePref } from "@/lib/theme-sync";
 import { useQuickTxModal } from "@/store/ui-quick-tx-store";
 import { useFinance } from "@/store/finance-store";
 import type { Debt, Goal, GoalFolder, Account, AppSettings, Transaction } from "@/lib/finance";
@@ -359,6 +362,50 @@ describe("Sprint 7 — Mobile Usability & WCAG AAA Verification Suite", () => {
       expect(iconDiv).toHaveClass("size-6");
       expect(iconDiv).toHaveClass("text-xs");
       expect(iconDiv.className).not.toContain("undefined");
+    });
+  });
+
+  describe("Fase 3 CP-L03 — Login Mobile Layout, Touch Targets & Theme Sync", () => {
+    it("VIS-LIVE-02 & VIS-LIVE-04: ensures >=48px forgot password target and hides duplicate hero brand on mobile", () => {
+      render(
+        <MemoryRouter>
+          <LoginHeroPanel />
+          <LoginFormPanel
+            isLogin={true}
+            email=""
+            password=""
+            loading={false}
+            onEmailChange={() => {}}
+            onPasswordChange={() => {}}
+            onToggleMode={() => {}}
+            onSubmit={(e) => e.preventDefault()}
+            onOAuth={() => {}}
+          />
+        </MemoryRouter>
+      );
+
+      const forgotBtn = screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" });
+      expect(forgotBtn).toHaveClass("min-h-[48px]");
+
+      const heroSection = screen.getByRole("region", { name: "Sobre Finance Pal" });
+      const brandHeader = heroSection.querySelector("div.hidden.lg\\:flex");
+      expect(brandHeader).not.toBeNull();
+
+      const themeGroup = screen.getByRole("radiogroup", { name: "Selector de tema visual" });
+      expect(themeGroup).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Iniciar Sesión/i }).className).toContain(
+        "motion-reduce:transition-none",
+      );
+    });
+
+    it("VIS-LIVE-03: syncs documentElement.style.backgroundColor immediately when toggling theme", () => {
+      writeThemePref({ theme: "dark" });
+      expect(document.documentElement.classList.contains("dark")).toBe(true);
+      expect(document.documentElement.style.backgroundColor).toBe("rgb(12, 12, 11)");
+
+      writeThemePref({ theme: "light" });
+      expect(document.documentElement.classList.contains("dark")).toBe(false);
+      expect(document.documentElement.style.backgroundColor).toBe("rgb(250, 248, 245)");
     });
   });
 });

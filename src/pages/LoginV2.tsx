@@ -34,6 +34,7 @@ function applyLoginTheme(resolvedTheme: string, accentColor: AccentColor) {
   syncThemeColorMeta();
 
   const theme = root.classList.contains("dark") ? "dark" : "light";
+  root.style.backgroundColor = theme === "dark" ? "#0C0C0B" : "#FAF8F5";
   const palette = getAccentPalette(theme, accentColor);
   const vars: readonly [string, string][] = [
     ["--accent-hue", String(palette.hue)],
