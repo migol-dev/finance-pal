@@ -8,7 +8,8 @@ import { useFinance } from "@/store/finance-store";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 import { useSyncStore } from "@/store/sync-store";
-import { Account } from "@/lib/finance";
+import { downloadAllFromCloud } from "@/services/cloudSync.service";
+import { applyCloudSnapshotToStore } from "@/hooks/mutations/useCloudSyncMutations";
 
 interface Props {
   onUpload: () => void;
@@ -19,7 +20,6 @@ export function DataConflictDialog({ onUpload, onDownload }: Props) {
   const navigate = useNavigate();
   const { session } = useAuth();
   const [loading, setLoading] = useState<"upload" | "download" | null>(null);
-  const set = useFinance.setState;
 
   const handleUpload = () => {
     onUpload();
@@ -27,128 +27,25 @@ export function DataConflictDialog({ onUpload, onDownload }: Props) {
   };
 
   const handleDownload = async () => {
-    if (!session?.user?.id) return;
+    if (!session?.user?.id || loading) return;
     setLoading("download");
-    
-    // Safety timeout - force resolve after 15 seconds
-    const timeoutId = setTimeout(() => {
-      console.warn('[DataConflictDialog] Download timeout - forcing resolve');
-      setLoading(null);
-      onDownload();
-    }, 15000);
-
     try {
-      const userId = session.user.id;
-
+      const snapshot = await downloadAllFromCloud(session.user.id);
+      applyCloudSnapshotToStore(snapshot);
       try {
-        // Clear any pending local mutations so they don't overwrite cloud data
+        // Clear pending local mutations only after a verified full download.
         useSyncStore.getState().clearQueue();
       } catch (e) {
-        console.warn('Could not clear sync queue:', e);
+        console.warn("Could not clear sync queue:", e);
       }
-      const [accountsRes, txRes, fixedRes, goalsRes, debtsRes, foldersRes] = await Promise.all([
-        supabase.from("accounts").select("*").eq("user_id", userId),
-        supabase.from("transactions").select("*").eq("user_id", userId).order("date", { ascending: false }),
-        supabase.from("fixed_items").select("*").eq("user_id", userId),
-        supabase.from("goals").select("*").eq("user_id", userId),
-        supabase.from("debts").select("*, payments:debt_payments(*)").eq("user_id", userId),
-        supabase.from("goal_folders").select("*").eq("user_id", userId).order('"order"', { ascending: true }),
-      ]);
-
-      if (accountsRes.error) throw accountsRes.error;
-      if (txRes.error) throw txRes.error;
-      if (fixedRes.error) throw fixedRes.error;
-      if (goalsRes.error) throw goalsRes.error;
-      if (debtsRes.error) throw debtsRes.error;
-      if (foldersRes.error) throw foldersRes.error;
-
-      const mapAccount = (r: any): Account => ({
-        id: r.id, name: r.name, type: r.type,
-        initialBalance: Number(r.initial_balance ?? 0),
-        currency: r.currency, denominations: r.denominations ?? [],
-        clabe: r.clabe, bank: r.bank, holderName: r.holder_name,
-      });
-
-      const mapTx = (r: any) => ({
-        id: r.id, type: r.type, category: r.category, concept: r.concept,
-        amount: Number(r.amount), date: r.date, note: r.note ?? undefined,
-        icon: r.icon ?? undefined, paymentMethod: r.payment_method ?? undefined, fixedId: r.fixed_id ?? undefined,
-        accountId: r.account_id ?? undefined, transferToAccountId: r.transfer_to_account_id ?? undefined,
-        externalPayee: r.external_payee ?? undefined, receipt: r.receipt ?? undefined,
-      });
-
-      const mapFixed = (r: any) => ({
-        id: r.id, type: r.type, category: r.category, concept: r.concept,
-        amount: Number(r.amount),
-        frequency: (r.frequency === "annual" ? "yearly" : r.frequency),
-        active: r.active,
-        note: r.note ?? undefined, startDate: r.start_date, endDate: r.end_date,
-        priority: r.priority, payDay: r.pay_day ?? undefined, payWeekDay: r.pay_week_day ?? undefined,
-        icon: r.icon ?? undefined, paymentMethod: r.payment_method ?? undefined, accountId: r.account_id ?? undefined,
-      });
-
-      const mapGoal = (r: any) => ({
-        id: r.id, name: r.name, description: r.description ?? undefined,
-        target: Number(r.target), saved: Number(r.saved ?? 0),
-        emoji: r.emoji, color: r.color, deadline: r.deadline ?? undefined,
-        icon: r.icon ?? undefined, purchaseUrl: r.purchase_url ?? undefined,
-        contributions: r.contributions ?? [], pinned: r.pinned ?? undefined,
-        folderId: r.folder_id ?? undefined, createdAt: r.created_at,
-      });
-
-      const mapFolder = (r: any) => ({
-        id: r.id, name: r.name, color: r.color, icon: r.icon,
-        parentId: r.parent_id, order: r.order ?? 0, createdAt: r.created_at,
-      });
-
-      const mapDebt = (r: any) => ({
-        id: r.id, person: r.person, concept: r.concept, amount: Number(r.amount),
-        date: r.date, dueDate: r.due_date, note: r.note, icon: r.icon,
-        accountId: r.account_id,
-        payments: (r.payments ?? []).map((p: any) => ({
-          id: p.id, amount: Number(p.amount), date: p.date, note: p.note,
-          paymentMethod: p.payment_method, accountId: p.account_id,
-        })),
-      });
-
-      // Ensure default accounts exist if cloud has none
-      let accounts: Account[] = (accountsRes.data ?? []).map(mapAccount);
-      if (accounts.length === 0) {
-        const generateSecureId = () => crypto.randomUUID();
-        accounts = [
-          { id: generateSecureId(), name: "Efectivo", type: "cash", initialBalance: 0, denominations: [] },
-          { id: generateSecureId(), name: "Cuenta 1", type: "bank", initialBalance: 0 },
-        ];
-        // Create in Supabase
-        if (session?.user?.id) {
-          await supabase.from('accounts').insert(accounts.map(a => ({
-            id: a.id,
-            name: a.name,
-            type: a.type,
-            initial_balance: a.initialBalance,
-            currency: 'MXN',
-            user_id: session.user.id
-          })));
-        }
-      }
-
-      set({
-        accounts,
-        transactions: (txRes.data ?? []).map(mapTx),
-        fixedItems: (fixedRes.data ?? []).map(mapFixed),
-        goals: (goalsRes.data ?? []).map(mapGoal),
-        goalFolders: (foldersRes.data ?? []).map(mapFolder),
-        debts: (debtsRes.data ?? []).map(mapDebt),
-      });
-
       toast.success("Datos de la nube descargados correctamente");
-    } catch (e: any) {
-      console.error("Download error:", e);
-      toast.error("Error al descargar datos: " + (e?.message ?? ""));
-    } finally {
-      clearTimeout(timeoutId);
-      setLoading(null);
       onDownload();
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "";
+      console.error("Download error:", e);
+      toast.error("Error al descargar datos" + (message ? `: ${message}` : ""));
+    } finally {
+      setLoading(null);
     }
   };
 
@@ -163,21 +60,33 @@ export function DataConflictDialog({ onUpload, onDownload }: Props) {
       try {
         const state = useFinance.getState();
         setLocalStats({
-          txs: state.transactions.length,
-          items: state.fixedItems.length + state.goals.length + state.debts.length
+          txs: (state.transactions ?? []).length,
+          items:
+            (state.fixedItems ?? []).length +
+            (state.goals ?? []).length +
+            (state.debts ?? []).length +
+            (state.goalFolders ?? []).length +
+            (state.budgets ?? []).length,
         });
-        
+
         const userId = session.user.id;
-        const [txRes, fixedRes, goalsRes, debtsRes] = await Promise.all([
+        const [txRes, fixedRes, goalsRes, debtsRes, foldersRes, budgetsRes] = await Promise.all([
           supabase.from("transactions").select("id", { count: "exact", head: true }).eq("user_id", userId),
           supabase.from("fixed_items").select("id", { count: "exact", head: true }).eq("user_id", userId),
           supabase.from("goals").select("id", { count: "exact", head: true }).eq("user_id", userId),
           supabase.from("debts").select("id", { count: "exact", head: true }).eq("user_id", userId),
+          supabase.from("goal_folders").select("id", { count: "exact", head: true }).eq("user_id", userId),
+          supabase.from("budgets").select("id", { count: "exact", head: true }).eq("user_id", userId),
         ]);
-        
+
         setCloudStats({
           txs: txRes.count ?? 0,
-          items: (fixedRes.count ?? 0) + (goalsRes.count ?? 0) + (debtsRes.count ?? 0)
+          items:
+            (fixedRes.count ?? 0) +
+            (goalsRes.count ?? 0) +
+            (debtsRes.count ?? 0) +
+            (foldersRes.count ?? 0) +
+            (budgetsRes.count ?? 0),
         });
         setHasStats(true);
       } catch (e) {
@@ -248,22 +157,6 @@ export function DataConflictDialog({ onUpload, onDownload }: Props) {
             <div className="text-left min-w-0">
               <p className="text-sm leading-tight">Usar datos de la nube</p>
               <p className="text-micro text-muted-foreground font-normal mt-0.5">Reemplaza datos locales</p>
-            </div>
-          </Button>
-          
-          <Button
-            onClick={() => {
-              // Intelligent Merge: upload without clearing cloud data (merge)
-              handleUpload();
-            }}
-            disabled={!!loading}
-            variant="outline"
-            className="w-full h-auto min-h-14 py-2.5 px-3 rounded-xl border border-primary/30 bg-primary/5 text-primary font-semibold flex items-center gap-3 text-left whitespace-normal"
-          >
-            <CloudUpload className="size-5 shrink-0" />
-            <div className="text-left min-w-0">
-              <p className="text-sm leading-tight">Fusionar datos</p>
-              <p className="text-micro opacity-80 font-normal mt-0.5">Sincroniza y combina todo</p>
             </div>
           </Button>
         </div>

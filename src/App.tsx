@@ -37,6 +37,7 @@ import { useSyncStore } from '@/store/sync-store';
 import { useSessionManager } from '@/hooks/useSessionManager';
 import { useCloudSyncMutations } from '@/hooks/mutations/useCloudSyncMutations';
 import { useRealtimeCloudSync } from '@/hooks/useRealtimeCloudSync';
+import { hasRemoteDataForUser } from '@/services/cloudSync.service';
 import { handleError } from '@/lib/app-error';
 import { migrateReceiptsToEncrypted } from '@/lib/encrypted-storage';
 import { encryptedQueryStorage } from '@/lib/query-cache-storage';
@@ -195,7 +196,6 @@ function AuthGuard() {
   const [cloudHasData, setCloudHasData] = React.useState<boolean | null>(null);
   const { sessionState, otherDevice, resume, requestTakeover } = useSessionManager();
   useRealtimeCloudSync(session?.user?.id, !mfaRequired);
-  const set = useFinance.setState;
   const navigate = useNavigate();
   const checkingCloudRef = useRef(false);
   const resolveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -211,11 +211,11 @@ function AuthGuard() {
   // Safety timeout to prevent infinite loading
   React.useEffect(() => {
     if (mfaRequired || isPasswordRecovery || !session?.user?.id) return;
-    if (!resolved && hasLocalData()) {
+    if (!resolved && cloudHasData === null && hasLocalData()) {
       resolveTimeoutRef.current = setTimeout(() => {
-        console.warn('[AuthGuard] Conflict resolution timeout - forcing resolve');
-        setResolved(true);
-        if (cloudHasData === null) setCloudHasData(false);
+        console.warn('[AuthGuard] Cloud data check timed out - keeping conflict protection');
+        // Never assume the cloud is empty on slow/offline networks.
+        setCloudHasData((prev) => (prev === null ? true : prev));
       }, 8000); // 8 seconds max
     }
     return () => {
@@ -228,24 +228,19 @@ function AuthGuard() {
     cloudSync.loadSettingsFromCloud.mutateAsync().catch(() => {});
     if (checkingCloudRef.current) return;
     checkingCloudRef.current = true;
-    // Check if cloud has data across ALL entity types
-    const userId = session.user.id;
-    Promise.all([
-      supabase.from('accounts').select('id', { count: 'exact', head: true }).eq('user_id', userId).limit(1),
-      supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('user_id', userId).limit(1),
-      supabase.from('fixed_items').select('id', { count: 'exact', head: true }).eq('user_id', userId).limit(1),
-      supabase.from('goals').select('id', { count: 'exact', head: true }).eq('user_id', userId).limit(1),
-      supabase.from('debts').select('id', { count: 'exact', head: true }).eq('user_id', userId).limit(1),
-    ])
-      .then((results) => {
-        const hasAnyData = results.some(({ count }) => (count ?? 0) > 0);
-        setCloudHasData(hasAnyData);
+    // Check if cloud has data across ALL entity types (includes goal_folders and budgets)
+    hasRemoteDataForUser(session.user.id)
+      .then(({ hasData, error }) => {
+        if (error) {
+          console.error('[AuthGuard] Error checking cloud data:', error);
+          setCloudHasData(true);
+          return;
+        }
+        setCloudHasData(hasData);
       })
       .catch((err) => {
         console.error('[AuthGuard] Error checking cloud data:', err);
         // If the query fails (e.g. network error), don't falsely assume cloud is empty.
-        // Set it to true to be safe, which will show the dialog instead of auto-migrating,
-        // or just let it time out and resolve.
         setCloudHasData(true);
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- cloudSync.loadSettingsFromCloud mutates reference each render
@@ -281,7 +276,7 @@ function AuthGuard() {
     }
     // Both have data → dialog will show (no action needed)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- cloudSync mutations recreate each render
-  }, [session?.user?.id, mfaRequired, cloudHasData, hasLocalData, resolved, navigate, set]);
+  }, [session?.user?.id, mfaRequired, cloudHasData, hasLocalData, resolved, navigate]);
 
   // Background startup sync for multi-device harmony
   React.useEffect(() => {
@@ -290,8 +285,8 @@ function AuthGuard() {
     // If the local device has NO pending offline mutations, it's 100% safe to 
     // overwrite local data with cloud data, ensuring we get the latest changes
     // made by other devices while this device was closed/offline.
-    const { syncQueue } = useSyncStore.getState();
-    if (syncQueue.length === 0 && hasLocalData()) {
+    const { syncQueue, failedQueue } = useSyncStore.getState();
+    if (syncQueue.length === 0 && (failedQueue?.length ?? 0) === 0 && hasLocalData()) {
       cloudSync.downloadFromCloud.mutateAsync().catch(() => {});
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- run startup sync once per session/cloudHasData transition
@@ -339,11 +334,10 @@ function AuthGuard() {
       return (
         <DataConflictDialog
           onUpload={() => { setConflictResolved(); setResolved(true); navigate('/migracion'); }}
-          onDownload={() => { 
-            // Wipe local data so it doesn't get merged
-            set({ fixedItems: [], transactions: [], goals: [], debts: [], goalFolders: [], accounts: [] });
-            setConflictResolved(); 
-            setResolved(true); 
+          onDownload={() => {
+            // Snapshot already applied from cloud; never wipe it here.
+            setConflictResolved();
+            setResolved(true);
           }}
         />
       );

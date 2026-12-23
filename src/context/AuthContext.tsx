@@ -38,6 +38,37 @@ const AuthContext = createContext<AuthContextType>({
   clearPasswordRecovery: () => {},
 });
 
+const TERMINAL_REFRESH_ERROR_RE =
+  /invalid_grant|refresh_token_not_found|refresh_token_already_used|session_not_found|invalid_refresh_token/i;
+
+function isTerminalRefreshError(error: unknown): boolean {
+  if (!error) return false;
+  if (typeof error === 'object') {
+    const record = error as {
+      status?: unknown;
+      statusCode?: unknown;
+      code?: unknown;
+      message?: unknown;
+    };
+    const status =
+      typeof record.status === 'number'
+        ? record.status
+        : typeof record.statusCode === 'number'
+          ? record.statusCode
+          : undefined;
+    const text = [
+      typeof record.code === 'string' ? record.code : '',
+      typeof record.message === 'string' ? record.message : '',
+    ].join(' ');
+    if (TERMINAL_REFRESH_ERROR_RE.test(text)) return true;
+    if (status !== undefined) {
+      return status >= 400 && status < 500 && status !== 408 && status !== 429;
+    }
+    return false;
+  }
+  return typeof error === 'string' && TERMINAL_REFRESH_ERROR_RE.test(error);
+}
+
 // Session timeout: 30 minutes of inactivity
 const INACTIVITY_TIMEOUT = 30 * 60 * 1000;
 // Token refresh: 5 minutes before expiry
@@ -76,7 +107,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   
   const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshOnlineHandler = useRef<(() => void) | null>(null);
   const isRefreshing = useRef(false);
+
+  const clearRefreshRetry = useCallback(() => {
+    if (refreshRetryTimer.current) {
+      clearTimeout(refreshRetryTimer.current);
+      refreshRetryTimer.current = null;
+    }
+    if (refreshOnlineHandler.current && typeof window !== 'undefined') {
+      window.removeEventListener('online', refreshOnlineHandler.current);
+      refreshOnlineHandler.current = null;
+    }
+  }, []);
   
   // Use refs for callbacks to avoid circular dependencies
   const signOutRef = useRef<() => Promise<void>>();
@@ -105,6 +149,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const userId = session?.user?.id;
     if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
     if (refreshTimer.current) clearTimeout(refreshTimer.current);
+    clearRefreshRetry();
 
     // Audit the logout before the local audit trail is purged (F10-B / SEC-015).
     if (userId) {
@@ -176,32 +221,53 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setUser(null);
     setMfaRequired(false);
     setIsPasswordRecovery(false);
-  }, [session]);
+  }, [session, clearRefreshRetry]);
 
   // Set refs after defining functions
   signOutRef.current = signOut;
 
   const refreshSession = useCallback(async () => {
     if (isRefreshing.current || !isSupabaseEnabled) return;
-    
+
     isRefreshing.current = true;
     try {
       const { data, error } = await supabase.auth.refreshSession();
       if (error) throw error;
       if (data.session) {
+        clearRefreshRetry();
         await checkMfaStatus();
         setSession(data.session);
         setUser(data.session.user);
         scheduleTokenRefreshRef.current?.();
       }
     } catch (e) {
-      logger.error('Token refresh failed', ErrorCodes.AUTH_TOKEN_REFRESH_FAILED, { error: e });
-      // If refresh fails, sign out
-      await signOutRef.current?.();
+      if (isTerminalRefreshError(e)) {
+        clearRefreshRetry();
+        logger.error('Token refresh failed', ErrorCodes.AUTH_TOKEN_REFRESH_FAILED, { error: e });
+        // Only explicit auth failures invalidate the session and purge local data.
+        await signOutRef.current?.();
+      } else {
+        // Offline/5xx/timeout: preserve session, local data and pending sync queue.
+        logger.warn('Token refresh failed temporarily; session preserved', { error: e });
+        if (!refreshRetryTimer.current) {
+          refreshRetryTimer.current = setTimeout(() => {
+            refreshRetryTimer.current = null;
+            void refreshSessionRef.current?.();
+          }, 30_000);
+        }
+        if (!refreshOnlineHandler.current && typeof window !== 'undefined') {
+          const onlineHandler = () => {
+            clearRefreshRetry();
+            void refreshSessionRef.current?.();
+          };
+          refreshOnlineHandler.current = onlineHandler;
+          window.addEventListener('online', onlineHandler);
+        }
+      }
     } finally {
       isRefreshing.current = false;
     }
-  }, [checkMfaStatus]);
+  }, [checkMfaStatus, clearRefreshRetry]);
 
   refreshSessionRef.current = refreshSession;
 
@@ -328,11 +394,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       subscription.unsubscribe();
       if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
       if (refreshTimer.current) clearTimeout(refreshTimer.current);
+      clearRefreshRetry();
       activityEvents.forEach(event => {
         window.removeEventListener(event, handleActivity);
       });
     };
-  }, [checkMfaStatus]);
+  }, [checkMfaStatus, clearRefreshRetry]);
 
   return (
     <AuthContext.Provider

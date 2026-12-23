@@ -343,6 +343,7 @@ export function sanitizeDebt(raw: unknown): Debt | null {
         icon: sanitizeIcon(raw.icon),
         payments,
         accountId: isStr(raw.accountId) && isValidUUID(raw.accountId) ? raw.accountId : undefined,
+        type: raw.type === "yo_debo" || raw.type === "me_deben" ? raw.type : undefined,
     } as Debt;
 }
 

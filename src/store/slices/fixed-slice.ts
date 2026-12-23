@@ -1,6 +1,6 @@
 import { StateCreator } from 'zustand';
 import { FixedItem, Transaction, ChangeLogEntry, parseDateLocal } from '@/lib/finance';
-import { generateSecureId, logEntry, diffFields } from '@/lib/sanitizers';
+import { generateSecureId, logEntry, diffFields, validateAndThrow } from '@/lib/sanitizers';
 
 export interface FixedSlice {
     fixedItems: FixedItem[];
@@ -24,7 +24,7 @@ export const createFixedSlice: StateCreator<
     fixedItems: [],
 
     addFixed: (i) => {
-        const nv = { ...i, id: generateSecureId() } as FixedItem;
+        const nv = validateAndThrow<FixedItem>('fixedItem', { ...i, id: generateSecureId() });
         set((s) => ({
             fixedItems: [nv, ...s.fixedItems],
             changeLog: [logEntry('fixed', nv.id, 'create', `Creó concepto fijo "${nv.concept}"`), ...s.changeLog].slice(0, 500),
@@ -35,9 +35,10 @@ export const createFixedSlice: StateCreator<
         const s = get();
         const prev = s.fixedItems.find((x) => x.id === idv);
         if (!prev) return;
+        const merged = validateAndThrow<FixedItem>('fixedItem', { ...prev, ...p });
         const ch = diffFields(prev, p);
         set((st) => ({
-            fixedItems: st.fixedItems.map((x) => (x.id === idv ? { ...x, ...p } : x)),
+            fixedItems: st.fixedItems.map((x) => (x.id === idv ? merged : x)),
             changeLog: [logEntry('fixed', idv, 'update', `Editó "${prev.concept}"`, ch), ...st.changeLog].slice(0, 500),
         }));
     },
