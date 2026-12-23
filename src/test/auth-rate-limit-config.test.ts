@@ -18,12 +18,12 @@ describe("Supabase Auth server-side rate limit configuration (SEC-008)", () => {
     expect(config).toContain('password_requirements = "lower_upper_letters_digits"');
   });
 
-  it("tightens token endpoint, signup and verification limits", () => {
+  it("configures per-IP limits balanced for shared networks (Wi-Fi / CGNAT)", () => {
     const rateLimit = authRateLimitBlock();
     expect(rateLimit).toMatch(/^email_sent = 2$/m);
-    expect(rateLimit).toMatch(/^token_refresh = 30$/m);
-    expect(rateLimit).toMatch(/^sign_in_sign_ups = 5$/m);
-    expect(rateLimit).toMatch(/^token_verifications = 5$/m);
+    expect(rateLimit).toMatch(/^token_refresh = 150$/m);
+    expect(rateLimit).toMatch(/^sign_in_sign_ups = 15$/m);
+    expect(rateLimit).toMatch(/^token_verifications = 10$/m);
   });
 
   it("does not enable CAPTCHA without frontend/provider keys", () => {

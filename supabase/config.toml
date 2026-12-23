@@ -198,6 +198,10 @@ password_requirements = "lower_upper_letters_digits"
 [auth.rate_limit]
 # SEC-008: Supabase Auth server-side limits are the authoritative brute-force
 # control. The client-side limiter in src/lib/rate-limiter.ts is UX-only.
+# These limits are per IP address. They are deliberately not lower because
+# multiple legitimate users can share one public IP on shared Wi-Fi or behind
+# carrier-grade NAT (CGNAT); lowering them further would lock out valid users.
+# Per-user protections (12+ char passwords, HIBP checks, MFA/TOTP) remain active.
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
 email_sent = 2
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
@@ -205,11 +209,11 @@ sms_sent = 30
 # Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
 anonymous_users = 30
 # Number of requests to /auth/v1/token (password sign-in + token refresh) in a 5 minute interval per IP address.
-token_refresh = 30
+token_refresh = 150
 # Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
-sign_in_sign_ups = 5
+sign_in_sign_ups = 15
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
-token_verifications = 5
+token_verifications = 10
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
 web3 = 30
 
