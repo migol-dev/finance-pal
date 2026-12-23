@@ -54,7 +54,7 @@ function createBaseState(): MockDashboardState {
         id: "cash-1",
         name: "Efectivo",
         type: "cash",
-        initialBalance: 0,
+        initialBalance: 1500,
         denominations: [
           { value: 500, count: 2 },
           { value: 100, count: 5 },

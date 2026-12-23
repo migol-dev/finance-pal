@@ -79,7 +79,7 @@ export function getBiweeklyDaysInMonth(payDay: number | undefined, daysInMonth: 
   const rawPayDay = typeof payDay === "number" && Number.isFinite(payDay) ? payDay : 1;
   const baseDay = Math.min(Math.max(1, Math.floor(rawPayDay)), daysInMonth);
   const firstHalfDay = baseDay <= 15 ? baseDay : Math.max(1, baseDay - 15);
-  const secondHalfDay = firstHalfDay === 1 ? 15 : Math.min(firstHalfDay + 15, daysInMonth);
+  const secondHalfDay = Math.min(firstHalfDay + 15, daysInMonth);
   return Array.from(new Set([firstHalfDay, secondHalfDay])).sort((a, b) => a - b);
 }
 
@@ -96,22 +96,29 @@ function collectWeeklyCandidateDates(
   const pad = (n: number) => String(n).padStart(2, "0");
   const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+  let hasPriorTx = false;
   let stopISO = startISO;
   for (const t of transactions) {
     if (t.fixedId !== fixedId) continue;
     const td = parseDateLocal(t.date ?? "");
     if (isNaN(td.getTime())) continue;
+    hasPriorTx = true;
     const tISO = ymd(td);
     if (tISO > stopISO) stopISO = tISO;
+  }
+
+  // First evaluation without prior history: emit only the latest occurrence <= today
+  if (!hasPriorTx) {
+    const latestISO = ymd(latest);
+    return latestISO >= startISO && latestISO <= endISO ? [latest] : [];
   }
 
   const dates: Date[] = [];
   for (let w = 0; w < 52; w += 1) {
     const occDate = new Date(latest.getFullYear(), latest.getMonth(), latest.getDate() - w * 7, 12, 0, 0);
     const occISO = ymd(occDate);
-    if (occISO < startISO) break;
+    if (occISO < startISO || occISO <= stopISO) break;
     if (occISO <= endISO) dates.push(occDate);
-    if (occISO <= stopISO && w > 0) break;
   }
   return dates;
 }

@@ -197,9 +197,9 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
         </MemoryRouter>
       );
 
-      // Disponible para usar = efectivo $4,380 + débito $31,800 = $36,180 (sin metas ni deudas por cobrar)
+      // Disponible para usar = efectivo $4,380 + débito neto $27,800 ($31,800 - $4,000 sobregiro) = $32,180
       expect(screen.getByText("Disponible para usar")).toBeInTheDocument();
-      expect(screen.getByText("$36,180")).toBeInTheDocument();
+      expect(screen.getByText("$32,180")).toBeInTheDocument();
 
       // En metas se muestra como indicador separado, nunca sumado al disponible
       expect(screen.getByRole("link", { name: /En metas/ })).toHaveAttribute("href", "/metas");
@@ -216,15 +216,15 @@ describe("Sprint 3 DashboardV2 & Dual Dispatcher Suite", () => {
       expect(within(panel).getByText("Efectivo")).toBeInTheDocument();
       expect(within(panel).getByText("$4,380")).toBeInTheDocument();
       expect(within(panel).getByText("Débito")).toBeInTheDocument();
-      expect(within(panel).getByText("$31,800")).toBeInTheDocument();
+      expect(within(panel).getByText("$27,800")).toBeInTheDocument();
       expect(within(panel).getByText("Por cobrar")).toBeInTheDocument();
       expect(within(panel).getByText("$3,000")).toBeInTheDocument();
       expect(
         within(panel).getByText("Deuda total tarjetas (incl. MSI)"),
       ).toBeInTheDocument();
-      // Patrimonio neto = disponible $36,180 + por cobrar $3,000 = $39,180
+      // Patrimonio neto = disponible $32,180 + por cobrar $3,000 = $35,180
       expect(within(panel).getByText("Patrimonio neto")).toBeInTheDocument();
-      expect(within(panel).getByText("$39,180")).toBeInTheDocument();
+      expect(within(panel).getByText("$35,180")).toBeInTheDocument();
     });
 
     it("muestra indicador de tendencia neutral cuando el flujo neto del mes es exactamente cero", () => {

@@ -198,13 +198,18 @@ describe('Sub-phase 0.3 Local-First Sync & Security Fixes', () => {
       }),
     }));
 
+    const validAccountId = '11111111-1111-4111-8111-111111111111';
+    useFinance.setState({
+      accounts: [{ id: validAccountId, name: 'Efectivo', type: 'cash', initialBalance: 100, currency: 'MXN' }],
+    });
+
     const { result } = renderHook(() => useGoalMutations(), { wrapper });
 
     await act(async () => {
       await result.current.contributeToGoal.mutateAsync({
         id: 'goal-1',
         amount: 25,
-        accountId: 'acc-1',
+        accountId: validAccountId,
       });
     });
 
