@@ -153,7 +153,14 @@ export function isMissingRotationRpcError(error: { message?: string; code?: stri
 
 export function isRedirectUriAuthorized(client: OAuthClientRecord, redirectUri: string): boolean {
   try {
-    const normalizedInput = new URL(redirectUri).toString();
+    const parsed = new URL(redirectUri);
+    const isLoopbackHttp =
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+    if (parsed.protocol !== 'https:' && !isLoopbackHttp) {
+      return false;
+    }
+    const normalizedInput = parsed.toString();
     return client.redirect_uris.some((allowed) => allowed === redirectUri || allowed === normalizedInput);
   } catch {
     return false;
@@ -195,7 +202,7 @@ export async function legacyRotateRefreshToken(
   const existing = lookupRes.data?.[0];
   if (!existing) return { status: 'not_found' };
 
-  if (clientId && existing.client_id !== clientId) {
+  if (!clientId || existing.client_id !== clientId) {
     return {
       status: 'client_mismatch',
       grant_id: existing.grant_id,

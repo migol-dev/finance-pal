@@ -67,6 +67,12 @@ export function useSessionManager() {
   const sessionIdRef = useRef<string | null>(null);
   const channelRef = useRef<RealtimeChannelHandle | null>(null);
   const takeoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionStateRef = useRef<SessionState>('active');
+  const otherDeviceRef = useRef<{ id: string; name: string } | null>(null);
+  const hasAnnouncedRef = useRef(false);
+
+  sessionStateRef.current = sessionState;
+  otherDeviceRef.current = otherDevice;
 
   const resume = useCallback(() => {
     setSessionState('active');
@@ -145,9 +151,9 @@ export function useSessionManager() {
     const userId = session.user.id;
     const deviceName = getDeviceName();
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
-    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    hasAnnouncedRef.current = false;
 
-    // Realtime subscription
+    // Realtime subscription (lives across sessionState transitions to avoid breaking takeover)
     const channel = supabase.channel(`user_sessions:${userId}`);
     channelRef.current = channel;
 
@@ -166,7 +172,7 @@ export function useSessionManager() {
         try {
           const { data: verifiedRow, error: verifyError } = await supabase
             .from('user_sessions')
-            .select('id')
+            .select('id, created_at')
             .eq('id', claimedSessionId)
             .eq('user_id', userId)
             .eq('device_id', requesterId)
@@ -174,6 +180,13 @@ export function useSessionManager() {
 
           if (verifyError || !verifiedRow) {
             return;
+          }
+          // SEC-M01-05: reject stale claimed session rows (> 2 minutes old).
+          if (typeof verifiedRow.created_at === 'string') {
+            const ageMs = Date.now() - Date.parse(verifiedRow.created_at);
+            if (!Number.isFinite(ageMs) || ageMs > 120_000) {
+              return;
+            }
           }
         } catch {
           return;
@@ -206,7 +219,10 @@ export function useSessionManager() {
       .on<TakeoverReadyPayload>('broadcast', { event: 'takeover_ready' }, (message) => {
         const payload = message?.payload;
         if (!payload) return;
+        // SEC-M01-05: accept takeover_ready only while actively takingOver from the expected device.
+        if (sessionStateRef.current !== 'takingOver') return;
         if (payload.requesterId !== deviceId) return;
+        if (otherDeviceRef.current && payload.sourceDeviceId !== otherDeviceRef.current.id) return;
         if (!isValidUUID(payload.requesterId) || !isValidUUID(payload.sourceDeviceId)) return;
 
         // The other device finished syncing
@@ -241,13 +257,14 @@ export function useSessionManager() {
         }
       })
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-           // Notify others of new login
-           channel.send({
-             type: 'broadcast',
-             event: 'new_login',
-             payload: { sourceDeviceId: deviceId, deviceName } satisfies NewLoginPayload,
-           });
+        if (status === 'SUBSCRIBED' && !hasAnnouncedRef.current) {
+          hasAnnouncedRef.current = true;
+          // Notify others of new login once per mounted session
+          channel.send({
+            type: 'broadcast',
+            event: 'new_login',
+            payload: { sourceDeviceId: deviceId, deviceName } satisfies NewLoginPayload,
+          });
         }
       });
 
@@ -306,7 +323,7 @@ export function useSessionManager() {
     };
 
     const heartbeat = async () => {
-      if (!sessionIdRef.current || !isValidUUID(sessionIdRef.current) || document.visibilityState !== 'visible' || sessionState !== 'active') return;
+      if (!sessionIdRef.current || !isValidUUID(sessionIdRef.current) || sessionStateRef.current !== 'active') return;
       try {
         await supabase
           .from('user_sessions')
@@ -318,47 +335,22 @@ export function useSessionManager() {
       }
     };
 
-    const checkOtherSessions = async () => {
-      if (document.visibilityState !== 'visible' || sessionState !== 'active') return;
-      try {
-        const cutoff = new Date(Date.now() - STALE_TIMEOUT_MS).toISOString();
-        const { data: sessions } = await supabase
-          .from('user_sessions')
-          .select('device_id, created_at')
-          .eq('user_id', userId)
-          .gte('last_seen_at', cutoff)
-          .order('created_at', { ascending: true });
-
-        if (sessions && sessions.length > 1) {
-          const oldest = sessions[0];
-          if (oldest.device_id === deviceId) {
-            // We are the old session, someone else is active but didn't request takeover via Realtime yet.
-            // Let's do nothing here, the Realtime event handles the takeover.
-          }
-        }
-      } catch {
-        // Silently fail
-      }
-    };
-
     (async () => {
-      // Only register if we are in active state (e.g. no takeover pending)
-      if (sessionState === 'active') {
+      if (sessionStateRef.current === 'active') {
         const sid = await register();
         if (sid) sessionIdRef.current = sid;
       }
     })();
 
     heartbeatTimer = setInterval(heartbeat, POLL_INTERVAL);
-    pollTimer = setInterval(checkOtherSessions, POLL_INTERVAL);
 
     return () => {
       if (heartbeatTimer) clearInterval(heartbeatTimer);
-      if (pollTimer) clearInterval(pollTimer);
+      if (takeoverTimeoutRef.current) clearTimeout(takeoverTimeoutRef.current);
+      channelRef.current = null;
       supabase.removeChannel(channel);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, session?.user?.id, sessionState, mfaRequired]);
+  }, [loading, session?.user?.id, mfaRequired, deviceId]);
 
   return { sessionState, otherDevice, resume, requestTakeover };
 }

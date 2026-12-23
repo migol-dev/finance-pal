@@ -106,7 +106,7 @@ export async function downloadAllFromCloud(
     supabase.from('transactions_safe').select('id, type, category, concept, amount, date, note, icon, payment_method, fixed_id, account_id, transfer_to_account_id, external_payee, receipt, installments, is_yield').eq('user_id', userId).order('date', { ascending: false }),
     supabase.from('fixed_items').select('id, type, category, concept, amount, frequency, active, note, start_date, end_date, priority, pay_day, pay_week_day, icon, payment_method, account_id').eq('user_id', userId).order('created_at', { ascending: false }),
     supabase.from('goals').select('id, name, description, target, saved, emoji, color, deadline, icon, purchase_url, contributions, pinned, folder_id, created_at').eq('user_id', userId).order('created_at', { ascending: false }),
-    supabase.from('debts').select('id, person, concept, amount, date, due_date, note, icon, account_id, payments:debt_payments(id, amount, date, note, payment_method, account_id)').eq('user_id', userId).order('created_at', { ascending: false }),
+    supabase.from('debts').select('id, person, concept, amount, date, due_date, note, icon, account_id, payments:debt_payments(id, amount, date, note, payment_method, account_id, transfer_to_account_id, external_payee, receipt_url)').eq('user_id', userId).order('created_at', { ascending: false }),
     supabase.from('goal_folders').select('id, name, color, icon, parent_id, "order", created_at').eq('user_id', userId).order('"order"', { ascending: true }),
     supabase.from('budgets').select('id, category, amount, period, alert_thresholds, archived, created_at, updated_at').eq('user_id', userId).order('created_at', { ascending: true }),
   ]);
@@ -141,7 +141,7 @@ const PRUNE_ORDER_TABLES = [
   'accounts',
 ] as const;
 
-async function hasRemoteDataForUser(userId: string): Promise<{ hasData: boolean; error?: string }> {
+export async function hasRemoteDataForUser(userId: string): Promise<{ hasData: boolean; error?: string }> {
   const checks = await Promise.all(
     ['accounts', 'transactions', 'fixed_items', 'goals', 'goal_folders', 'debts', 'budgets'].map(async (table) => {
       const res = await supabase
@@ -164,6 +164,29 @@ async function hasRemoteDataForUser(userId: string): Promise<{ hasData: boolean;
   }
 
   return { hasData: false };
+}
+
+const UPSERT_CHUNK_SIZE = 200;
+
+function isSyncableReceiptRef(value: string | undefined): value is string {
+  if (!value) return false;
+  return !value.startsWith('__receipt:') && !value.startsWith('data:');
+}
+
+async function upsertRowsInChunks(
+  table: string,
+  rows: Array<Record<string, unknown>>,
+  errors: Array<{ entity: string; message: string }>,
+): Promise<number> {
+  let synced = 0;
+  for (let i = 0; i < rows.length; i += UPSERT_CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + UPSERT_CHUNK_SIZE);
+    const payload = chunk.length === 1 ? chunk[0] : chunk;
+    const { error } = await supabase.from(table).upsert(payload);
+    if (error) errors.push({ entity: table, message: error.message });
+    else synced += chunk.length;
+  }
+  return synced;
 }
 
 async function pruneStaleTableIds(
@@ -255,88 +278,69 @@ export async function syncAllToCloud(
     }
   }
 
-  // Phase 1: Upsert in FK-safe order (parents first)
-  // 1.1 Accounts
-  for (const a of input.accounts) {
-    const { error } = await supabase.from('accounts').upsert({
-      id: a.id, user_id: userId, name: a.name, type: a.type,
-      initial_balance: a.initialBalance, currency: a.currency,
-      clabe: a.clabe, bank: a.bank, holder_name: a.holderName,
-      denominations: a.denominations,
-      credit_card_meta: a.creditCard ?? null,
-      investment_meta: a.investment ?? null,
-    });
-    if (error) errors.push({ entity: 'accounts', message: error.message });
-    else syncedCount++;
-  }
+  // Phase 1: Upsert in FK-safe order (parents first), batched in chunks per table
+  syncedCount += await upsertRowsInChunks('accounts', input.accounts.map((a) => ({
+    id: a.id, user_id: userId, name: a.name, type: a.type,
+    initial_balance: a.initialBalance, currency: a.currency,
+    clabe: a.clabe, bank: a.bank, holder_name: a.holderName,
+    denominations: a.denominations,
+    credit_card_meta: a.creditCard ?? null,
+    investment_meta: a.investment ?? null,
+  })), errors);
 
-  // 1.2 Goal Folders (parent of goals.folder_id)
-  for (const f of input.goalFolders) {
-    const { error } = await supabase.from('goal_folders').upsert({
-      id: f.id, user_id: userId, name: f.name, color: f.color,
-      icon: f.icon, parent_id: f.parentId, "order": f.order,
-    });
-    if (error) errors.push({ entity: 'goal_folders', message: error.message });
-    else syncedCount++;
-  }
+  syncedCount += await upsertRowsInChunks('goal_folders', input.goalFolders.map((f) => ({
+    id: f.id, user_id: userId, name: f.name, color: f.color,
+    icon: f.icon, parent_id: f.parentId, "order": f.order,
+  })), errors);
 
-  // 1.3 Goals
-  for (const g of input.goals) {
-    const { error } = await supabase.from('goals').upsert({
-      id: g.id, user_id: userId, name: g.name, description: g.description ?? null,
-      target: g.target, saved: g.saved, emoji: g.emoji, color: g.color,
-      icon: g.icon ?? null, deadline: g.deadline ?? null,
-      purchase_url: g.purchaseUrl ?? null,
-      contributions: g.contributions ?? [], pinned: g.pinned ?? false,
-      folder_id: g.folderId ?? null,
-    });
-    if (error) errors.push({ entity: 'goals', message: error.message });
-    else syncedCount++;
-  }
+  syncedCount += await upsertRowsInChunks('goals', input.goals.map((g) => ({
+    id: g.id, user_id: userId, name: g.name, description: g.description ?? null,
+    target: g.target, saved: g.saved, emoji: g.emoji, color: g.color,
+    icon: g.icon ?? null, deadline: g.deadline ?? null,
+    purchase_url: g.purchaseUrl ?? null,
+    contributions: g.contributions ?? [], pinned: g.pinned ?? false,
+    folder_id: g.folderId ?? null,
+  })), errors);
 
-  // 1.4 Fixed Items
-  for (const f of input.fixedItems) {
-    const { error } = await supabase.from('fixed_items').upsert({
-      id: f.id, user_id: userId, type: f.type, category: f.category,
-      concept: f.concept, amount: f.amount, frequency: f.frequency,
-      active: f.active, note: f.note, start_date: f.startDate,
-      end_date: f.endDate, priority: f.priority, pay_day: f.payDay,
-      pay_week_day: f.payWeekDay, icon: f.icon,
-      payment_method: f.paymentMethod, account_id: f.accountId,
-    });
-    if (error) errors.push({ entity: 'fixed_items', message: error.message });
-    else syncedCount++;
-  }
+  syncedCount += await upsertRowsInChunks('fixed_items', input.fixedItems.map((f) => ({
+    id: f.id, user_id: userId, type: f.type, category: f.category,
+    concept: f.concept, amount: f.amount, frequency: f.frequency,
+    active: f.active, note: f.note, start_date: f.startDate,
+    end_date: f.endDate, priority: f.priority, pay_day: f.payDay,
+    pay_week_day: f.payWeekDay, icon: f.icon,
+    payment_method: f.paymentMethod, account_id: f.accountId,
+  })), errors);
 
-  // 1.5 Transactions
-  for (const tx of input.transactions) {
-    const { error } = await supabase.from('transactions').upsert({
-      id: tx.id, user_id: userId, type: tx.type, category: tx.category,
-      concept: tx.concept, amount: tx.amount, date: tx.date,
-      note: tx.note, icon: tx.icon, payment_method: tx.paymentMethod,
-      fixed_id: tx.fixedId, account_id: tx.accountId,
-      transfer_to_account_id: tx.transferToAccountId,
-      external_payee: tx.externalPayee, receipt: tx.receipt,
-      installments: tx.installments ?? null,
-      is_yield: tx.isYield ?? false,
-    });
-    if (error) errors.push({ entity: 'transactions', message: error.message });
-    else syncedCount++;
-  }
+  syncedCount += await upsertRowsInChunks('transactions', input.transactions.map((tx) => ({
+    id: tx.id, user_id: userId, type: tx.type, category: tx.category,
+    concept: tx.concept, amount: tx.amount, date: tx.date,
+    note: tx.note, icon: tx.icon, payment_method: tx.paymentMethod,
+    fixed_id: tx.fixedId, account_id: tx.accountId,
+    transfer_to_account_id: tx.transferToAccountId,
+    external_payee: tx.externalPayee,
+    receipt: isSyncableReceiptRef(tx.receipt) ? tx.receipt : null,
+    installments: tx.installments ?? null,
+    is_yield: tx.isYield ?? false,
+  })), errors);
 
-  // 1.6 Debts & Debt Payments
-  for (const debt of input.debts) {
-    const { error: debtErr } = await supabase.from('debts').upsert({
+  // Debts first, then their payments (FK-safe chunk order)
+  for (let i = 0; i < input.debts.length; i += UPSERT_CHUNK_SIZE) {
+    const debtChunk = input.debts.slice(i, i + UPSERT_CHUNK_SIZE);
+    const debtRows = debtChunk.map((debt) => ({
       id: debt.id, user_id: userId, person: debt.person,
       concept: debt.concept, amount: debt.amount, date: debt.date,
       due_date: debt.dueDate, note: debt.note, icon: debt.icon,
       account_id: debt.accountId,
-    });
+    }));
+    const debtPayload = debtRows.length === 1 ? debtRows[0] : debtRows;
+    const { error: debtErr } = await supabase.from('debts').upsert(debtPayload);
     if (debtErr) {
       errors.push({ entity: 'debts', message: debtErr.message });
-    } else {
-      syncedCount++;
-      for (const p of debt.payments) {
+      continue;
+    }
+    syncedCount += debtRows.length;
+    const paymentRows = debtChunk.flatMap((debt) =>
+      debt.payments.map((p) => {
         const pay: Record<string, unknown> = {
           id: p.id, debt_id: debt.id, user_id: userId,
           amount: p.amount, date: p.date, note: p.note,
@@ -345,29 +349,22 @@ export async function syncAllToCloud(
         if (p.accountId) pay.account_id = p.accountId;
         if (p.transferToAccountId) pay.transfer_to_account_id = p.transferToAccountId;
         if (p.externalPayee) pay.external_payee = p.externalPayee;
-        if (p.receipt && !p.receipt.startsWith('data:')) pay.receipt_url = p.receipt;
-
-        const { error: payErr } = await supabase.from('debt_payments').upsert(pay);
-        if (payErr) errors.push({ entity: 'debt_payments', message: payErr.message });
-        else syncedCount++;
-      }
-    }
+        if (isSyncableReceiptRef(p.receipt)) pay.receipt_url = p.receipt;
+        return pay;
+      }),
+    );
+    syncedCount += await upsertRowsInChunks('debt_payments', paymentRows, errors);
   }
 
-  // 1.6.5 Budgets
-  for (const b of budgets) {
-    const { error } = await supabase.from('budgets').upsert({
-      id: b.id,
-      user_id: userId,
-      category: b.category,
-      amount: b.amount,
-      period: b.period,
-      alert_thresholds: b.alertThresholds,
-      archived: b.archived,
-    });
-    if (error) errors.push({ entity: 'budgets', message: error.message });
-    else syncedCount++;
-  }
+  syncedCount += await upsertRowsInChunks('budgets', budgets.map((b) => ({
+    id: b.id,
+    user_id: userId,
+    category: b.category,
+    amount: b.amount,
+    period: b.period,
+    alert_thresholds: b.alertThresholds,
+    archived: b.archived,
+  })), errors);
 
   // 1.7 Settings
   try {

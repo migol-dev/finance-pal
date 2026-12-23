@@ -14,12 +14,21 @@ export interface SyncMutation {
   retryCount?: number;
 }
 
+export interface FailedSyncMutation extends SyncMutation {
+  lastError?: string;
+  failedAt: number;
+}
+
 interface SyncState {
   syncQueue: SyncMutation[];
+  failedQueue: FailedSyncMutation[];
   isSyncing: boolean;
   addMutation: (mutation: Omit<SyncMutation, 'id' | 'createdAt'>) => void;
   removeMutation: (id: string) => void;
   clearQueue: () => void;
+  moveToFailedMutation: (mutation: SyncMutation, error?: string) => void;
+  removeFailedMutation: (id: string) => void;
+  clearFailedQueue: () => void;
   setSyncing: (isSyncing: boolean) => void;
 }
 
@@ -66,6 +75,7 @@ export const useSyncStore = create<SyncState>()(
   persist(
     (set) => ({
       syncQueue: [],
+      failedQueue: [],
       isSyncing: false,
       addMutation: (mutation) =>
         set((state) => ({
@@ -82,7 +92,25 @@ export const useSyncStore = create<SyncState>()(
         set((state) => ({
           syncQueue: state.syncQueue.filter((m) => m.id !== id),
         })),
-      clearQueue: () => set({ syncQueue: [] }),
+      clearQueue: () => set({ syncQueue: [], failedQueue: [] }),
+      moveToFailedMutation: (mutation, error) =>
+        set((state) => {
+          const failed: FailedSyncMutation = {
+            ...mutation,
+            lastError: error,
+            failedAt: Date.now(),
+          };
+          const exists = state.failedQueue.some((m) => m.id === mutation.id);
+          const failedQueue = exists
+            ? state.failedQueue.map((m) => (m.id === mutation.id ? failed : m))
+            : [failed, ...state.failedQueue].slice(0, 500);
+          return { failedQueue };
+        }),
+      removeFailedMutation: (id) =>
+        set((state) => ({
+          failedQueue: state.failedQueue.filter((m) => m.id !== id),
+        })),
+      clearFailedQueue: () => set({ failedQueue: [] }),
       setSyncing: (isSyncing) => set({ isSyncing }),
     }),
     {

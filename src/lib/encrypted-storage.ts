@@ -560,15 +560,156 @@ export async function clearEncryptedState(key?: string): Promise<void> {
   }
 }
 
-export async function rotateEncryptionKey(): Promise<void> {
-  const currentState = await loadEncryptedState();
-  if (!currentState) return;
+async function readRawStateBlob(key: string): Promise<string | null> {
+  if (isNativePlatform()) {
+    const val = await readFileNative(key);
+    return val || null;
+  }
+  return localStorage.getItem(key);
+}
 
-  const userId = await resolveUserId();
-  localStorage.removeItem(v2SaltStorageKey(userId));
+async function writeRawStateBlob(key: string, value: string): Promise<void> {
+  if (isNativePlatform()) {
+    await writeFileNative(key, value);
+  } else {
+    localStorage.setItem(key, value);
+  }
+}
+
+async function readAllReceiptEntries(): Promise<Array<{ key: IDBValidKey; value: string }>> {
+  const db = await openReceiptDB();
+  try {
+    return await new Promise<Array<{ key: IDBValidKey; value: string }>>((resolve, reject) => {
+      const tx = db.transaction(RECEIPT_STORE, 'readonly');
+      const store = tx.objectStore(RECEIPT_STORE);
+      const keysReq = store.getAllKeys();
+      const entries: Array<{ key: IDBValidKey; value: string }> = [];
+      keysReq.onsuccess = () => {
+        const keys = keysReq.result;
+        if (keys.length === 0) {
+          resolve([]);
+          return;
+        }
+        let remaining = keys.length;
+        for (const k of keys) {
+          const vReq = store.get(k);
+          vReq.onsuccess = () => {
+            if (typeof vReq.result === 'string') {
+              entries.push({ key: k, value: vReq.result });
+            }
+            remaining--;
+            if (remaining === 0) resolve(entries);
+          };
+          vReq.onerror = () => reject(vReq.error);
+        }
+      };
+      keysReq.onerror = () => reject(keysReq.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function writeReceiptEntries(entries: Array<{ key: IDBValidKey; value: string }>): Promise<void> {
+  if (entries.length === 0) return;
+  const db = await openReceiptDB();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(RECEIPT_STORE, 'readwrite');
+      const store = tx.objectStore(RECEIPT_STORE);
+      for (const e of entries) {
+        store.put(e.value, e.key);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function replaceDevicePepper(userId: string | undefined, pepper: string): Promise<void> {
+  const storeKey = `pepper-${userId || 'anon'}`;
+  const db = await openKeystoreDB();
+  try {
+    await idbPut(db, storeKey, pepper);
+  } finally {
+    db.close();
+  }
+  pepperCache.delete(storeKey);
   clearKeyCache();
+}
 
-  await saveEncryptedState(currentState, STORAGE_KEY, userId);
+/**
+ * SEC-M01-01: Atomically rotate encryption salt & pepper across ALL encrypted
+ * state keys (main, sync queue, query cache, legacy v1) and IndexedDB receipts.
+ * Rolls back every artifact if any step fails.
+ */
+export async function rotateEncryptionKey(explicitUserId?: string): Promise<void> {
+  await ensureFilesystem();
+  const userId = await resolveUserId(explicitUserId);
+  const saltKey = v2SaltStorageKey(userId);
+  const oldSaltRaw = localStorage.getItem(saltKey);
+  const oldPepper = await getOrCreateDevicePepper(userId);
+
+  const stateBackups = new Map<string, string>();
+  const statePlaintexts = new Map<string, string>();
+  for (const key of ALL_ENCRYPTED_STATE_KEYS) {
+    const raw = await readRawStateBlob(key);
+    if (!raw) continue;
+    stateBackups.set(key, raw);
+    const plain = await decryptData(raw, userId);
+    if (plain === null) {
+      throw new Error(`Failed to decrypt ${key} before key rotation`);
+    }
+    statePlaintexts.set(key, plain);
+  }
+
+  const rawReceipts = await readAllReceiptEntries();
+  const receiptPlaintexts: Array<{ key: IDBValidKey; value: string }> = [];
+  for (const entry of rawReceipts) {
+    if (entry.value.startsWith('data:')) {
+      receiptPlaintexts.push(entry);
+    } else {
+      const plain = await decryptData(entry.value, userId);
+      if (plain === null) {
+        throw new Error('Failed to decrypt receipt before key rotation');
+      }
+      receiptPlaintexts.push({ key: entry.key, value: plain });
+    }
+  }
+
+  if (statePlaintexts.size === 0 && receiptPlaintexts.length === 0) return;
+
+  try {
+    const newPepper = bytesToBase64(crypto.getRandomValues(new Uint8Array(PEPPER_BYTES)));
+    localStorage.removeItem(saltKey);
+    await replaceDevicePepper(userId, newPepper);
+
+    for (const [key, plain] of statePlaintexts.entries()) {
+      const reEncrypted = await encryptData(plain, userId);
+      await writeRawStateBlob(key, reEncrypted);
+    }
+
+    const reEncryptedReceipts: Array<{ key: IDBValidKey; value: string }> = [];
+    for (const item of receiptPlaintexts) {
+      reEncryptedReceipts.push({ key: item.key, value: await encryptData(item.value, userId) });
+    }
+    await writeReceiptEntries(reEncryptedReceipts);
+  } catch (err) {
+    // Full rollback to preserve recoverability of every encrypted store.
+    if (oldSaltRaw !== null) {
+      localStorage.setItem(saltKey, oldSaltRaw);
+    } else {
+      localStorage.removeItem(saltKey);
+    }
+    await replaceDevicePepper(userId, oldPepper);
+    for (const [key, raw] of stateBackups.entries()) {
+      await writeRawStateBlob(key, raw);
+    }
+    await writeReceiptEntries(rawReceipts);
+    throw err;
+  }
 }
 
 export function isEncryptionAvailable(): boolean {
@@ -596,64 +737,72 @@ function openReceiptDB(): Promise<IDBDatabase> {
 }
 
 /** Save a receipt (base64 data URL) to IndexedDB, encrypted at rest. */
-export async function saveReceipt(key: string, dataUrl: string): Promise<void> {
+export async function saveReceipt(key: string, dataUrl: string, userId?: string): Promise<void> {
   const db = await openReceiptDB();
-  const encrypted = await encryptData(dataUrl);
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(RECEIPT_STORE, 'readwrite');
-    tx.objectStore(RECEIPT_STORE).put(encrypted, key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  try {
+    const encrypted = await encryptData(dataUrl, userId);
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(RECEIPT_STORE, 'readwrite');
+      tx.objectStore(RECEIPT_STORE).put(encrypted, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
 }
 
 /** Load a receipt from IndexedDB, decrypting it. Returns undefined if not found.
  * Handles migration from unencrypted to encrypted storage. */
-export async function loadReceipt(key: string): Promise<string | undefined> {
+export async function loadReceipt(key: string, userId?: string): Promise<string | undefined> {
   const db = await openReceiptDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(RECEIPT_STORE, 'readonly');
-    const req = tx.objectStore(RECEIPT_STORE).get(key);
-    req.onsuccess = async () => {
-      const stored = req.result;
-      if (!stored) {
-        resolve(undefined);
-        return;
-      }
-      try {
-        // Try to decrypt (new encrypted format)
-        const decrypted = await decryptData(stored);
-        if (decrypted !== null) {
-          resolve(decrypted);
+  try {
+    return await new Promise<string | undefined>((resolve, reject) => {
+      const tx = db.transaction(RECEIPT_STORE, 'readonly');
+      const req = tx.objectStore(RECEIPT_STORE).get(key);
+      req.onsuccess = async () => {
+        const stored = req.result;
+        if (!stored) {
+          resolve(undefined);
           return;
         }
-        throw new Error('Decryption failed');
-      } catch {
-        // Migration: if decryption fails, assume it's legacy unencrypted data
-        if (typeof stored === 'string' && stored.startsWith('data:')) {
-          // Re-encrypt and save back
-          try {
-            const encrypted = await encryptData(stored);
-            const db2 = await openReceiptDB();
-            const tx2 = db2.transaction(RECEIPT_STORE, 'readwrite');
-            tx2.objectStore(RECEIPT_STORE).put(encrypted, key);
-            await new Promise<void>((res, rej) => {
-              tx2.oncomplete = () => res();
-              tx2.onerror = () => rej(tx2.error);
-            });
-            resolve(stored);
-          } catch (e) {
-            console.error('Failed to migrate receipt:', e);
-            resolve(stored); // Return unencrypted as fallback
+        try {
+          const decrypted = await decryptData(stored, userId);
+          if (decrypted !== null) {
+            resolve(decrypted);
+            return;
           }
-        } else {
-          // Unknown format
-          resolve(undefined);
+          throw new Error('Decryption failed');
+        } catch {
+          if (typeof stored === 'string' && stored.startsWith('data:')) {
+            try {
+              const encrypted = await encryptData(stored, userId);
+              const db2 = await openReceiptDB();
+              try {
+                await new Promise<void>((res, rej) => {
+                  const tx2 = db2.transaction(RECEIPT_STORE, 'readwrite');
+                  tx2.objectStore(RECEIPT_STORE).put(encrypted, key);
+                  tx2.oncomplete = () => res();
+                  tx2.onerror = () => rej(tx2.error);
+                });
+              } finally {
+                db2.close();
+              }
+              resolve(stored);
+            } catch (e) {
+              console.error('Failed to migrate receipt:', e);
+              resolve(stored);
+            }
+          } else {
+            resolve(undefined);
+          }
         }
-      }
-    };
-    req.onerror = () => reject(req.error);
-  });
+      };
+      req.onerror = () => reject(req.error);
+    });
+  } finally {
+    db.close();
+  }
 }
 
 /** Delete a receipt from IndexedDB. */
@@ -766,45 +915,27 @@ export async function restoreReceiptsFromIndexedDB(state: any): Promise<void> {
 
 /**
  * Migrate all unencrypted receipts in IndexedDB to encrypted storage.
- * Call this on app startup to ensure all receipts are encrypted at rest.
+ * Reads all receipts in a single readonly transaction (closing it before any
+ * async encryption) and writes re-encrypted entries in a separate readwrite tx (FUNC-M01-07).
  */
 export async function migrateReceiptsToEncrypted(): Promise<{ migrated: number; errors: number }> {
-  const db = await openReceiptDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(RECEIPT_STORE, 'readonly');
-    const store = tx.objectStore(RECEIPT_STORE);
-    const getAllReq = store.getAllKeys();
-    getAllReq.onsuccess = async () => {
-      const keys = getAllReq.result;
-      let migrated = 0;
-      let errors = 0;
-      for (const key of keys) {
-        try {
-          const valueReq = store.get(key);
-          await new Promise<void>((res, rej) => {
-            valueReq.onsuccess = () => res();
-            valueReq.onerror = () => rej(valueReq.error);
-          });
-          const stored = valueReq.result;
-          if (typeof stored === 'string' && stored.startsWith('data:')) {
-            // Unencrypted receipt found, encrypt it
-            const encrypted = await encryptData(stored);
-            const db2 = await openReceiptDB();
-            const tx2 = db2.transaction(RECEIPT_STORE, 'readwrite');
-            tx2.objectStore(RECEIPT_STORE).put(encrypted, key);
-            await new Promise<void>((res, rej) => {
-              tx2.oncomplete = () => res();
-              tx2.onerror = () => rej(tx2.error);
-            });
-            migrated++;
-          }
-        } catch (e) {
-          console.error(`Failed to migrate receipt ${key}:`, e);
-          errors++;
-        }
-      }
-      resolve({ migrated, errors });
-    };
-    getAllReq.onerror = () => reject(getAllReq.error);
-  });
+  const entries = await readAllReceiptEntries();
+  const updates: Array<{ key: IDBValidKey; value: string }> = [];
+  let errors = 0;
+
+  for (const entry of entries) {
+    if (!entry.value.startsWith('data:')) continue;
+    try {
+      const encrypted = await encryptData(entry.value);
+      updates.push({ key: entry.key, value: encrypted });
+    } catch (e) {
+      console.error(`Failed to migrate receipt ${String(entry.key)}:`, e);
+      errors++;
+    }
+  }
+
+  if (updates.length > 0) {
+    await writeReceiptEntries(updates);
+  }
+  return { migrated: updates.length, errors };
 }

@@ -51,15 +51,6 @@ export default function AuthCallback() {
       const isRecovery = query.get('type') === 'recovery' || hash.get('type') === 'recovery';
       const code = query.get('code');
 
-      if (isRecovery) {
-        try {
-          sessionStorage.setItem(PASSWORD_RECOVERY_STORAGE_KEY, '1');
-        } catch {
-          // Ignore storage access errors in restricted browser contexts.
-        }
-        markPasswordRecovery?.();
-      }
-
       // Never leave the authorization code (or tokens) in browser history.
       cleanUrl();
 
@@ -79,6 +70,16 @@ export default function AuthCallback() {
       if (sessionError || !session) {
         setError('No se pudo establecer la sesión');
         return;
+      }
+
+      // FUNC-M01-04: activate recovery mode ONLY after session/code exchange succeeded.
+      if (isRecovery && code) {
+        try {
+          sessionStorage.setItem(PASSWORD_RECOVERY_STORAGE_KEY, '1');
+        } catch {
+          // Ignore storage access errors in restricted browser contexts.
+        }
+        markPasswordRecovery?.();
       }
 
       try {

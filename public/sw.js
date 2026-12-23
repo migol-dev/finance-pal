@@ -1,7 +1,8 @@
-const CACHE_VERSION = "fp-v3.0.0";
+const CACHE_VERSION = "fp-v3.0.1";
 const APP_SHELL_URLS = [
   "/",
-  "/manifest.json",
+  "/manifest.webmanifest",
+  "/theme-init.js",
   "/favicon.svg",
   "/icon-192.png",
   "/icon-512.png",

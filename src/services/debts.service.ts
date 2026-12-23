@@ -62,7 +62,7 @@ export interface DebtPaymentInsertPayload {
 }
 
 const DEBT_COLS =
-  'id, person, concept, amount, date, due_date, note, icon, account_id, created_at, payments:debt_payments_safe(id, amount, date, note, payment_method, account_id)';
+  'id, person, concept, amount, date, due_date, note, icon, account_id, created_at, payments:debt_payments_safe(id, amount, date, note, payment_method, account_id, transfer_to_account_id, receipt_url)';
 
 export function mapDebtPaymentFromDb(row: DebtPaymentRow): DebtPayment {
   return {

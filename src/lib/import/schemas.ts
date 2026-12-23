@@ -103,6 +103,18 @@ const optionalIconSchema = importIconRefSchema.optional().catch(undefined);
 const paymentMethodEnum = z.enum(["cash", "transfer", "card", "other"]);
 const currencyEnum = z.enum(["MXN", "USD", "EUR", "COP", "ARS", "CLP", "PEN", "BRL"]);
 
+const FORBIDDEN_IMPORT_ROOT_KEYS = new Set([
+  "cvv", "cvc", "cardNumber", "card_number", "pan", "securityCode", "pin",
+]);
+const rejectForbiddenImportRootKeys = z.unknown().superRefine((raw, ctx) => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
+  for (const key of Object.keys(raw)) {
+    if (FORBIDDEN_IMPORT_ROOT_KEYS.has(key)) {
+      ctx.addIssue({ code: "custom", message: `Campo no permitido: ${key}`, path: [key] });
+    }
+  }
+});
+
 export const creditCardMetaSchema = z.object({
   creditLimit: positiveAmountSchema,
   cutDay: z.number().int().min(1).max(31),
@@ -129,7 +141,7 @@ export const installmentMetaSchema = z.object({
   { message: "alreadyPaidCount must be lower than months", path: ["alreadyPaidCount"] }
 );
 
-export const importAccountSchema = z.object({
+const importAccountObjectSchema = z.object({
   id: uuidOrGeneratedSchema,
   name: z.string().trim().min(1).max(100),
   type: z.enum(["bank", "cash", "credit_card", "investment", "other"]).default("bank"),
@@ -150,7 +162,8 @@ export const importAccountSchema = z.object({
   holderName: z.string().max(100).optional(),
   creditCard: creditCardMetaSchema.optional(),
   investment: investmentMetaSchema.optional(),
-}).strict();
+}).strip();
+export const importAccountSchema = rejectForbiddenImportRootKeys.pipe(importAccountObjectSchema);
 
 function isSafeImportReceiptRef(value: string): boolean {
   const trimmed = value.trim();
@@ -160,7 +173,15 @@ function isSafeImportReceiptRef(value: string): boolean {
   return !/[<>]/.test(trimmed);
 }
 
-export const importTransactionSchema = z.object({
+const importExternalPayeeSchema = z
+  .object({
+    clabe: z.string().max(32).optional(),
+    bank: z.string().max(100).optional(),
+    name: z.string().max(100).optional(),
+  })
+  .optional();
+
+const importTransactionObjectSchema = z.object({
   id: uuidOrGeneratedSchema,
   type: z.enum(["income", "expense", "saving", "transfer"]),
   category: z.string().min(1).max(50).default("Otros"),
@@ -173,13 +194,7 @@ export const importTransactionSchema = z.object({
   fixedId: optionalUuidSchema,
   accountId: optionalUuidSchema,
   transferToAccountId: optionalUuidSchema,
-  externalPayee: z
-    .object({
-      clabe: z.string().max(32).optional(),
-      bank: z.string().max(100).optional(),
-      name: z.string().max(100).optional(),
-    })
-    .optional(),
+  externalPayee: importExternalPayeeSchema,
   receipt: z
     .string()
     .max(5_000_000)
@@ -188,7 +203,8 @@ export const importTransactionSchema = z.object({
     .catch(undefined),
   installments: installmentMetaSchema.optional(),
   isYield: z.boolean().optional(),
-}).strict();
+}).strip();
+export const importTransactionSchema = rejectForbiddenImportRootKeys.pipe(importTransactionObjectSchema);
 
 export const importFixedItemSchema = z.object({
   id: uuidOrGeneratedSchema,
@@ -280,6 +296,13 @@ export const importDebtSchema = z.object({
         paymentMethod: paymentMethodEnum.optional().catch(undefined),
         accountId: optionalUuidSchema,
         transferToAccountId: optionalUuidSchema,
+        externalPayee: importExternalPayeeSchema,
+        receipt: z
+          .string()
+          .max(5_000_000)
+          .refine(isSafeImportReceiptRef, "Comprobante inválido")
+          .optional()
+          .catch(undefined),
       })
     )
     .max(1000)

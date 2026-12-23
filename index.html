@@ -2,8 +2,9 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0C0C0B" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.github.com https://api.pwnedpasswords.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
     <title>FinancePal</title>
     <meta name="description" content="Gestión patrimonial serena, privada y en alta fidelidad. Controla tus gastos, ingresos, deudas y metas financieras con arquitectura Local-First y diseño editorial." />
     <meta name="author" content="FinancePal" />
@@ -48,30 +49,7 @@
     <!-- CSP, HSTS, X-Frame-Options, etc. delivered via HTTP headers -->
 
     <!-- Zero-Flash Theme & UI Initializer (Segundo 1) -->
-    <script>
-      (function() {
-        try {
-          var raw = localStorage.getItem('fp-theme-pref');
-          var theme = 'system';
-          if (raw) {
-            var parsed = JSON.parse(raw);
-            if (parsed.theme) theme = parsed.theme;
-          }
-          var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          var root = document.documentElement;
-          if (isDark) {
-            root.classList.add('dark');
-          } else {
-            root.classList.remove('dark');
-          }
-          root.classList.add('ui-v2');
-          root.classList.remove('ui-classic');
-          root.style.backgroundColor = isDark ? '#0C0C0B' : '#FAF8F5';
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', isDark ? '#0C0C0B' : '#FAF8F5');
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

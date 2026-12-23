@@ -137,7 +137,10 @@ describe("F2.7 — Password Recovery Flow (F3-B)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Guardar nueva contraseña/i }));
 
     await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ password: "NuevaClaveSegura123!" }));
-    expect(mockAuditPasswordChanged).toHaveBeenCalledWith("user-rec-1", { flow: "recovery" });
+    expect(mockAuditPasswordChanged).toHaveBeenCalledWith("user-rec-1", {
+      flow: "recovery",
+      peerSessionsRevoked: true,
+    });
     expect(onUpdateComplete).toHaveBeenCalledTimes(1);
   });
 

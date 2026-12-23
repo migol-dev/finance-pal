@@ -156,11 +156,26 @@ function AccountSettings() {
     const { error } = await supabase.auth.updateUser({ password: newPass });
     setChangingPass(false);
     if (error) { toast.error(error.message); return; }
+    // SEC-M01-02: revoke other active sessions and peer device rows after password change.
+    try {
+      await supabase.auth.signOut({ scope: "others" });
+    } catch {
+      // Best-effort revocation when offline.
+    }
+    if (session?.user?.id) {
+      try {
+        const currentDeviceId = localStorage.getItem("finance-pal-device-id");
+        const q = supabase.from("user_sessions").delete().eq("user_id", session.user.id);
+        await (currentDeviceId ? q.neq("device_id", currentDeviceId) : q);
+      } catch {
+        // Best-effort peer row cleanup.
+      }
+      audit.passwordChanged(session.user.id, { peerSessionsRevoked: true });
+    }
     toast.success("Contraseña actualizada correctamente");
     setPassOpen(false);
     setNewPass("");
     setConfirmPass("");
-    if (session?.user?.id) audit.passwordChanged(session.user.id);
   };
 
   const handleEnrollMfa = async () => {

@@ -8,12 +8,36 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { constantTimeEqual } from "./secret-compare.ts";
 
-const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") || "*";
-const corsHeaders = {
-  "Access-Control-Allow-Origin": allowedOrigin,
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-function-secret",
-};
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://finance-pal.app",
+  "https://financepal-web.vercel.app",
+];
+
+function getAllowedOrigins(): Set<string> {
+  const origins = new Set(DEFAULT_ALLOWED_ORIGINS);
+  const envOrigin = Deno.env.get("ALLOWED_ORIGIN")?.trim();
+  if (envOrigin && envOrigin !== "*") {
+    for (const part of envOrigin.split(",")) {
+      const cleaned = part.trim().replace(/\/+$/, "");
+      if (cleaned && cleaned !== "*") origins.add(cleaned);
+    }
+  }
+  return origins;
+}
+
+function getCorsHeaders(req: Request): Record<string, string> {
+  const requestOrigin = req.headers.get("origin")?.trim().replace(/\/+$/, "") ?? "";
+  const allowed = getAllowedOrigins();
+  const base: Record<string, string> = {
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type, x-function-secret",
+    "Vary": "Origin",
+  };
+  if (requestOrigin && allowed.has(requestOrigin)) {
+    base["Access-Control-Allow-Origin"] = requestOrigin;
+  }
+  return base;
+}
 
 // SEC-013: persistent rate limit (Postgres-backed, see migration 20261222000000_rate_limit_hits.sql)
 const RATE_LIMIT_MAX = 5;
@@ -204,6 +228,7 @@ function getNextFixedDueDates(item: any, today: Date, maxDaysBefore: number = 7)
 }
 
 Deno.serve(async (req) => {
+  const corsHeaders = getCorsHeaders(req);
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -475,15 +500,17 @@ Deno.serve(async (req) => {
               const daysUntil = daysBetween(today, dueDate);
               if (!prefs.fixedUpcomingDays.includes(daysUntil)) continue;
 
-              const scheduledId = `scheduled-${item.id}-${dueISO}`;
               const autoRecordedToday =
                 dueISO === todayISO &&
                 Array.isArray(recentTxs) &&
-                recentTxs.some((t: any) => t.id === scheduledId);
+                recentTxs.some((t: any) => {
+                  if (t.fixed_id !== item.id) return false;
+                  const td = parseDateSafe(t.date);
+                  return Boolean(td && toYMD(td) === dueISO);
+                });
 
               if (prefs.skipIfAlreadyRecorded && !autoRecordedToday && Array.isArray(recentTxs)) {
                 const recorded = recentTxs.some((t: any) => {
-                  if (t.id === scheduledId) return true;
                   if (t.fixed_id !== item.id) return false;
                   const td = parseDateSafe(t.date);
                   if (!td) return false;
@@ -509,7 +536,7 @@ Deno.serve(async (req) => {
                   daysUntil === 0
                     ? `${typeLabel} recurrente de ${amountStr} programado para hoy.`
                     : `${typeLabel} recurrente de ${amountStr} ${daysUntil === 1 ? "mañana" : `en ${daysUntil} días`}.`,
-                url: "/ajustes?seccion=fijos",
+                url: "/fijos",
                 tag: `fixed_item_due_${item.id}_${dueISO}_${daysUntil}d`,
               });
             }
@@ -548,7 +575,7 @@ Deno.serve(async (req) => {
             if (err?.statusCode === 410 || err?.statusCode === 404) {
               deadSubIds.push(sub.id);
             }
-            console.warn(`[send-reminders] Error al enviar a ${sub.endpoint}:`, err?.message);
+            console.warn(`[send-reminders] Push delivery failed (status=${err?.statusCode ?? "unknown"}):`, err?.message);
           }
         }
       }
@@ -570,7 +597,7 @@ Deno.serve(async (req) => {
   } catch (error: any) {
     console.error("[send-reminders] Fatal error:", error);
     return new Response(JSON.stringify({ error: "Internal server error" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
       status: 500,
     });
   }

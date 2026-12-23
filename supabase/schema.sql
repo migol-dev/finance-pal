@@ -371,6 +371,17 @@ CREATE POLICY "Require AAL2 when MFA enabled on storage"
   WITH CHECK (bucket_id = 'receipts' AND public.is_mfa_compliant());
 
 -- =========================================
+-- WS5: SOFT DELETES (must exist before views filter deleted_at)
+-- =========================================
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
+ALTER TABLE fixed_items ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
+ALTER TABLE goals ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
+ALTER TABLE goal_folders ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
+ALTER TABLE debt_payments ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
+
+-- =========================================
 -- VISTAS DE SEGURIDAD (Column-Level Security)
 -- =========================================
 -- Estas vistas ocultan columnas sensibles (clabe, bank, holder_name, external_payee)
@@ -402,19 +413,15 @@ REVOKE ALL ON transactions_safe FROM PUBLIC, anon;
 GRANT SELECT ON transactions_safe TO authenticated;
 
 -- Vista segura para debt_payments (sin external_payee)
-CREATE OR REPLACE VIEW debt_payments_safe AS
-SELECT id, user_id, debt_id, amount, date, note, payment_method, account_id, transfer_to_account_id, receipt_url, created_at
+DROP VIEW IF EXISTS debt_payments_safe;
+CREATE VIEW debt_payments_safe
+WITH (security_invoker = true, security_barrier = true) AS
+SELECT id, user_id, debt_id, amount, date, note, payment_method,
+       account_id, transfer_to_account_id, receipt_url, created_at
 FROM debt_payments
-WITH SECURITY BARRIER;
-
-ALTER VIEW debt_payments_safe SET (security_barrier = true);
+WHERE deleted_at IS NULL;
+REVOKE ALL ON debt_payments_safe FROM PUBLIC, anon;
 GRANT SELECT ON debt_payments_safe TO authenticated;
-
--- RLS en las vistas seguras (heredan de las tablas base pero añaden capa extra)
-
-CREATE POLICY "Users can view their own safe accounts" ON accounts_safe FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "Users can view their own safe transactions" ON transactions_safe FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "Users can view their own safe debt payments" ON debt_payments_safe FOR SELECT USING (auth.uid() = user_id AND deleted_at IS NULL);
 
 -- =========================================
 -- ÍNDICES DE RENDIMIENTO (para consultas RLS)
@@ -471,17 +478,6 @@ GRANT EXECUTE ON FUNCTION public.cleanup_stale_sessions() TO service_role;
 -- =========================================
 REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
--- =========================================
--- WS5: SOFT DELETES
--- =========================================
-ALTER TABLE accounts ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
-ALTER TABLE fixed_items ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
-ALTER TABLE transactions ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
-ALTER TABLE goals ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
-ALTER TABLE goal_folders ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
-ALTER TABLE debts ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
-ALTER TABLE debt_payments ADD COLUMN IF NOT EXISTS deleted_at timestamp with time zone;
-
 -- =========================================
 -- WS5: INDEXES
 -- =========================================

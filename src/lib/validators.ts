@@ -323,6 +323,97 @@ export const exportDataSchema = z.object({
   }).strict(),
 }).strict();
 
+const syncNullableString = z.string().max(10_000_000).nullable().optional();
+const syncNumber = z.number().finite().nullable().optional();
+const syncId = z.string().min(1).max(128).optional();
+
+/** Strict allowlist schemas for offline sync payloads (DB column names, partial updates allowed). */
+export const syncPayloadSchemas = {
+  accounts: z.object({
+    id: syncId, user_id: syncId,
+    name: z.string().min(1).max(200).optional(),
+    type: z.string().min(1).max(50).optional(),
+    initial_balance: syncNumber, currency: syncNullableString,
+    denominations: z.array(z.unknown()).nullable().optional(),
+    clabe: syncNullableString, bank: syncNullableString, holder_name: syncNullableString,
+    credit_card_meta: z.unknown().optional(), investment_meta: z.unknown().optional(),
+    created_at: syncNullableString, updated_at: syncNullableString,
+  }).strict(),
+  transactions: z.object({
+    id: syncId, user_id: syncId,
+    type: z.string().min(1).max(50).optional(),
+    category: z.string().min(1).max(100).optional(),
+    concept: z.string().min(1).max(500).optional(),
+    amount: syncNumber, date: syncNullableString,
+    note: syncNullableString, icon: z.unknown().optional(),
+    payment_method: syncNullableString,
+    fixed_id: syncNullableString, account_id: syncNullableString,
+    transfer_to_account_id: syncNullableString,
+    external_payee: z.unknown().optional(), receipt: syncNullableString,
+    installments: z.unknown().optional(), is_yield: z.boolean().nullable().optional(),
+    created_at: syncNullableString, updated_at: syncNullableString,
+  }).strict(),
+  fixed_items: z.object({
+    id: syncId, user_id: syncId,
+    type: z.string().min(1).max(50).optional(),
+    category: z.string().min(1).max(100).optional(),
+    concept: z.string().min(1).max(500).optional(),
+    amount: syncNumber, frequency: syncNullableString,
+    active: z.boolean().nullable().optional(),
+    note: syncNullableString, start_date: syncNullableString, end_date: syncNullableString,
+    priority: syncNullableString,
+    pay_day: z.number().int().nullable().optional(),
+    pay_week_day: z.number().int().nullable().optional(),
+    icon: z.unknown().optional(), payment_method: syncNullableString,
+    account_id: syncNullableString, created_at: syncNullableString, updated_at: syncNullableString,
+  }).strict(),
+  goals: z.object({
+    id: syncId, user_id: syncId,
+    name: z.string().min(1).max(200).optional(),
+    description: syncNullableString,
+    target: syncNumber, saved: syncNumber,
+    emoji: syncNullableString, color: syncNullableString, deadline: syncNullableString,
+    icon: z.unknown().optional(), purchase_url: syncNullableString,
+    contributions: z.array(z.unknown()).nullable().optional(),
+    pinned: z.boolean().nullable().optional(), folder_id: syncNullableString,
+    created_at: syncNullableString, updated_at: syncNullableString,
+  }).strict(),
+  goal_folders: z.object({
+    id: syncId, user_id: syncId,
+    name: z.string().min(1).max(200).optional(),
+    color: syncNullableString, icon: z.unknown().optional(),
+    parent_id: syncNullableString, order: syncNumber,
+    created_at: syncNullableString, updated_at: syncNullableString,
+  }).strict(),
+  debts: z.object({
+    id: syncId, user_id: syncId,
+    person: z.string().min(1).max(200).optional(),
+    concept: z.string().min(1).max(500).optional(),
+    amount: syncNumber, date: syncNullableString, due_date: syncNullableString,
+    note: syncNullableString, icon: z.unknown().optional(),
+    account_id: syncNullableString, payments: z.array(z.unknown()).optional(),
+    created_at: syncNullableString, updated_at: syncNullableString,
+  }).strict(),
+  debt_payments: z.object({
+    id: syncId, user_id: syncId, debt_id: syncNullableString,
+    amount: syncNumber, date: syncNullableString, note: syncNullableString,
+    payment_method: syncNullableString, account_id: syncNullableString,
+    transfer_to_account_id: syncNullableString,
+    external_payee: z.unknown().optional(), receipt_url: syncNullableString,
+    created_at: syncNullableString, updated_at: syncNullableString,
+  }).strict(),
+  budgets: z.object({
+    id: syncId, user_id: syncId,
+    category: z.string().min(1).max(100).optional(),
+    amount: syncNumber, period: syncNullableString,
+    alert_thresholds: z.array(z.number()).nullable().optional(),
+    archived: z.boolean().nullable().optional(),
+    created_at: syncNullableString, updated_at: syncNullableString,
+  }).strict(),
+} as const;
+
+export type SyncPayloadTable = keyof typeof syncPayloadSchemas;
+
 export function validateEntity<T>(schema: z.ZodType<T>, data: unknown): { success: true; data: T } | { success: false; errors: z.ZodError } {
   const result = schema.safeParse(data);
   if (result.success) return { success: true, data: result.data };

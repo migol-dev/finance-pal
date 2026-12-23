@@ -38,6 +38,37 @@ const AuthContext = createContext<AuthContextType>({
   clearPasswordRecovery: () => {},
 });
 
+const TERMINAL_REFRESH_ERROR_RE =
+  /invalid_grant|refresh_token_not_found|refresh_token_already_used|session_not_found|invalid_refresh_token/i;
+
+function isTerminalRefreshError(error: unknown): boolean {
+  if (!error) return false;
+  if (typeof error === 'object') {
+    const record = error as {
+      status?: unknown;
+      statusCode?: unknown;
+      code?: unknown;
+      message?: unknown;
+    };
+    const status =
+      typeof record.status === 'number'
+        ? record.status
+        : typeof record.statusCode === 'number'
+          ? record.statusCode
+          : undefined;
+    const text = [
+      typeof record.code === 'string' ? record.code : '',
+      typeof record.message === 'string' ? record.message : '',
+    ].join(' ');
+    if (TERMINAL_REFRESH_ERROR_RE.test(text)) return true;
+    if (status !== undefined) {
+      return status >= 400 && status < 500 && status !== 408 && status !== 429;
+    }
+    return false;
+  }
+  return typeof error === 'string' && TERMINAL_REFRESH_ERROR_RE.test(error);
+}
+
 // Session timeout: 30 minutes of inactivity
 const INACTIVITY_TIMEOUT = 30 * 60 * 1000;
 // Token refresh: 5 minutes before expiry
@@ -76,13 +107,91 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   
   const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshOnlineHandler = useRef<(() => void) | null>(null);
   const isRefreshing = useRef(false);
+  const isPurging = useRef(false);
+  const sessionRef = useRef<Session | null>(null);
+
+  const clearRefreshRetry = useCallback(() => {
+    if (refreshRetryTimer.current) {
+      clearTimeout(refreshRetryTimer.current);
+      refreshRetryTimer.current = null;
+    }
+    if (refreshOnlineHandler.current && typeof window !== 'undefined') {
+      window.removeEventListener('online', refreshOnlineHandler.current);
+      refreshOnlineHandler.current = null;
+    }
+  }, []);
   
   // Use refs for callbacks to avoid circular dependencies
   const signOutRef = useRef<() => Promise<void>>();
   const refreshSessionRef = useRef<() => Promise<void>>();
   const resetInactivityTimerRef = useRef<() => void>();
-  const scheduleTokenRefreshRef = useRef<() => void>();
+  const scheduleTokenRefreshRef = useRef<(targetSession?: Session | null) => void>();
+
+  const purgeLocalUserSession = useCallback(async (userId?: string) => {
+    if (isPurging.current) return;
+    isPurging.current = true;
+    try {
+      // SEC-015 / SEC-M01-03: reset every user-scoped slice in memory first.
+      useFinance.setState({
+        fixedItems: [],
+        transactions: [],
+        goals: [],
+        debts: [],
+        goalFolders: [],
+        budgets: [],
+        changeLog: [],
+        accounts: [],
+        profile: { name: '', currency: 'MXN' },
+        theme: 'system',
+        appSettings: {
+          accentColor: 'emerald',
+          compactMode: false,
+          glassEffect: true,
+          conflictResolved: false,
+          notifications: DEFAULT_NOTIFICATION_PREFS,
+          accessibility: DEFAULT_ACCESSIBILITY_SETTINGS,
+          customCategories: [],
+        },
+      });
+      useSyncStore.getState().clearQueue();
+
+      // SEC-015 / F4-D: no encrypted payload, receipt, salt or pepper survives logout.
+      await purgeAllEncryptedStorage(userId);
+      await clearAuditLogs();
+
+      try {
+        localStorage.removeItem('finance-pal-client-id');
+        localStorage.removeItem('finance-pal-device-id');
+        localStorage.removeItem('fp-theme-pref');
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const key = localStorage.key(i);
+          if (key?.startsWith('sb-')) {
+            localStorage.removeItem(key);
+          }
+        }
+      } catch {
+        // Ignore storage access errors during logout.
+      }
+
+      try {
+        sessionStorage.clear();
+      } catch {
+        // Ignore storage access errors during logout.
+      }
+
+      queryClient.clear();
+      sessionRef.current = null;
+      setSession(null);
+      setUser(null);
+      setMfaRequired(false);
+      setIsPasswordRecovery(false);
+    } finally {
+      isPurging.current = false;
+    }
+  }, []);
 
   const checkMfaStatus = useCallback(async (): Promise<boolean> => {
     if (!isSupabaseEnabled) return false;
@@ -102,15 +211,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const signOut = useCallback(async () => {
-    const userId = session?.user?.id;
+    const userId = sessionRef.current?.user?.id ?? session?.user?.id;
     if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
     if (refreshTimer.current) clearTimeout(refreshTimer.current);
+    clearRefreshRetry();
 
-    // Audit the logout before the local audit trail is purged (F10-B / SEC-015).
-    if (userId) {
-      await audit.logout(userId, { reason: 'manual' });
-    }
-
+    // LOG-M01-04 / SEC-015: skip writing a local audit.logout entry right before
+    // clearAuditLogs() wipes the entire local audit store on device sign-out.
     if (isSupabaseEnabled) {
       try {
         await supabase.auth.signOut();
@@ -118,112 +225,79 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         logger.error('Sign out failed', ErrorCodes.AUTH_SIGNOUT_FAILED, { error: e });
       }
     }
-    
-    // Clear local data completely to avoid merging it into another user's session.
-    // Reset every user-scoped slice (including budgets, profile and accounts) so
-    // nothing survives in memory or is re-persisted after the purge (SEC-015).
-    useFinance.setState({
-      fixedItems: [],
-      transactions: [],
-      goals: [],
-      debts: [],
-      goalFolders: [],
-      budgets: [],
-      changeLog: [],
-      accounts: [],
-      profile: { name: '', currency: 'MXN' },
-      theme: 'system',
-      appSettings: {
-        accentColor: 'emerald',
-        compactMode: false,
-        glassEffect: true,
-        conflictResolved: false,
-        notifications: DEFAULT_NOTIFICATION_PREFS,
-        accessibility: DEFAULT_ACCESSIBILITY_SETTINGS,
-        customCategories: [],
-      },
-    });
-    useSyncStore.getState().clearQueue();
 
-    // SEC-015 / F4-D: no encrypted payload, receipt, salt or pepper survives logout.
-    await purgeAllEncryptedStorage(userId);
-    await clearAuditLogs();
-
-    // Prevent cross-account correlation through persistent client identifiers.
-    try {
-      localStorage.removeItem('finance-pal-client-id');
-      localStorage.removeItem('finance-pal-device-id');
-      localStorage.removeItem('fp-theme-pref');
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const key = localStorage.key(i);
-        if (key?.startsWith('sb-')) {
-          localStorage.removeItem(key);
-        }
-      }
-    } catch {
-      // Ignore storage access errors during logout.
-    }
-
-    try {
-      sessionStorage.clear();
-    } catch {
-      // Ignore storage access errors during logout.
-    }
-
-    queryClient.clear();
-    
-    setSession(null);
-    setUser(null);
-    setMfaRequired(false);
-    setIsPasswordRecovery(false);
-  }, [session]);
+    await purgeLocalUserSession(userId);
+  }, [session, clearRefreshRetry, purgeLocalUserSession]);
 
   // Set refs after defining functions
   signOutRef.current = signOut;
 
   const refreshSession = useCallback(async () => {
     if (isRefreshing.current || !isSupabaseEnabled) return;
-    
+
     isRefreshing.current = true;
     try {
       const { data, error } = await supabase.auth.refreshSession();
       if (error) throw error;
       if (data.session) {
+        clearRefreshRetry();
         await checkMfaStatus();
+        sessionRef.current = data.session;
         setSession(data.session);
         setUser(data.session.user);
-        scheduleTokenRefreshRef.current?.();
+        scheduleTokenRefreshRef.current?.(data.session);
       }
     } catch (e) {
-      logger.error('Token refresh failed', ErrorCodes.AUTH_TOKEN_REFRESH_FAILED, { error: e });
-      // If refresh fails, sign out
-      await signOutRef.current?.();
+      if (isTerminalRefreshError(e)) {
+        clearRefreshRetry();
+        logger.error('Token refresh failed', ErrorCodes.AUTH_TOKEN_REFRESH_FAILED, { error: e });
+        // Only explicit auth failures invalidate the session and purge local data.
+        await signOutRef.current?.();
+      } else {
+        // Offline/5xx/timeout: preserve session, local data and pending sync queue.
+        logger.warn('Token refresh failed temporarily; session preserved', { error: e });
+        if (!refreshRetryTimer.current) {
+          refreshRetryTimer.current = setTimeout(() => {
+            refreshRetryTimer.current = null;
+            void refreshSessionRef.current?.();
+          }, 30_000);
+        }
+        if (!refreshOnlineHandler.current && typeof window !== 'undefined') {
+          const onlineHandler = () => {
+            clearRefreshRetry();
+            void refreshSessionRef.current?.();
+          };
+          refreshOnlineHandler.current = onlineHandler;
+          window.addEventListener('online', onlineHandler);
+        }
+      }
     } finally {
       isRefreshing.current = false;
     }
-  }, [checkMfaStatus]);
+  }, [checkMfaStatus, clearRefreshRetry]);
 
   refreshSessionRef.current = refreshSession;
 
   const resetInactivityTimer = useCallback(() => {
     if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
     inactivityTimer.current = setTimeout(() => {
-      if (session && isSupabaseEnabled) {
+      if (sessionRef.current && isSupabaseEnabled) {
         signOutRef.current?.();
         toast.warning('Sesión cerrada por inactividad', {
           description: 'Tu sesión ha expirado por 30 minutos de inactividad',
         });
       }
     }, INACTIVITY_TIMEOUT);
-  }, [session]);
+  }, []);
 
   resetInactivityTimerRef.current = resetInactivityTimer;
 
-  const scheduleTokenRefresh = useCallback(() => {
+  const scheduleTokenRefresh = useCallback((targetSession?: Session | null) => {
     if (refreshTimer.current) clearTimeout(refreshTimer.current);
-    if (!session?.expires_at) return;
+    const active = targetSession !== undefined ? targetSession : sessionRef.current;
+    if (!active?.expires_at) return;
     
-    const expiresAt = session.expires_at * 1000; // Convert to ms
+    const expiresAt = active.expires_at * 1000; // Convert to ms
     const now = Date.now();
     const timeUntilExpiry = expiresAt - now;
     const refreshIn = Math.max(0, timeUntilExpiry - REFRESH_THRESHOLD);
@@ -235,7 +309,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
       }, refreshIn);
     }
-  }, [session]);
+  }, []);
 
   scheduleTokenRefreshRef.current = scheduleTokenRefresh;
 
@@ -246,10 +320,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
+      sessionRef.current = session;
       if (session) {
         await checkMfaStatus();
         resetInactivityTimerRef.current?.();
-        scheduleTokenRefreshRef.current?.();
+        scheduleTokenRefreshRef.current?.(session);
       } else {
         setMfaRequired(false);
       }
@@ -278,6 +353,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } catch {
           // Ignore storage access errors.
         }
+        sessionRef.current = session;
         setIsPasswordRecovery(true);
         setSession(session);
         setUser(session?.user ?? null);
@@ -285,10 +361,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         // Evaluate MFA requirement BEFORE publishing session into state so AuthGuard
         // and useSessionManager never see an AAL1 session with mfaRequired === false.
         const needsMfa = await checkMfaStatus();
+        sessionRef.current = session;
         setSession(session);
         setUser(session?.user ?? null);
         resetInactivityTimerRef.current?.();
-        scheduleTokenRefreshRef.current?.();
+        scheduleTokenRefreshRef.current?.(session);
         
         // Audit log: user login only if 2FA is not pending and session is aal1
         // (aal2 logins are audited via Login.tsx handleMfaSubmit with audit.mfaVerified + audit.login)
@@ -299,24 +376,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
         }
       } else if (isSignOut) {
-        try {
-          sessionStorage.removeItem(PASSWORD_RECOVERY_STORAGE_KEY);
-        } catch {
-          // Ignore storage access errors.
-        }
-        setSession(null);
-        setUser(null);
-        setMfaRequired(false);
-        setIsPasswordRecovery(false);
+        const previousUserId = sessionRef.current?.user?.id;
         if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
         if (refreshTimer.current) clearTimeout(refreshTimer.current);
+        clearRefreshRetry();
+        await purgeLocalUserSession(previousUserId);
       } else {
+        sessionRef.current = session;
         setSession(session);
         setUser(session?.user ?? null);
       }
     });
 
-    // Track user activity
+    // Track user activity (lightweight throttle via timer reset check)
     const activityEvents = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart', 'click'];
     const handleActivity = () => resetInactivityTimerRef.current?.();
     
@@ -328,11 +400,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       subscription.unsubscribe();
       if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
       if (refreshTimer.current) clearTimeout(refreshTimer.current);
+      clearRefreshRetry();
       activityEvents.forEach(event => {
         window.removeEventListener(event, handleActivity);
       });
     };
-  }, [checkMfaStatus]);
+  }, [checkMfaStatus, clearRefreshRetry, purgeLocalUserSession]);
 
   return (
     <AuthContext.Provider
