@@ -38,33 +38,8 @@ import { useSessionManager } from '@/hooks/useSessionManager';
 import { useCloudSyncMutations } from '@/hooks/mutations/useCloudSyncMutations';
 import { useRealtimeCloudSync } from '@/hooks/useRealtimeCloudSync';
 import { handleError } from '@/lib/app-error';
-import { saveEncryptedState, loadEncryptedState, isEncryptionAvailable, migrateReceiptsToEncrypted } from '@/lib/encrypted-storage';
-
-const QUERY_CACHE_KEY = 'finance-pal-query-cache';
-
-const encryptedQueryStorage = {
-  getItem: async (key: string): Promise<string | null> => {
-    if (key !== QUERY_CACHE_KEY) return null;
-    if (!isEncryptionAvailable()) return window.localStorage.getItem(key);
-    return await loadEncryptedState();
-  },
-  setItem: async (key: string, value: string): Promise<void> => {
-    if (key !== QUERY_CACHE_KEY) return;
-    if (!isEncryptionAvailable()) {
-      window.localStorage.setItem(key, value);
-      return;
-    }
-    await saveEncryptedState(value);
-  },
-  removeItem: async (key: string): Promise<void> => {
-    if (key !== QUERY_CACHE_KEY) return;
-    if (!isEncryptionAvailable()) {
-      window.localStorage.removeItem(key);
-      return;
-    }
-    window.localStorage.removeItem(key);
-  },
-};
+import { migrateReceiptsToEncrypted } from '@/lib/encrypted-storage';
+import { encryptedQueryStorage } from '@/lib/query-cache-storage';
 
 const persister = createAsyncStoragePersister({
   storage: encryptedQueryStorage,

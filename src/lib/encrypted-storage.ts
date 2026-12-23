@@ -25,6 +25,7 @@ export const ALL_ENCRYPTED_STATE_KEYS = [
   STORAGE_KEY,
   'migol-finanzas-v2',
   'finance-pal-sync-queue-encrypted',
+  'finance-pal-query-cache-encrypted',
 ] as const;
 
 // OWASP 2026 recommendation: 600,000 iterations for PBKDF2-SHA256
@@ -459,6 +460,8 @@ function encryptedArtifactKeys(): string[] {
   // Plaintext sync queue (legacy) and its metadata.
   keys.add('finance-pal-sync-queue');
   keys.add('finance-pal-sync-queue-meta');
+  // Legacy plaintext query cache.
+  keys.add('finance-pal-query-cache');
   // Legacy device-bound key material.
   keys.add('finance-pal-device-secret');
   return [...keys];
