@@ -42,17 +42,29 @@ function computeYieldSnapshot(
 }
 
 function daysSinceLastCredit(meta: InvestmentMeta, ref: Date): number {
+  let effectiveRef = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+  if (meta.liquidity === "term" && meta.maturityDate) {
+    const maturity = parseDateLocal(meta.maturityDate);
+    if (!Number.isNaN(maturity.getTime())) {
+      const maturityDay = new Date(
+        maturity.getFullYear(),
+        maturity.getMonth(),
+        maturity.getDate(),
+      );
+      if (maturityDay.getTime() < effectiveRef.getTime()) {
+        effectiveRef = maturityDay;
+      }
+    }
+  }
   if (meta.lastYieldCreditedAt) {
     const last = parseDateLocal(meta.lastYieldCreditedAt);
     if (!Number.isNaN(last.getTime())) {
-      const refDay = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
       const lastDay = new Date(last.getFullYear(), last.getMonth(), last.getDate());
-      const diff = Math.round((refDay.getTime() - lastDay.getTime()) / MS_PER_DAY);
+      const diff = Math.round((effectiveRef.getTime() - lastDay.getTime()) / MS_PER_DAY);
       return Math.min(365, Math.max(0, diff));
     }
   }
-  const day = ref.getDate();
-  return day === 0 ? 30 : Math.max(1, day);
+  return Math.max(1, effectiveRef.getDate());
 }
 
 function yieldForDays(

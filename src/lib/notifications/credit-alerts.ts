@@ -138,7 +138,7 @@ export function computeCreditCardNotifications(
     }
 
     for (const daysBefore of daysBeforeList) {
-      if (daysUntilDue !== daysBefore) continue;
+      if (daysBefore > daysUntilDue) continue;
       const triggerDay = new Date(statement.window.paymentDueDate);
       triggerDay.setDate(triggerDay.getDate() - daysBefore);
       notifications.push(

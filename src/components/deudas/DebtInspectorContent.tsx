@@ -12,6 +12,7 @@ import {
   isIOweDebt,
 } from "@/lib/finance";
 import { AppIcon } from "@/components/icons/AppIcon";
+import { prepareReceiptImage } from "@/lib/receipt-pipeline";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -60,7 +61,7 @@ export function DebtInspectorContent({
   const handlePaySubmit = async (e: FormEvent) => {
     e.preventDefault();
     const a = parseFloat(amount);
-    if (!a || a <= 0) {
+    if (!Number.isFinite(a) || a <= 0 || a > 1e12) {
       toast.error("Ingresa un monto válido para el abono");
       return;
     }
@@ -252,16 +253,15 @@ export function DebtInspectorContent({
                 type="file"
                 accept="image/*"
                 className="sr-only"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const file = e.target.files?.[0];
-                  if (file) {
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      if (typeof reader.result === "string") {
-                        setReceiptData(reader.result);
-                      }
-                    };
-                    reader.readAsDataURL(file);
+                  e.target.value = "";
+                  if (!file) return;
+                  try {
+                    const prepared = await prepareReceiptImage(file);
+                    setReceiptData(prepared.dataUrl);
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "No se pudo procesar el comprobante");
                   }
                 }}
               />

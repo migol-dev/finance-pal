@@ -3,8 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useFinanceData } from "@/hooks/useFinanceData";
 import { resolveTransferPaymentMethod, validateTransferAccounts } from "@/lib/payment-method-rules";
+import { generateSecureId } from "@/lib/sanitizers";
 import {
-  cashTotalFromDenominations,
   computeBalances,
   computeCreditCardStatement,
   computeInvestmentProjection,
@@ -100,13 +100,6 @@ function recentForAccount(transactions: Transaction[], accountId: string): Trans
     .slice(0, 5);
 }
 
-function effectiveCash(account: Account, balance: number): number {
-  if (account.denominations && account.denominations.length > 0) {
-    return cashTotalFromDenominations(account.denominations);
-  }
-  return balance;
-}
-
 function buildItems(accounts: Account[], balances: Record<string, number>, transactions: Transaction[], debts: Debt[], now: Date): AccountWithMetrics[] {
   const positiveTotal = accounts.reduce((sum, acc) => {
     const bal = balances[acc.id] ?? acc.initialBalance ?? 0;
@@ -148,7 +141,7 @@ function liquidityTotals(items: AccountWithMetrics[]): LiquidityTotals {
   for (const { account, balance } of items) {
     if (account.type === "cash") {
       totals.hasCashAccount = true;
-      totals.totalCash += effectiveCash(account, balance);
+      totals.totalCash += balance;
     } else if (account.type === "bank") {
       totals.totalBank += balance;
     } else if (account.type === "other") {
@@ -383,37 +376,32 @@ function useSettleInstallmentAction(transactions: Transaction[], finance: Return
 }
 
 function useCreditYieldAction(accounts: Account[], finance: ReturnType<typeof useFinanceData>) {
-  const { addTransaction, updateAccount } = finance;
-  return useCallback(
-    async (input: CreditYieldInput): Promise<boolean> => {
-      const account = accounts.find((a) => a.id === input.accountId);
-      const amount = positiveAmount(input.amount);
-      if (!account || amount === null) {
-        toast.error("Selecciona una inversión y un monto válidos");
-        return false;
-      }
-      if (typeof addTransaction !== "function" || typeof updateAccount !== "function") {
-        toast.error("No se pudo abonar el rendimiento");
-        return false;
-      }
-      const stampedAt = nowDate().toISOString();
-      try {
-        await addTransaction({
-          type: "income", category: "Rendimientos", concept: `Rendimientos ${account.name}`,
-          amount, date: input.date, accountId: account.id, paymentMethod: "transfer", isYield: true,
-        });
-        await updateAccount(account.id, {
-          investment: { ...(account.investment ?? DEFAULT_INVESTMENT_META), lastYieldCreditedAt: stampedAt },
-        });
-        toast.success("Rendimiento abonado");
-        return true;
-      } catch {
-        toast.error("No se pudo abonar el rendimiento");
-        return false;
-      }
-    },
-    [accounts, addTransaction, updateAccount],
-  );
+  const { addTransaction, updateAccount, removeTx } = finance;
+  return useCallback(async (input: CreditYieldInput): Promise<boolean> => {
+    const account = accounts.find((a) => a.id === input.accountId);
+    const amount = positiveAmount(input.amount);
+    if (!account || amount === null || typeof addTransaction !== "function" || typeof updateAccount !== "function") {
+      toast.error(!account || amount === null ? "Selecciona una inversión y un monto válidos" : "No se pudo abonar el rendimiento");
+      return false;
+    }
+    const txId = generateSecureId();
+    const stampedAt = /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? `${input.date}T12:00:00.000Z` : (Number.isNaN(parseDateLocal(input.date).getTime()) ? nowDate().toISOString() : parseDateLocal(input.date).toISOString());
+    try {
+      await addTransaction({ id: txId, type: "income", category: "Rendimientos", concept: `Rendimientos ${account.name}`, amount, date: input.date, accountId: account.id, paymentMethod: "transfer", isYield: true });
+    } catch {
+      toast.error("No se pudo abonar el rendimiento");
+      return false;
+    }
+    try {
+      await updateAccount(account.id, { investment: { ...(account.investment ?? DEFAULT_INVESTMENT_META), lastYieldCreditedAt: stampedAt } });
+      toast.success("Rendimiento abonado");
+      return true;
+    } catch {
+      if (typeof removeTx === "function") await Promise.resolve(removeTx(txId)).catch(() => {});
+      toast.error("No se pudo abonar el rendimiento");
+      return false;
+    }
+  }, [accounts, addTransaction, updateAccount, removeTx]);
 }
 
 export function useCuentasState(): CuentasState {

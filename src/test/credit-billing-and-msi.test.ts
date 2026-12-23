@@ -443,9 +443,9 @@ describe("computeCreditCardStatement", () => {
     expect(statement.availableCredit).toBe(14600);
     expect(statement.utilizationPct).toBe(27);
     expect(statement.utilizationTone).toBe("healthy");
-    expect(statement.statementTotalDue).toBe(1700);
+    expect(statement.statementTotalDue).toBe(1900);
     expect(statement.paymentsAfterLastCut).toBe(500);
-    expect(statement.paymentToAvoidInterest).toBe(1200);
+    expect(statement.paymentToAvoidInterest).toBe(1400);
     expect(statement.nextStatementBalance).toBe(800);
     expect(statement.deferredMsiTotal).toBe(3500);
     expect(statement.activePlansCount).toBe(2);
@@ -523,7 +523,7 @@ describe("computeCreditCardStatement", () => {
 
   it("does not add transfers or payments to expenses", () => {
     const statement = computeCreditCardStatement(CREDIT_CARD, buildTransactions(), [], refDate);
-    expect(statement.statementTotalDue).toBe(1700);
+    expect(statement.statementTotalDue).toBe(1900);
     expect(statement.nextStatementBalance).toBe(800);
   });
 

@@ -147,6 +147,10 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
   const handleAccountChange = (nextAccountId: string) => {
     setAccountId(nextAccountId);
     const nextAcc = accounts?.find((a) => a.id === nextAccountId);
+    if (nextAcc?.type !== "credit_card") {
+      setInstallmentMonths(1);
+      setAlreadyPaidCount(0);
+    }
     const nextMethod = resolvePaymentMethodForAccount(nextAcc, paymentMethod);
     setPaymentMethod(nextMethod);
     if (!supportsTransferDetails(nextMethod)) {
@@ -194,7 +198,7 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
     if (isSaving) return;
 
     const parsedAmount = parseFloat(amount.replace(/,/g, ""));
-    if (!parsedAmount || parsedAmount <= 0) {
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 1e12) {
       toast.error("Por favor ingresa un monto válido mayor a 0");
       return;
     }

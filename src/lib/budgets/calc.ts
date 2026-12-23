@@ -31,19 +31,12 @@ export function normalizeCategoryKey(category: string): string {
   return category.trim().toLocaleLowerCase("es-MX");
 }
 
-function toSet(input?: ReadonlySet<string> | string[]): Set<string> | null {
-  if (!input) return null;
-  if (input instanceof Set) return new Set(input);
-  return new Set(input);
-}
-
 function isCountableExpense(
   tx: Transaction,
   targetCategoryKey: string,
-  accountIdSet: Set<string> | null,
 ): boolean {
   if (tx.type !== "expense") return false;
-  if (tx.transferToAccountId && (!accountIdSet || accountIdSet.has(tx.transferToAccountId))) {
+  if (tx.transferToAccountId) {
     return false;
   }
   return normalizeCategoryKey(tx.category) === targetCategoryKey;
@@ -55,14 +48,13 @@ export function computeCategorySpentCentsForMonth(
   category: string,
   year: number,
   month: number,
-  accountIds?: ReadonlySet<string> | string[],
+  _accountIds?: ReadonlySet<string> | string[],
 ): number {
   const targetKey = normalizeCategoryKey(category);
-  const accountIdSet = toSet(accountIds);
   let totalCents = 0;
 
   for (const tx of transactions) {
-    if (!isCountableExpense(tx, targetKey, accountIdSet)) continue;
+    if (!isCountableExpense(tx, targetKey)) continue;
     totalCents += Math.max(0, getEffectiveExpenseCentsForMonth(tx, year, month));
   }
   return totalCents;
@@ -97,7 +89,7 @@ export function computeBudgetProgress(
   transactions: Transaction[],
   options: BudgetCalcOptions,
 ): BudgetProgress {
-  const limitCents = Math.max(1, toCents(budget.amount));
+  const rawLimitCents = toCents(budget.amount);
   const spentCents = computeCategorySpentCentsForMonth(
     transactions,
     budget.category,
@@ -105,8 +97,20 @@ export function computeBudgetProgress(
     options.month,
     options.accountIds,
   );
-  const remainingCents = limitCents - spentCents;
-  const pct = Math.round((spentCents / limitCents) * 1000) / 10;
+  if (rawLimitCents <= 0) {
+    return {
+      budget,
+      spent: fromCents(spentCents),
+      remaining: fromCents(-spentCents),
+      pct: 0,
+      status: spentCents > 0 ? "exceeded" : "ok",
+      projectedEom: projectEndOfMonthSpend(spentCents, options.year, options.month, options.now),
+      isOrphanCategory: isCategoryOrphan(budget.category, options.knownCategories),
+      crossedThreshold: undefined,
+    };
+  }
+  const remainingCents = rawLimitCents - spentCents;
+  const pct = Math.round((spentCents / rawLimitCents) * 1000) / 10;
   const thresholds = normalizeAlertThresholds(budget.alertThresholds);
   const { status, crossedThreshold } = evaluateBudgetStatus(pct, thresholds);
 

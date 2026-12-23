@@ -3,6 +3,10 @@ import { isIOweDebt } from "./debts";
 import type { Account, Debt, Denomination, PaymentMethod, Transaction } from "./types";
 import { fromCents, getTrackedPrincipalCents } from "../credit/installments";
 
+export function isInternalTransferTx(tx: Pick<Transaction, "type" | "transferToAccountId">): boolean {
+  return tx.type === "transfer" || Boolean(tx.transferToAccountId);
+}
+
 /** Compute per-account balances by applying transactions to each account's initialBalance. */
 export function computeBalances(accounts: Account[], transactions: Transaction[], debts: Debt[] = [], endDate?: Date) {
   const map: Record<string, number> = {};
@@ -32,7 +36,7 @@ export function computeBalances(accounts: Account[], transactions: Transaction[]
     const originId = t.accountId ?? getFallbackId(t.paymentMethod);
 
     // Handle internal transfers specially: debit known origin and credit known destination
-    if (t.type === "transfer" || t.transferToAccountId) {
+    if (isInternalTransferTx(t)) {
       if (originId && map[originId] !== undefined) {
         map[originId] -= Math.abs(t.amount);
       }

@@ -31,16 +31,43 @@ export function buildFolderTree(goalFolders: GoalFolder[]): FolderNode[] {
   const roots: FolderNode[] = [];
   goalFolders.forEach((f) => {
     const folder = folderMap.get(f.id)!;
-    if (f.parentId) {
+    if (f.parentId && f.parentId !== f.id) {
       const parent = folderMap.get(f.parentId);
-      if (parent) parent.children.push(folder);
-    } else {
-      roots.push(folder);
+      if (parent) {
+        parent.children.push(folder);
+        return;
+      }
+    }
+    roots.push(folder);
+  });
+
+  // Break cycles so orphaned cyclic folders remain visible at root level
+  const reachable = new Set<string>();
+  const markReachable = (nodes: FolderNode[]) => {
+    nodes.forEach((n) => {
+      if (reachable.has(n.id)) return;
+      reachable.add(n.id);
+      markReachable(n.children);
+    });
+  };
+  markReachable(roots);
+
+  goalFolders.forEach((f) => {
+    if (!reachable.has(f.id)) {
+      const node = folderMap.get(f.id)!;
+      roots.push(node);
+      markReachable([node]);
     }
   });
 
+  const visitedSort = new Set<string>();
   const sortFolders = (folders: FolderNode[]) => {
-    folders.sort((a, b) => a.order - b.order).forEach((f) => sortFolders(f.children));
+    folders.sort((a, b) => a.order - b.order).forEach((f) => {
+      if (visitedSort.has(f.id)) return;
+      visitedSort.add(f.id);
+      f.children = f.children.filter((c) => !visitedSort.has(c.id));
+      sortFolders(f.children);
+    });
   };
   sortFolders(roots);
 
@@ -48,28 +75,32 @@ export function buildFolderTree(goalFolders: GoalFolder[]): FolderNode[] {
 }
 
 export function getDescendantFolderIds(goalFolders: GoalFolder[], folderId: string): Set<string> {
-  const set = new Set<string>([folderId]);
+  const visited = new Set<string>([folderId]);
   const addChildren = (pid: string) => {
     goalFolders
       .filter((f) => f.parentId === pid)
       .forEach((c) => {
-        set.add(c.id);
+        if (visited.has(c.id)) return;
+        visited.add(c.id);
         addChildren(c.id);
       });
   };
   addChildren(folderId);
-  return set;
+  return visited;
 }
 
 export function countFolderGoals(
   goals: Goal[],
   goalFolders: GoalFolder[],
-  folderId: string
+  folderId: string,
+  visited: Set<string> = new Set(),
 ): number {
+  if (visited.has(folderId)) return 0;
+  visited.add(folderId);
   let count = goals.filter((g) => g.folderId === folderId).length;
   const children = goalFolders.filter((f) => f.parentId === folderId);
   children.forEach((c) => {
-    count += countFolderGoals(goals, goalFolders, c.id);
+    count += countFolderGoals(goals, goalFolders, c.id, visited);
   });
   return count;
 }

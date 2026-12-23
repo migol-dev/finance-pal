@@ -63,7 +63,7 @@ export function GoalInspectorContent({
   const handleContributeSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const a = parseFloat(amount);
-    if (!a || a <= 0) {
+    if (!Number.isFinite(a) || a <= 0 || a > 1e12) {
       toast.error("Ingresa un monto válido para aportar");
       return;
     }

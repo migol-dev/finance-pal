@@ -1,6 +1,8 @@
 import { StateCreator } from 'zustand';
 import { Goal, GoalFolder, Transaction, Account, ChangeLogEntry } from '@/lib/finance';
 import { validateAndThrow, generateSecureId, logEntry, diffFields } from '@/lib/sanitizers';
+import { resolvePaymentMethodForAccount } from '@/lib/payment-method-rules';
+import { getDescendantFolderIds } from '@/components/metas/goal-helpers';
 
 export interface GoalSlice {
     goals: Goal[];
@@ -88,42 +90,47 @@ export const createGoalSlice: StateCreator<
 
     contributeGoal: (idv, amount, date, accountId, providedTxId) =>
         set((s) => {
+            if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 1e12) return s;
             const g = s.goals.find((x) => x.id === idv);
+            if (!g) return s;
+            const actualDelta = amount < 0 ? Math.max(-g.saved, amount) : amount;
+            if (actualDelta === 0) return s;
+
             const txId = providedTxId ?? generateSecureId();
             const when = date ?? new Date().toISOString();
-            const entry = { id: generateSecureId(), date: when, amount };
-            const method = s.accounts.find((a) => a.id === accountId)?.type === 'bank' ? 'transfer' : 'cash';
+            const entry = { id: generateSecureId(), date: when, amount: actualDelta };
+            const acc = s.accounts.find((a) => a.id === accountId);
+            const method = resolvePaymentMethodForAccount(acc);
+            const newTx: Transaction = {
+                id: txId,
+                type: actualDelta >= 0 ? 'saving' : 'income',
+                category: 'Meta',
+                concept: `${actualDelta >= 0 ? 'Aporte' : 'Retiro'} ${g.name}`,
+                amount: Math.abs(actualDelta),
+                date: when,
+                accountId,
+                paymentMethod: method,
+            };
+            validateAndThrow('transaction', newTx);
 
             return {
                 goals: s.goals.map((x) =>
                     x.id === idv
                         ? {
                             ...x,
-                            saved: Math.max(0, x.saved + amount),
+                            saved: Math.max(0, x.saved + actualDelta),
                             contributions: [...(x.contributions ?? []), entry],
                         }
                         : x
                 ),
-                transactions: [
-                    {
-                        id: txId,
-                        type: amount >= 0 ? 'saving' : 'income',
-                        category: 'Meta',
-                        concept: `${amount >= 0 ? 'Aporte' : 'Retiro'} ${g?.name ?? 'Meta'}`,
-                        amount: Math.abs(amount),
-                        date: when,
-                        accountId,
-                        paymentMethod: method,
-                    },
-                    ...s.transactions,
-                ],
+                transactions: [newTx, ...s.transactions],
                 changeLog: [
                     logEntry(
                         'goal',
                         idv,
                         'update',
-                        `${amount >= 0 ? 'Aportó' : 'Retiró'} ${Math.abs(amount)} a "${g?.name ?? ''}"`,
-                        [{ field: 'saved', from: g?.saved, to: (g?.saved ?? 0) + amount }]
+                        `${actualDelta >= 0 ? 'Aportó' : 'Retiró'} ${Math.abs(actualDelta)} a "${g.name}"`,
+                        [{ field: 'saved', from: g.saved, to: g.saved + actualDelta }]
                     ),
                     ...s.changeLog,
                 ].slice(0, 500),
@@ -164,9 +171,11 @@ export const createGoalSlice: StateCreator<
     removeGoalFolder: (idv) => {
         const s = get();
         const prev = s.goalFolders.find((x) => x.id === idv);
-        const nextGoals = s.goals.map((g) => (g.folderId === idv ? { ...g, folderId: undefined } : g));
-        const childIds = s.goalFolders.filter((f) => f.parentId === idv).map((f) => f.id);
-        const nextFolders = s.goalFolders.filter((x) => x.id !== idv && !childIds.includes(x.id));
+        const removedIds = getDescendantFolderIds(s.goalFolders, idv);
+        const nextGoals = s.goals.map((g) =>
+            g.folderId && removedIds.has(g.folderId) ? { ...g, folderId: undefined } : g
+        );
+        const nextFolders = s.goalFolders.filter((x) => !removedIds.has(x.id));
 
         set({
             goalFolders: nextFolders,

@@ -169,18 +169,32 @@ function buildBudgetRows(
 function buildTopMovementRows(
   monthTxs: Transaction[],
   accountMap: Map<string, string>,
-  privacy: ExportPrivacyOptions
+  privacy: ExportPrivacyOptions,
+  year: number,
+  month: number,
 ): MonthlyMovementRow[] {
-  return [...monthTxs]
-    .sort((a, b) => b.amount - a.amount)
+  return monthTxs
+    .map((tx) => {
+      const hasMsi = Boolean(tx.type === "expense" && tx.installments && tx.installments.months > 1);
+      const effectiveAmount = hasMsi
+        ? fromCents(getEffectiveExpenseCentsForMonth(tx, year, month))
+        : tx.amount;
+      const baseConcept =
+        privacy.anonymizeAccounts && tx.type === "transfer" ? "Traspaso interno" : tx.concept;
+      const concept = hasMsi
+        ? `${baseConcept} (MSI ${tx.installments!.months}m · total ${formatMoney(tx.installments!.totalAmount || tx.amount, privacy.hideAmounts)})`
+        : baseConcept;
+      return { tx, effectiveAmount, concept };
+    })
+    .sort((a, b) => b.effectiveAmount - a.effectiveAmount)
     .slice(0, 10)
-    .map((tx) => ({
+    .map(({ tx, effectiveAmount, concept }) => ({
       date: formatIsoDate(tx.date),
-      concept: privacy.anonymizeAccounts && tx.type === "transfer" ? "Traspaso interno" : tx.concept,
+      concept,
       category: tx.category,
       accountLabel: tx.accountId ? (accountMap.get(tx.accountId) ?? "Cuenta") : "—",
       typeLabel: TYPE_LABELS[tx.type] ?? tx.type,
-      amountText: formatMoney(tx.amount, privacy.hideAmounts),
+      amountText: formatMoney(effectiveAmount, privacy.hideAmounts),
     }));
 }
 
@@ -217,7 +231,7 @@ export function buildMonthlyReportModel(options: MonthlyReportOptions): MonthlyR
     ],
     categories: buildCategoryRows(byCat, expense, hideAmounts),
     budgets: buildBudgetRows(options.budgets, options.transactions, options.year, options.month, accountIds, hideAmounts),
-    topMovements: buildTopMovementRows(monthTxs, accountMap, privacy),
+    topMovements: buildTopMovementRows(monthTxs, accountMap, privacy, options.year, options.month),
     includeCategories: options.includeCategories !== false,
     includeBudgets: options.includeBudgets !== false,
     includeTopMovements: options.includeTopMovements !== false,

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useFinanceData } from "@/hooks/useFinanceData";
 import { useQuickTxModal } from "@/store/ui-quick-tx-store";
 import {
-  cashTotalFromDenominations,
   computeBalances,
   computeCreditCardStatement,
   fromCents,
+  getBiweeklyDaysInMonth,
   getEffectiveExpenseCentsForMonth,
   isFixedActiveInMonth,
+  isInternalTransferTx,
   isIOweDebt,
   monthlyAmount,
   parseDateLocal,
@@ -125,13 +126,7 @@ export function useDashboardMetrics() {
     };
 
     for (const t of transactions) {
-      const isInternalTransfer =
-        t.type === "transfer" ||
-        Boolean(
-          t.transferToAccountId &&
-            accounts.some((a) => a.id === t.transferToAccountId),
-        );
-      if (isInternalTransfer) continue;
+      if (isInternalTransferTx(t)) continue;
       if (t.type === "expense") {
         // MSI purchases contribute only their exact 1/N installment in the active month.
         expenseCents += getEffectiveExpenseCentsForMonth(t, activeYear, activeMonth);
@@ -175,10 +170,7 @@ export function useDashboardMetrics() {
       }
 
       if (i.frequency === "biweekly") {
-        const baseDay = Math.min(Math.max(1, i.payDay ?? 1), daysInMonth);
-        const firstHalfDay = baseDay <= 15 ? baseDay : Math.max(1, baseDay - 15);
-        const secondHalfDay = Math.min(firstHalfDay + 15, daysInMonth);
-        const biweeklyDays = Array.from(new Set([firstHalfDay, secondHalfDay])).sort((a, b) => a - b);
+        const biweeklyDays = getBiweeklyDaysInMonth(i.payDay, daysInMonth);
         const startISO = ymd(start);
         const endISO = ymd(end);
         for (const day of biweeklyDays) {
@@ -230,20 +222,6 @@ export function useDashboardMetrics() {
       else expense += m;
     }
 
-    for (const d of debts) {
-      const isYoDebo = isIOweDebt(d);
-      const dd = parseDateLocal(d.date);
-      if (dd.getFullYear() === activeYear && dd.getMonth() === activeMonth) {
-        if (!isYoDebo) expense += d.amount;
-      }
-      for (const p of d.payments || []) {
-        const pd = parseDateLocal(p.date);
-        if (pd.getFullYear() === activeYear && pd.getMonth() === activeMonth) {
-          if (isYoDebo) expense += p.amount;
-          else income += p.amount;
-        }
-      }
-    }
     const net = income - expense - saving;
     const savingRate = income > 0 ? Math.max(0, (saving / income) * 100) : 0;
 
@@ -256,10 +234,7 @@ export function useDashboardMetrics() {
 
     for (const t of transactions) {
       if (parseDateLocal(t.date) <= endOfMonth) {
-        const isInternalTransfer =
-          t.type === "transfer" ||
-          (t.transferToAccountId && accounts.some((a) => a.id === t.transferToAccountId));
-        if (isInternalTransfer) continue;
+        if (isInternalTransferTx(t)) continue;
         if (t.type === "income") cumulativeNet += t.amount;
         else cumulativeNet -= t.amount;
       }
@@ -298,6 +273,9 @@ export function useDashboardMetrics() {
     const endOfMonth = new Date(activeYear, activeMonth + 1, 0, 23, 59, 59);
     const balances = computeBalances(accounts, transactions, debts, endOfMonth);
     const now = new Date();
+    const isViewingCurrentMonth =
+      now.getFullYear() === activeYear && now.getMonth() === activeMonth;
+    const statementRefDate = isViewingCurrentMonth ? now : endOfMonth;
 
     let cash = 0;
     let debitBank = 0;
@@ -310,18 +288,14 @@ export function useDashboardMetrics() {
     for (const account of accounts) {
       const balance = balances[account.id] ?? account.initialBalance ?? 0;
       if (account.type === "cash") {
-        const cashValue =
-          account.denominations && account.denominations.length > 0
-            ? cashTotalFromDenominations(account.denominations)
-            : balance;
-        cash += Math.max(0, cashValue);
+        cash += balance;
       } else if (account.type === "bank" || account.type === "other") {
-        debitBank += Math.max(0, balance);
+        debitBank += balance;
       } else if (account.type === "investment") {
-        investmentsTotal += Math.max(0, balance);
+        investmentsTotal += balance;
       } else if (account.type === "credit_card") {
         creditCardCount += 1;
-        const statement = computeCreditCardStatement(account, transactions, debts, now);
+        const statement = computeCreditCardStatement(account, transactions, debts, statementRefDate);
         creditDueThisCycle += Math.max(0, statement.paymentToAvoidInterest);
         totalCreditDebt += Math.max(0, statement.totalUsed);
         if (statement.paymentToAvoidInterest > 0) {
@@ -335,7 +309,7 @@ export function useDashboardMetrics() {
 
     const receivables = pendingDebtSum(debts, endOfMonth, false);
     const yoDeboLiabilities = pendingDebtSum(debts, endOfMonth, true);
-    const availableMoney = Math.max(0, cash + debitBank);
+    const availableMoney = cash + debitBank;
     const goalsSaved = goals.reduce((sum, goal) => sum + Math.max(0, goal.saved || 0), 0);
     const netWorth =
       availableMoney +
@@ -431,11 +405,10 @@ export function useDashboardMetrics() {
           daysLeft = (i.payWeekDay - todayWeekday + 7) % 7;
         } else if (i.frequency === "biweekly") {
           const daysInMonth = new Date(activeYear, activeMonth + 1, 0).getDate();
-          const baseDay = Math.min(Math.max(1, i.payDay ?? 1), daysInMonth);
-          const firstHalfDay = baseDay <= 15 ? baseDay : Math.max(1, baseDay - 15);
-          const secondHalfDay = Math.min(firstHalfDay + 15, daysInMonth);
+          const [firstHalfDay, secondHalfDay] = getBiweeklyDaysInMonth(i.payDay, daysInMonth);
+          const biweeklyList = secondHalfDay !== undefined ? [firstHalfDay, secondHalfDay] : [firstHalfDay];
           const todayUTC = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-          const nextDayInMonth = [firstHalfDay, secondHalfDay].find((d) => d >= today.getDate());
+          const nextDayInMonth = biweeklyList.find((d) => d >= today.getDate());
           const target =
             nextDayInMonth !== undefined
               ? new Date(activeYear, activeMonth, nextDayInMonth)

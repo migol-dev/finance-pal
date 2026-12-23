@@ -16,6 +16,7 @@ import {
   isFixedActiveInMonth,
   fromCents,
   getEffectiveExpenseCentsForMonth,
+  isInternalTransferTx,
   isIOweDebt,
   monthlyAmount,
   parseDateLocal,
@@ -37,6 +38,26 @@ function effectiveYearExpense(tx: Transaction, year: number): number {
   return fromCents(cents);
 }
 
+function fixedPlannedForMonth(item: { frequency: string; amount: number; active: boolean; startDate: string; endDate: string; payWeekDay?: number }, year: number, month: number): number {
+  if (item.frequency === "weekly" && typeof item.payWeekDay === "number") {
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const start = parseDateLocal(item.startDate);
+    const end = parseDateLocal(item.endDate);
+    let count = 0;
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      const dt = new Date(year, month, d);
+      if (dt < start || dt > end) continue;
+      if (dt.getDay() === item.payWeekDay) count += 1;
+    }
+    return item.amount * count;
+  }
+  return monthlyAmount(item as Parameters<typeof monthlyAmount>[0]);
+}
+
+function roundCents(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
 export function useAnualData() {
   const {
     fixedItems,
@@ -46,7 +67,6 @@ export function useAnualData() {
     activeYear,
     activeMonth,
     setActive,
-    accounts,
     customCategories = [],
   } = useFinanceData();
 
@@ -59,24 +79,23 @@ export function useAnualData() {
 
         for (const i of fixedItems) {
           if (!isFixedActiveInMonth(i, year, idx)) continue;
+          const expectedTxType =
+            i.type === "income_fixed" ? "income" : i.type === "saving_fixed" ? "saving" : "expense";
           const recordedForFixed = transactions
             .filter((t) => {
-              if (t.fixedId !== i.id) return false;
+              if (t.fixedId !== i.id || t.type !== expectedTxType) return false;
               const d = parseDateLocal(t.date);
               return d.getFullYear() === year && d.getMonth() === idx;
             })
             .reduce((sum, t) => sum + t.amount, 0);
-          const ma = Math.max(0, monthlyAmount(i) - recordedForFixed);
+          const ma = Math.max(0, fixedPlannedForMonth(i, year, idx) - recordedForFixed);
           if (i.type === "income_fixed") income += ma;
           else if (i.type === "saving_fixed") saving += ma;
           else expense += ma;
         }
 
         for (const t of transactions) {
-          const isInternalTransfer =
-            t.type === "transfer" ||
-            (t.transferToAccountId && accounts.some((a) => a.id === t.transferToAccountId));
-          if (isInternalTransfer) continue;
+          if (isInternalTransferTx(t)) continue;
           if (t.type === "expense") {
             expense += fromCents(getEffectiveExpenseCentsForMonth(t, year, idx));
             continue;
@@ -87,64 +106,57 @@ export function useAnualData() {
           else if (t.type === "saving") saving += t.amount;
         }
 
-        for (const dt of debts) {
-          const isYoDebo = isIOweDebt(dt);
-          const dd = parseDateLocal(dt.date);
-          if (dd.getFullYear() === year && dd.getMonth() === idx) {
-            if (!isYoDebo) expense += dt.amount;
-          }
-          for (const p of dt.payments || []) {
-            const pd = parseDateLocal(p.date);
-            if (pd.getFullYear() === year && pd.getMonth() === idx) {
-              if (isYoDebo) {
-                expense += p.amount;
-              } else {
-                income += p.amount;
-              }
-            }
-          }
-        }
-
-        const tasa = income > 0 ? Math.max(0, (saving / income) * 100) : 0;
+        const safeIncome = roundCents(Math.max(0, income));
+        const safeExpense = roundCents(Math.max(0, expense));
+        const safeSaving = roundCents(Math.max(0, saving));
+        const tasa = safeIncome > 0 ? Math.max(0, (safeSaving / safeIncome) * 100) : 0;
         return {
           mes: MONTHS_SHORT[idx],
           idx,
-          Ingresos: Math.round(Math.max(0, income)),
-          Gastos: Math.round(Math.max(0, expense)),
-          Ahorros: Math.round(Math.max(0, saving)),
-          Neto: Math.round(income - expense - saving),
+          Ingresos: safeIncome,
+          Gastos: safeExpense,
+          Ahorros: safeSaving,
+          Neto: roundCents(safeIncome - safeExpense - safeSaving),
           Tasa: Math.round(tasa * 10) / 10,
         };
       });
     },
-    [fixedItems, transactions, debts, accounts]
+    [fixedItems, transactions]
   );
 
   const monthly = useMemo<MonthRow[]>(() => buildMonthly(activeYear), [buildMonthly, activeYear]);
   const monthlyPrev = useMemo<MonthRow[]>(() => buildMonthly(activeYear - 1), [buildMonthly, activeYear]);
 
   const totals = useMemo<AnualTotals>(() => {
-    return monthly.reduce(
+    const sum = monthly.reduce(
       (a, b) => ({
         income: a.income + b.Ingresos,
         expense: a.expense + b.Gastos,
         saving: a.saving + b.Ahorros,
-        net: a.net + b.Neto,
+        net: 0,
       }),
       { income: 0, expense: 0, saving: 0, net: 0 }
     );
+    const income = roundCents(sum.income);
+    const expense = roundCents(sum.expense);
+    const saving = roundCents(sum.saving);
+    return { income, expense, saving, net: roundCents(income - expense - saving) };
   }, [monthly]);
 
   const totalsPrev = useMemo<AnualTotals>(() => {
-    return monthlyPrev.reduce(
+    const sum = monthlyPrev.reduce(
       (a, b) => ({
         income: a.income + b.Ingresos,
         expense: a.expense + b.Gastos,
         saving: a.saving + b.Ahorros,
-        net: a.net + b.Neto,
+        net: 0,
       }),
       { income: 0, expense: 0, saving: 0, net: 0 }
     );
+    const income = roundCents(sum.income);
+    const expense = roundCents(sum.expense);
+    const saving = roundCents(sum.saving);
+    return { income, expense, saving, net: roundCents(income - expense - saving) };
   }, [monthlyPrev]);
 
   const avg = useMemo<AnualTotals>(
@@ -191,7 +203,7 @@ export function useAnualData() {
               return d.getFullYear() === activeYear && d.getMonth() === m;
             })
             .reduce((sum, t) => sum + t.amount, 0);
-          total += Math.max(0, monthlyAmount(i) - recordedForFixed);
+          total += Math.max(0, fixedPlannedForMonth(i, activeYear, m) - recordedForFixed);
         }
         if (total > 0) map[i.category] = (map[i.category] || 0) + total;
       });
@@ -199,30 +211,22 @@ export function useAnualData() {
     transactions
       .filter((t) => t.type === "expense")
       .forEach((t) => {
-        if (
-          t.type === "transfer" ||
-          (t.transferToAccountId && accounts.some((a) => a.id === t.transferToAccountId))
-        )
-          return;
+        if (isInternalTransferTx(t)) return;
         const amount = effectiveYearExpense(t, activeYear);
         if (amount > 0) map[t.category] = (map[t.category] || 0) + amount;
       });
 
     return Object.entries(map)
-      .map(([name, value]) => ({ name, value }))
+      .map(([name, value]) => ({ name, value: roundCents(value) }))
       .sort((a, b) => b.value - a.value);
-  }, [fixedItems, transactions, activeYear, accounts]);
+  }, [fixedItems, transactions, activeYear]);
 
   const topConcepts = useMemo<TopConceptRow[]>(() => {
     const map: Record<string, { amount: number; count: number; sample: Transaction }> = {};
     transactions
       .filter((t) => t.type === "expense")
       .forEach((t) => {
-        if (
-          t.type === "transfer" ||
-          (t.transferToAccountId && accounts.some((a) => a.id === t.transferToAccountId))
-        )
-          return;
+        if (isInternalTransferTx(t)) return;
         const amount = effectiveYearExpense(t, activeYear);
         if (amount <= 0) return;
         const k = t.concept.trim();
@@ -232,23 +236,17 @@ export function useAnualData() {
       });
 
     return Object.entries(map)
-      .map(([name, v]) => ({ name, ...v }))
+      .map(([name, v]) => ({ name, ...v, amount: roundCents(v.amount) }))
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 8);
-  }, [transactions, activeYear, accounts]);
+  }, [transactions, activeYear]);
 
   const byMethod = useMemo<MethodBreakdownRow[]>(() => {
     const map: Record<PaymentMethod, number> = { cash: 0, transfer: 0, card: 0, other: 0 };
     transactions
       .filter((t) => t.type === "expense")
       .forEach((t) => {
-        if (
-          t.paymentMethod &&
-          !(
-            t.type === "transfer" ||
-            (t.transferToAccountId && accounts.some((a) => a.id === t.transferToAccountId))
-          )
-        ) {
+        if (t.paymentMethod && !isInternalTransferTx(t)) {
           map[t.paymentMethod] += effectiveYearExpense(t, activeYear);
         }
       });
@@ -267,7 +265,7 @@ export function useAnualData() {
               return d.getFullYear() === activeYear && d.getMonth() === m;
             })
             .reduce((sum, t) => sum + t.amount, 0);
-          total += Math.max(0, monthlyAmount(i) - recordedForFixed);
+          total += Math.max(0, fixedPlannedForMonth(i, activeYear, m) - recordedForFixed);
         }
         map[i.paymentMethod] += total;
       });
@@ -277,11 +275,11 @@ export function useAnualData() {
         key: k,
         name: PAYMENT_METHOD_LABEL[k],
         iconId: PAYMENT_METHOD_ICON[k],
-        value: Math.round(map[k]),
+        value: roundCents(map[k]),
       }))
       .filter((x) => x.value > 0)
       .sort((a, b) => b.value - a.value);
-  }, [transactions, fixedItems, activeYear, accounts]);
+  }, [transactions, fixedItems, activeYear]);
 
   const goalsThisYear = useMemo(
     () =>
