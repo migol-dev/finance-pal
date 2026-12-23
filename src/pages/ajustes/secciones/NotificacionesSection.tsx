@@ -30,6 +30,7 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { logger } from "@/lib/app-error";
 
 const PRESET_GOAL_DAYS = [0, 1, 3, 7, 14, 30];
 const PRESET_FIXED_DAYS = [0, 1, 2, 3, 5, 7];
@@ -63,7 +64,7 @@ export const NotificacionesSection = memo(function NotificacionesSection({
     setNotificationPrefs({ [key]: value });
     if (key === "enabled" && value === false) {
       cancelAllLocalNotifications().catch((err) => {
-        console.warn("[NotificacionesSection] Cancel all notifications failed:", err instanceof Error ? err.message : "unknown_error");
+        logger.warn("[NotificacionesSection] Cancel all notifications failed", { error: err instanceof Error ? err.message : "unknown_error" });
       });
     }
   };
@@ -77,7 +78,7 @@ export const NotificacionesSection = memo(function NotificacionesSection({
           toast.success("Permiso de notificaciones concedido");
         }
       } catch (e) {
-        console.warn("Permission request failed:", e);
+        logger.warn("Permission request failed", { error: e });
       }
     }
   };

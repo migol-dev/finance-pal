@@ -41,7 +41,9 @@ export function TransactionEditForm({
 }: TransactionEditFormProps) {
   const [type, setType] = useState<TxType>(transaction.type);
   const [concept, setConcept] = useState(transaction.concept);
-  const [amount, setAmount] = useState(String(transaction.amount));
+  const [amount, setAmount] = useState(
+    String(transaction.installments?.totalAmount ?? transaction.amount),
+  );
   const [category, setCategory] = useState(transaction.category);
   const [date, setDate] = useState(transaction.date.slice(0, 10));
   const [accountId, setAccountId] = useState(transaction.accountId ?? "");

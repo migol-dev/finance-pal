@@ -1,7 +1,8 @@
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/lib/supabase";
+import { logger } from "@/lib/app-error";
+import { findVerifiedTotpFactorId } from "@/services/auth.service";
 import { useAuth } from "@/context/AuthContext";
 import { useSystemTheme } from "@/hooks/useSystemTheme";
 import { syncThemeColorMeta } from "@/lib/theme-sync";
@@ -78,21 +79,14 @@ export function LoginV2() {
 
   useEffect(() => {
     if (!session || !mfaRequired) return;
-    supabase.auth.mfa
-      .listFactors()
-      .then(({ data, error }) => {
-        if (error || !data?.all) return;
-        const totp = data.all.find(
-          (f: { id: string; factor_type: string; status: string }) =>
-            f.factor_type === "totp" && f.status === "verified",
-        );
-        if (totp) setMfaFactorId(totp.id);
+    findVerifiedTotpFactorId()
+      .then((totpId) => {
+        if (totpId) setMfaFactorId(totpId);
       })
       .catch((err) => {
-        console.error(
-          "[LoginV2] Failed to list MFA factors:",
-          err instanceof Error ? err.message : "unknown_error",
-        );
+        logger.error("[LoginV2] Failed to list MFA factors", undefined, {
+          error: err instanceof Error ? err.message : "unknown_error",
+        });
       });
   }, [session, mfaRequired]);
 

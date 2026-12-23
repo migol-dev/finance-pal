@@ -47,7 +47,8 @@ export function TransactionCreateForm({
 }: TransactionCreateFormProps) {
   const pad = (n: number) => String(n).padStart(2, "0");
   const today = new Date();
-  const defaultDateStr = `${activeYear}-${pad(activeMonth + 1)}-${pad(Math.min(today.getDate(), 28))}`;
+  const maxDayInMonth = new Date(activeYear, activeMonth + 1, 0).getDate();
+  const defaultDateStr = `${activeYear}-${pad(activeMonth + 1)}-${pad(Math.min(today.getDate(), maxDayInMonth))}`;
 
   const bankAccounts = accounts.filter((a: Account) => a.type !== "cash");
   const initialMethod: PaymentMethod =

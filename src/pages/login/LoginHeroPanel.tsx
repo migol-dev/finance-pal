@@ -12,7 +12,7 @@ const PILLARS: readonly Pillar[] = [
   {
     icon: Shield,
     title: "Privacidad local-first",
-    description: "Tus datos viven en tu navegador y dispositivo, sin rastreadores intrusivos.",
+    description: "Tus datos se cifran en tu dispositivo y usas tu cuenta para respaldar y sincronizar.",
   },
   {
     icon: Database,

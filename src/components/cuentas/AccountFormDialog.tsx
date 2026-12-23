@@ -48,7 +48,7 @@ type ValidationResult =
 function validateCashDenoms(draft: AccountDraft, balance: number): string | null {
   if (draft.type !== "cash" || draft.denoms.length === 0) return null;
   const denomTotal = cashTotalFromDenominations(draft.denoms);
-  if (denomTotal === balance) return null;
+  if (Math.round(denomTotal * 100) === Math.round(balance * 100)) return null;
   return "El total del desglose debe coincidir con el saldo inicial para cuentas en efectivo.";
 }
 
@@ -71,7 +71,7 @@ function buildAccountPayload(
     type: draft.type,
     initialBalance: typePayload.initialBalance,
     currency: draft.currency,
-    denominations: draft.denoms.length > 0 ? draft.denoms : undefined,
+    denominations: draft.type === "cash" && draft.denoms.length > 0 ? draft.denoms : undefined,
     clabe: isBank && digits ? digits : undefined,
     bank: isBank ? draft.bankName.trim() || undefined : undefined,
     holderName: isBank ? draft.holderName.trim() || undefined : undefined,
@@ -83,7 +83,11 @@ function buildAccountPayload(
 function validateDraft(draft: AccountDraft, initial: Account | null): ValidationResult {
   const name = draft.name.trim();
   if (!name) return { ok: false, error: "Nombre requerido" };
-  const bal = parseFloat(draft.initialBalance) || 0;
+  const balRaw = draft.initialBalance.trim() === "" ? 0 : Number(draft.initialBalance);
+  if (!Number.isFinite(balRaw) || Math.abs(balRaw) > 1e12) {
+    return { ok: false, error: "Ingresa un saldo inicial válido." };
+  }
+  const bal = balRaw;
   const digits = draft.clabe.replace(/\s+/g, "");
   const error =
     validateCashDenoms(draft, bal) ??

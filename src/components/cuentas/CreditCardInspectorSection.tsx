@@ -231,7 +231,8 @@ function SettleConfirmDialog({
           <span className="font-semibold font-mono-tabular text-foreground">
             {plan ? fmt(fromCents(plan.remainingCents)) : fmt(0)}
           </span>
-          . Ya no se cobrarán las mensualidades siguientes.
+          . El saldo restante se reflejará en el gasto y presupuesto de este mes.
+          El pago a la tarjeta se registra aparte con “Pagar tarjeta”.
         </span>
       }
       onConfirm={onConfirm}

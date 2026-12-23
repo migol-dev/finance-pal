@@ -58,10 +58,12 @@ const ACTION_CONFIG: Record<
   },
 };
 
+import { sanitizeStringForLog } from "@/lib/log-sanitizer";
 const ENTITY_FILTERS = [
   { id: "all", label: "Todas" },
   { id: "transaction", label: "Movimientos" },
   { id: "fixed", label: "Fijos" },
+  { id: "budget", label: "Presupuestos" },
   { id: "goal", label: "Metas" },
   { id: "debt", label: "Deudas" },
 ] as const;
@@ -85,13 +87,13 @@ function fmtVal(v: unknown): string {
   if (v === undefined || v === null) return "—";
   if (typeof v === "object") {
     try {
-      return JSON.stringify(v).slice(0, 40);
+      return sanitizeStringForLog(JSON.stringify(v)).slice(0, 40);
     } catch {
       return "[Objeto]";
     }
   }
-  if (typeof v === "string" && v.length > 40) return v.slice(0, 40) + "…";
-  return String(v);
+  const str = sanitizeStringForLog(String(v));
+  return str.length > 40 ? str.slice(0, 40) + "…" : str;
 }
 
 function getDayHeader(dateStr: string): string {
@@ -241,7 +243,10 @@ export const HistorialV2 = memo(function HistorialV2() {
                 type="text"
                 placeholder="Buscar por concepto, campo o valor modificado..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setVisibleCount(PAGE_SIZE);
+                }}
                 className="w-full pl-10 pr-10 py-2.5 min-h-[48px] sm:min-h-[44px] rounded-lg bg-surface-subtle border border-border-subtle text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary"
               />
               {search && (
@@ -265,7 +270,10 @@ export const HistorialV2 = memo(function HistorialV2() {
                   key={f.id}
                   type="button"
                   aria-pressed={selectedEntity === f.id}
-                  onClick={() => setSelectedEntity(f.id)}
+                  onClick={() => {
+                    setSelectedEntity(f.id);
+                    setVisibleCount(PAGE_SIZE);
+                  }}
                   className={pillClass(selectedEntity === f.id)}
                 >
                   {f.label}
@@ -282,7 +290,10 @@ export const HistorialV2 = memo(function HistorialV2() {
                   key={f.id}
                   type="button"
                   aria-pressed={selectedAction === f.id}
-                  onClick={() => setSelectedAction(f.id)}
+                  onClick={() => {
+                    setSelectedAction(f.id);
+                    setVisibleCount(PAGE_SIZE);
+                  }}
                   className={pillClass(selectedAction === f.id)}
                 >
                   {f.label}
