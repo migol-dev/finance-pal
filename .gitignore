@@ -73,6 +73,7 @@ __pycache__/
 .env*
 
 # Agent, AI & Workflow files (internal / never publish to public repo)
+PENTEST_CHECKLIST.md
 .agent/
 .agents/
 .agentignore
