@@ -205,6 +205,9 @@ export default defineConfig(({ mode, command }) => {
               }
               return "vendor";
             }
+            if (id.includes("/src/components/ui/") || id.includes("\\src\\components\\ui\\")) {
+              return "ui-primitives";
+            }
           },
         },
       },
