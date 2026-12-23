@@ -438,6 +438,14 @@
       transition-duration: 0.01ms !important;
     }
   }
+
+  /* Contención Elástica de Botones y Fondos (Accesibilidad 80% - 150%) */
+  :where(html.ui-v2 button:not(.btn-fixed-size)),
+  :where(html.ui-v2 [role="button"]:not(.btn-fixed-size)) {
+    min-height: 2.25rem;
+    height: auto;
+    box-sizing: border-box;
+  }
 }
 
 @layer utilities {
@@ -678,14 +686,6 @@
   html.a11y-cb-tritanopia {
     --success: 165 80% 40%;
     --destructive: 340 90% 55%;
-  }
-
-  /* Contención Elástica de Botones y Fondos (Accesibilidad 80% - 150%) */
-  html.ui-v2 button:not(.btn-fixed-size),
-  html.ui-v2 [role="button"]:not(.btn-fixed-size) {
-    min-height: 2.25rem;
-    height: auto;
-    box-sizing: border-box;
   }
 
   /* Micro-Física Táctil Zero-Overhead (GPU Compositor Only) */
