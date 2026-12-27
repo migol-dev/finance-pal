@@ -230,12 +230,12 @@ describe('version-check engine & useAppUpdate store', () => {
     it('en Android nativo elige el mayor semver válido entre build y CapApp.getInfo', async () => {
       mockIsNativePlatform.mockReturnValue(true);
       mockAppGetInfo.mockResolvedValueOnce({
-        version: 'v3.1.0',
-        build: '30100',
+        version: 'v3.1.1',
+        build: '30101',
         id: 'app.financepal.com',
         name: 'Finance Pal',
       });
-      expect(await getInstalledAppVersion()).toBe('3.1.0');
+      expect(await getInstalledAppVersion()).toBe('3.1.1');
 
       mockAppGetInfo.mockResolvedValueOnce({
         version: '1.9.0',
