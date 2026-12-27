@@ -122,4 +122,56 @@ describe("Metas spend & finalize UI flows", () => {
     expect(screen.getByText(/Cubrir con meta cumplida/i)).toBeInTheDocument();
     expect(screen.getByText(/Excedente:/i)).toBeInTheDocument();
   });
+
+  it("shows surplus destination notice when a goal with transferred surplus is reopened (M7)", () => {
+    const destGoalId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const destGoal: Goal = {
+      id: destGoalId,
+      name: "Viaje a Japón",
+      target: 5000,
+      saved: 1500,
+      emoji: "plane",
+      color: "gradient-primary",
+    };
+    const reopenedGoal: Goal = {
+      id: GOAL_ID,
+      name: "Laptop",
+      target: 1000,
+      saved: 1500,
+      emoji: "laptop",
+      color: "gradient-primary",
+      achievedAt: "2026-12-01T12:00:00.000Z",
+      surplusDispositions: [
+        {
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          date: "2026-12-20T12:00:00.000Z",
+          kind: "transfer_to_goal",
+          amountCents: 150000,
+          targetGoalId: destGoalId,
+        },
+      ],
+    };
+
+    render(
+      <MemoryRouter>
+        <GoalInspectorContent
+          goal={reopenedGoal}
+          goals={[reopenedGoal, destGoal]}
+          accounts={accounts}
+          transactions={[]}
+          onClose={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onTogglePin={vi.fn()}
+          onContribute={vi.fn()}
+          onOpenSpend={vi.fn()}
+          onOpenFinalize={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText(/Saldo agotado · cerrar meta/i)).toBeInTheDocument();
+    expect(screen.getByText(/transferido a/i)).toBeInTheDocument();
+    expect(screen.getByText("Viaje a Japón")).toBeInTheDocument();
+  });
 });

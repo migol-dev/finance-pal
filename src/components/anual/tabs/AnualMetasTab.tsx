@@ -7,6 +7,7 @@ interface AnualMetasTabProps {
   goalsThisYear: {
     goal: Goal;
     contribsYear: number;
+    surplusReceivedYear?: number;
     spentYear?: number;
     lifecycle?: GoalLifecycleState;
   }[];
@@ -32,7 +33,7 @@ export function AnualMetasTab({ activeYear, goalsThisYear, onNavigateMetas }: An
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {goalsThisYear.map(({ goal, contribsYear, spentYear = 0, lifecycle }) => {
+          {goalsThisYear.map(({ goal, contribsYear, surplusReceivedYear = 0, spentYear = 0, lifecycle }) => {
             const pct = goal.target > 0 ? Math.min(100, (goal.saved / goal.target) * 100) : 0;
             const badgeLabel =
               lifecycle === "finalized"
@@ -77,6 +78,12 @@ export function AnualMetasTab({ activeYear, goalsThisYear, onNavigateMetas }: An
                     <span>Aportado en {activeYear}:</span>
                     <span className="font-bold text-foreground">{fmt(contribsYear)}</span>
                   </div>
+                  {surplusReceivedYear > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span>Recibido por sobrante:</span>
+                      <span className="font-semibold text-success">{fmt(surplusReceivedYear)}</span>
+                    </div>
+                  )}
                   {spentYear > 0 && (
                     <div className="flex items-center justify-between">
                       <span>Canjeado en tu objetivo:</span>

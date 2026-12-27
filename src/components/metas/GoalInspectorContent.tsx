@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Account, Goal, Transaction, fmt, fmtDate } from "@/lib/finance";
+import { Account, Goal, Transaction, fmt, fmtDate, fromCents } from "@/lib/finance";
 import { resolveIconId } from "@/lib/icon-ids";
 import { normalizeUrl } from "@/pages/metas/types";
 import { IconDisplay } from "@/components/app/IconDisplay";
@@ -28,6 +28,7 @@ import { GoalExpensesList } from "./GoalExpensesList";
 
 interface GoalInspectorContentProps {
   goal: Goal;
+  goals?: Goal[];
   accounts: Account[];
   transactions?: Transaction[];
   onClose: () => void;
@@ -40,8 +41,54 @@ interface GoalInspectorContentProps {
   onReopen?: () => Promise<void>;
 }
 
+function SurplusDispositionNotice({
+  goal,
+  goals,
+  accounts,
+}: {
+  goal: Goal;
+  goals: Goal[];
+  accounts: Account[];
+}) {
+  const dispositions = goal.surplusDispositions ?? [];
+  if (dispositions.length === 0) return null;
+
+  return (
+    <div className="space-y-1">
+      {dispositions.map((d) => {
+        const amountLabel = fmt(fromCents(d.amountCents));
+        if (d.kind === "transfer_to_goal") {
+          const targetName = goals.find((g) => g.id === d.targetGoalId)?.name ?? "otra meta";
+          return (
+            <p
+              key={d.id}
+              className="rounded-lg bg-surface-subtle border border-border-subtle px-2.5 py-2 text-[11px] text-muted-foreground"
+            >
+              Sobrante de{" "}
+              <span className="font-mono-tabular font-semibold text-foreground">{amountLabel}</span>{" "}
+              transferido a <span className="font-semibold text-foreground">{targetName}</span>.
+            </p>
+          );
+        }
+        const accountName = accounts.find((a) => a.id === d.accountId)?.name ?? "tu cuenta disponible";
+        return (
+          <p
+            key={d.id}
+            className="rounded-lg bg-surface-subtle border border-border-subtle px-2.5 py-2 text-[11px] text-muted-foreground"
+          >
+            Sobrante de{" "}
+            <span className="font-mono-tabular font-semibold text-foreground">{amountLabel}</span>{" "}
+            devuelto a <span className="font-semibold text-foreground">{accountName}</span>.
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 export function GoalInspectorContent({
   goal,
+  goals = [],
   accounts,
   transactions = [],
   onClose,
@@ -74,6 +121,14 @@ export function GoalInspectorContent({
     pool.linkedExpenses.length > 0 ? "expenses" : "contributions",
   );
   const [showExtraSaving, setShowExtraSaving] = useState(false);
+  const prevExpenseCountRef = useRef(pool.linkedExpenses.length);
+
+  useEffect(() => {
+    if (pool.linkedExpenses.length > prevExpenseCountRef.current) {
+      setHistoryTab("expenses");
+    }
+    prevExpenseCountRef.current = pool.linkedExpenses.length;
+  }, [pool.linkedExpenses.length]);
 
   useEffect(() => {
     if (!accountId && accounts.length > 0) {
@@ -119,8 +174,10 @@ export function GoalInspectorContent({
 
           <div className="flex items-center gap-1.5 shrink-0">
             <button
+              type="button"
               onClick={onTogglePin}
-              className={`size-8 rounded-lg flex items-center justify-center transition ${
+              aria-label={goal.pinned ? "Desfijar meta" : "Fijar meta al inicio"}
+              className={`size-9 sm:size-8 rounded-lg flex items-center justify-center transition ${
                 goal.pinned
                   ? "bg-primary/10 text-primary"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -129,13 +186,15 @@ export function GoalInspectorContent({
             >
               <Pin className={`size-3.5 ${goal.pinned ? "fill-primary" : ""}`} />
             </button>
-            <Button size="sm" variant="outline" onClick={onEdit} className="h-8 text-xs rounded-lg gap-1 px-2.5">
+            <Button size="sm" variant="outline" onClick={onEdit} className="h-9 sm:h-8 text-xs rounded-lg gap-1 px-2.5">
               <Pencil className="size-3" strokeWidth={1.5} />
               <span>Editar</span>
             </Button>
             <button
+              type="button"
               onClick={onClose}
-              className="size-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition"
+              aria-label="Cerrar panel"
+              className="size-9 sm:size-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition"
               title="Cerrar panel"
             >
               <X className="size-4" />
@@ -212,12 +271,14 @@ export function GoalInspectorContent({
         <div className="space-y-2 py-3 border-y border-border-subtle">
           <p className="text-[11px] uppercase tracking-wider font-bold text-success flex items-center gap-1.5">
             <ShoppingBag className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>Usar ahorro de la meta</span>
+            <span>{availableAmount <= 0.005 ? "Saldo agotado · cerrar meta" : "Usar ahorro de la meta"}</span>
           </p>
+          <SurplusDispositionNotice goal={goal} goals={goals} accounts={accounts} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {onOpenSpend && (
               <Button
                 type="button"
+                variant={availableAmount <= 0.005 ? "outline" : "default"}
                 onClick={onOpenSpend}
                 className="min-h-[48px] sm:min-h-[40px] rounded-lg text-xs font-medium active:scale-[0.98]"
               >
@@ -227,7 +288,7 @@ export function GoalInspectorContent({
             {onOpenFinalize && (
               <Button
                 type="button"
-                variant="outline"
+                variant={availableAmount <= 0.005 ? "default" : "outline"}
                 onClick={onOpenFinalize}
                 className="min-h-[48px] sm:min-h-[40px] rounded-lg text-xs font-medium"
               >
@@ -240,7 +301,7 @@ export function GoalInspectorContent({
 
       {lifecycle === "finalized" && (
         <div className="space-y-2 py-3 border-y border-border-subtle">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
               <CheckCircle2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
               Meta cumplida y finalizada
@@ -251,7 +312,7 @@ export function GoalInspectorContent({
                 variant="outline"
                 size="sm"
                 onClick={() => void onReopen()}
-                className="min-h-[36px] text-xs rounded-lg gap-1"
+                className="min-h-[44px] sm:min-h-[36px] text-xs rounded-lg gap-1"
               >
                 <RotateCcw className="size-3" strokeWidth={1.75} aria-hidden="true" />
                 <span>Reabrir meta</span>
@@ -262,6 +323,7 @@ export function GoalInspectorContent({
             Gastaste <span className="font-mono-tabular font-medium text-foreground">{fmt(spentAmount)}</span> de los{" "}
             <span className="font-mono-tabular font-medium text-foreground">{fmt(goal.saved)}</span> ahorrados.
           </p>
+          <SurplusDispositionNotice goal={goal} goals={goals} accounts={accounts} />
         </div>
       )}
 

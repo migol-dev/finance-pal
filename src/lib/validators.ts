@@ -106,6 +106,7 @@ export const goalSpendMetaSchema = z.object({
   accountReleases: z.array(goalAccountReleaseSchema).max(50),
   countInBudget: z.boolean().optional(),
   linkedCardPaymentTxId: z.string().uuid().optional(),
+  linkedCardPaymentTxIds: z.array(z.string().uuid()).max(50).optional(),
 }).strict();
 
 export const goalContributionSchema = z.object({

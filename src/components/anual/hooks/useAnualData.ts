@@ -298,6 +298,9 @@ export function useAnualData() {
         const contribsYear = (g.contributions ?? [])
           .filter((c) => !c.sourceGoalId && parseDateLocal(c.date).getFullYear() === activeYear)
           .reduce((s, c) => s + c.amount, 0);
+        const surplusReceivedYear = (g.contributions ?? [])
+          .filter((c) => Boolean(c.sourceGoalId) && parseDateLocal(c.date).getFullYear() === activeYear)
+          .reduce((s, c) => s + c.amount, 0);
         const spentCents = transactions
           .filter(
             (t) =>
@@ -309,6 +312,7 @@ export function useAnualData() {
         return {
           goal: g,
           contribsYear,
+          surplusReceivedYear,
           spentYear: fromCents(spentCents),
           lifecycle: getGoalLifecycleState(g),
         };

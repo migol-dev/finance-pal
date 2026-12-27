@@ -28,6 +28,7 @@ export interface SpendFromGoalInput {
     surplusTargetGoalId?: string;
     txId?: string;
     linkedCardPaymentTxId?: string;
+    linkedCardPaymentTxIds?: string[];
     dispositionId?: string;
     targetContributionId?: string;
 }
@@ -50,7 +51,7 @@ export interface GoalSlice {
     updateGoal: (id: string, p: Partial<Goal>) => void;
     removeGoal: (id: string) => void;
     contributeGoal: (id: string, amount: number, date?: string, accountId?: string, txId?: string) => void;
-    spendFromGoal: (input: SpendFromGoalInput) => { txId: string; linkedCardPaymentTxId?: string } | null;
+    spendFromGoal: (input: SpendFromGoalInput) => { txId: string; linkedCardPaymentTxId?: string; linkedCardPaymentTxIds?: string[] } | null;
     finalizeGoal: (input: FinalizeGoalInput) => void;
     reopenGoal: (goalId: string) => void;
 
@@ -204,10 +205,6 @@ export const createGoalSlice: StateCreator<
             !input.installments;
 
         const txId = input.txId ?? generateSecureId();
-        const linkedCardPaymentTxId = isCardPayNow
-            ? (input.linkedCardPaymentTxId ?? generateSecureId())
-            : undefined;
-
         const built = buildGoalSpendMeta({
             goal,
             expenseAmountCents: toCents(input.amount),
@@ -215,8 +212,60 @@ export const createGoalSlice: StateCreator<
             transactions: s.transactions,
             accounts: s.accounts,
             countInBudget: input.countInBudget,
-            linkedCardPaymentTxId,
         });
+
+        const payTransfers: Transaction[] = [];
+        const linkedPayIds: string[] = [];
+        if (isCardPayNow && payingAcc && built.fundedCents > 0) {
+            const byOrigin = new Map<string, number>();
+            let releasedSum = 0;
+            for (const rel of built.goalMeta.accountReleases) {
+                const c = Math.max(0, Math.round(rel.cents));
+                if (!rel.accountId || c <= 0) continue;
+                byOrigin.set(rel.accountId, (byOrigin.get(rel.accountId) ?? 0) + c);
+                releasedSum += c;
+            }
+            const manualRemainder = Math.max(0, built.fundedCents - releasedSum);
+            if (manualRemainder > 0) {
+                const fallbackId = s.accounts.find((a) => a.type === 'bank' || a.type === 'cash')?.id;
+                if (fallbackId) {
+                    byOrigin.set(fallbackId, (byOrigin.get(fallbackId) ?? 0) + manualRemainder);
+                }
+            }
+            let idx = 0;
+            for (const [originId, cents] of byOrigin.entries()) {
+                const payOriginAcc = s.accounts.find((a) => a.id === originId);
+                if (!payOriginAcc || cents <= 0) continue;
+                const payId =
+                    input.linkedCardPaymentTxIds?.[idx] ??
+                    (idx === 0 ? input.linkedCardPaymentTxId : undefined) ??
+                    generateSecureId();
+                idx += 1;
+                const payTx: Transaction = {
+                    id: payId,
+                    type: 'transfer',
+                    category: 'Pago de tarjeta',
+                    concept: `Pago ${payingAcc.name} (${goal.name})`,
+                    amount: fromCents(cents),
+                    date: input.date,
+                    accountId: payOriginAcc.id,
+                    transferToAccountId: payingAcc.id,
+                    paymentMethod: resolveTransferPaymentMethod(payOriginAcc, payingAcc),
+                };
+                validateAndThrow('transaction', payTx);
+                payTransfers.push(payTx);
+                linkedPayIds.push(payId);
+            }
+        }
+
+        const linkedCardPaymentTxId = linkedPayIds[0];
+        if (linkedPayIds.length > 0) {
+            built.goalMeta = {
+                ...built.goalMeta,
+                linkedCardPaymentTxId,
+                linkedCardPaymentTxIds: linkedPayIds,
+            };
+        }
 
         const method = input.paymentMethod ?? resolvePaymentMethodForAccount(payingAcc);
         const expenseTx: Transaction = {
@@ -236,28 +285,7 @@ export const createGoalSlice: StateCreator<
         };
         validateAndThrow('transaction', expenseTx);
 
-        const nextTxs: Transaction[] = [expenseTx, ...s.transactions];
-        if (isCardPayNow && payingAcc && built.fundedCents > 0) {
-            const payOriginId =
-                built.goalMeta.accountReleases[0]?.accountId ??
-                s.accounts.find((a) => a.type === 'bank' || a.type === 'cash')?.id;
-            const payOriginAcc = s.accounts.find((a) => a.id === payOriginId);
-            if (payOriginAcc && linkedCardPaymentTxId) {
-                const payTx: Transaction = {
-                    id: linkedCardPaymentTxId,
-                    type: 'transfer',
-                    category: 'Pago de tarjeta',
-                    concept: `Pago ${payingAcc.name} (${goal.name})`,
-                    amount: fromCents(built.fundedCents),
-                    date: input.date,
-                    accountId: payOriginAcc.id,
-                    transferToAccountId: payingAcc.id,
-                    paymentMethod: resolveTransferPaymentMethod(payOriginAcc, payingAcc),
-                };
-                validateAndThrow('transaction', payTx);
-                nextTxs.unshift(payTx);
-            }
-        }
+        const nextTxs: Transaction[] = [...payTransfers, expenseTx, ...s.transactions];
 
         const nowIso = input.date || new Date().toISOString();
         let nextGoals = s.goals.map((x) =>
@@ -338,7 +366,11 @@ export const createGoalSlice: StateCreator<
             ].slice(0, 500),
         });
 
-        return { txId, linkedCardPaymentTxId };
+        return {
+            txId,
+            ...(linkedCardPaymentTxId ? { linkedCardPaymentTxId } : {}),
+            ...(linkedPayIds.length > 0 ? { linkedCardPaymentTxIds: linkedPayIds } : {}),
+        };
     },
 
     finalizeGoal: (input) => {

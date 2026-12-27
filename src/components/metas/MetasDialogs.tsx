@@ -46,6 +46,7 @@ interface MetasDialogsProps {
   spendFromGoal: (input: SpendFromGoalInput) => Promise<string | null>;
   finalizeGoal: (input: FinalizeGoalInput) => Promise<void>;
   reopenGoal: (goalId: string) => Promise<void>;
+  uploadReceipt?: (input: { transactionId: string; file: File | Blob | string; mimeType: string }) => Promise<unknown>;
   addGoalFolder: (f: Omit<GoalFolder, "id">) => Promise<unknown>;
   updateGoalFolder: (id: string, patch: Partial<GoalFolder>) => Promise<unknown>;
   removeGoalFolder: (id: string) => Promise<unknown>;
@@ -86,6 +87,7 @@ export function MetasDialogs({
   spendFromGoal,
   finalizeGoal,
   reopenGoal,
+  uploadReceipt,
   addGoalFolder,
   updateGoalFolder,
   removeGoalFolder,
@@ -102,7 +104,9 @@ export function MetasDialogs({
           </DrawerHeader>
           {selectedGoal && (
             <GoalInspectorContent
+              key={selectedGoal.id}
               goal={selectedGoal}
+              goals={goals}
               accounts={accounts}
               transactions={transactions}
               onClose={() => setIsMobileDrawerOpen(false)}
@@ -141,6 +145,7 @@ export function MetasDialogs({
         accounts={accounts}
         transactions={transactions}
         onSpend={spendFromGoal}
+        onUploadReceipt={uploadReceipt}
       />
 
       <FinalizeGoalDialog

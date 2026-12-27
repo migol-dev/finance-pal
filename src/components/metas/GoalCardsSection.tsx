@@ -17,6 +17,7 @@ interface GoalCardsSectionProps {
   onOpenNewGoal: () => void;
   onResetFilters: () => void;
   onQuickSpend?: (goal: Goal) => void;
+  onQuickFinalize?: (goal: Goal) => void;
 }
 
 export function GoalCardsSection({
@@ -31,6 +32,7 @@ export function GoalCardsSection({
   onOpenNewGoal,
   onResetFilters,
   onQuickSpend,
+  onQuickFinalize,
 }: GoalCardsSectionProps) {
   return (
     <section
@@ -76,12 +78,22 @@ export function GoalCardsSection({
           } = getGoalProgress(g, transactions, accounts);
           const isSelected = selectedId === g.id;
           const folder = goalFolders.find((f) => f.id === g.folderId);
+          const isDepletedReady = lifecycle === "ready" && availableAmount <= 0.005;
 
           return (
             <div
               key={g.id}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isSelected}
               onClick={() => onSelectGoal(g)}
-              className={`group cursor-pointer rounded-xl border p-4 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-[0.99] ${
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectGoal(g);
+                }
+              }}
+              className={`group cursor-pointer rounded-xl border p-4 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 isSelected
                   ? "border-primary bg-primary/[0.03] ring-1 ring-primary shadow-xs"
                   : "border-border-subtle bg-card hover:border-primary/40 hover:bg-muted/10"
@@ -97,9 +109,14 @@ export function GoalCardsSection({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <h4 className="text-sm font-bold line-clamp-2 break-words text-foreground">{g.name}</h4>
                       {g.pinned && <Pin className="size-3 text-primary fill-primary shrink-0" />}
-                      {lifecycle === "ready" && (
+                      {lifecycle === "ready" && !isDepletedReady && (
                         <span className="text-[10px] font-bold bg-success/15 text-success px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
                           <CheckCircle2 className="size-2.5" aria-hidden="true" /> Lista para usar
+                        </span>
+                      )}
+                      {isDepletedReady && (
+                        <span className="text-[10px] font-bold bg-warning/15 text-warning px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
+                          <CheckCircle2 className="size-2.5" aria-hidden="true" /> Saldo agotado
                         </span>
                       )}
                       {lifecycle === "finalized" && (
@@ -171,21 +188,39 @@ export function GoalCardsSection({
                 </div>
               </div>
 
-              {lifecycle === "ready" && onQuickSpend && (
+              {lifecycle === "ready" && (isDepletedReady ? onQuickFinalize : onQuickSpend) && (
                 <div className="flex items-center justify-end mt-2.5 pt-2 border-t border-border-subtle">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onQuickSpend(g);
-                    }}
-                    className="min-h-[36px] text-xs rounded-lg gap-1.5 border-primary/40 text-primary hover:bg-primary/5"
-                  >
-                    <ShoppingBag className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Usar ahorro</span>
-                  </Button>
+                  {isDepletedReady && onQuickFinalize ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onQuickFinalize(g);
+                      }}
+                      className="min-h-[44px] sm:min-h-[36px] text-xs rounded-lg gap-1.5 border-warning/40 text-warning hover:bg-warning/10"
+                    >
+                      <CheckCircle2 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Finalizar meta</span>
+                    </Button>
+                  ) : (
+                    onQuickSpend && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onQuickSpend(g);
+                        }}
+                        className="min-h-[44px] sm:min-h-[36px] text-xs rounded-lg gap-1.5 border-primary/40 text-primary hover:bg-primary/5"
+                      >
+                        <ShoppingBag className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Usar ahorro</span>
+                      </Button>
+                    )
+                  )}
                 </div>
               )}
 

@@ -103,8 +103,10 @@ export interface GoalSpendMeta {
   accountReleases: GoalAccountRelease[];
   /** false por defecto: la parte cubierta por la meta NO consume presupuestos mensuales en /presupuestos. */
   countInBudget?: boolean;
-  /** Si se pagó con tarjeta de crédito y se eligió abonar de inmediato a la tarjeta, ID del traspaso vinculado. */
+  /** Si se pagó con tarjeta de crédito y se eligió abonar de inmediato a la tarjeta, ID del primer traspaso vinculado (retrocompatibilidad). */
   linkedCardPaymentTxId?: string;
+  /** Si se pagó con tarjeta de crédito y se eligió abonar de inmediato usando fondos de varias cuentas, IDs de todos los traspasos vinculados. */
+  linkedCardPaymentTxIds?: string[];
 }
 
 export interface GoalContribution {

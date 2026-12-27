@@ -306,4 +306,69 @@ describe("goal-redemption accounting engine", () => {
       goal_meta: { goalId: GOAL_A_ID, fundedCents: 10000, accountReleases: [{ accountId: BANK_ID, cents: 10000 }] },
     }).success).toBe(true);
   });
+
+  it("9. (H1 regression) multi-account pay_card_now creates one transfer per origin account without cross-account overdraft", () => {
+    const accounts: Account[] = [
+      { id: BANK_ID, name: "BBVA Nómina", type: "bank", initialBalance: 17500 },
+      { id: CASH_ID, name: "Efectivo Billetera", type: "cash", initialBalance: 2500 },
+      { id: CARD_ID, name: "Tarjeta Nu", type: "credit_card", initialBalance: 0, creditCard: { creditLimit: 20000, cutDay: 15, dueDay: 5 } },
+    ];
+    useFinance.setState({
+      accounts,
+      transactions: [],
+      goals: [
+        {
+          id: GOAL_A_ID,
+          name: "Laptop",
+          target: 6000,
+          saved: 0,
+          emoji: "laptop",
+          color: "gradient-primary",
+          contributions: [],
+        },
+      ],
+      changeLog: [],
+    });
+
+    // Fund $4,000 from BBVA + $2,000 from Efectivo => BBVA 13,500, Efectivo 500
+    useFinance.getState().contributeGoal(GOAL_A_ID, 4000, "2026-12-01T12:00:00.000Z", BANK_ID);
+    useFinance.getState().contributeGoal(GOAL_A_ID, 2000, "2026-12-02T12:00:00.000Z", CASH_ID);
+
+    // Partial debit spend $2,500 from BBVA => remaining pool: $1,500 BBVA + $2,000 Efectivo
+    useFinance.getState().spendFromGoal({
+      goalId: GOAL_A_ID,
+      concept: "Monitor",
+      amount: 2500,
+      category: "Compras",
+      date: "2026-12-10T12:00:00.000Z",
+      accountId: BANK_ID,
+    });
+
+    // Remaining $3,500 paid on credit card with pay_card_now
+    const res = useFinance.getState().spendFromGoal({
+      goalId: GOAL_A_ID,
+      concept: "Dock TDC",
+      amount: 3500,
+      category: "Compras",
+      date: "2026-12-20T12:00:00.000Z",
+      accountId: CARD_ID,
+      creditCardSettlement: "pay_card_now",
+      finalizeAfter: true,
+    });
+
+    expect(res?.linkedCardPaymentTxIds).toHaveLength(2);
+    const state = useFinance.getState();
+    const balances = computeBalances(state.accounts, state.transactions, [], undefined, state.goals);
+    // Exact per-account reconciliation (no $2,000 BBVA -> Efectivo drift!)
+    expect(balances[BANK_ID]).toBe(13500);
+    expect(balances[CASH_ID]).toBe(500);
+    expect(balances[CARD_ID]).toBe(0);
+    const payTransfers = state.transactions.filter((t) => res?.linkedCardPaymentTxIds?.includes(t.id));
+    expect(payTransfers.map((t) => ({ from: t.accountId, to: t.transferToAccountId, amount: t.amount }))).toEqual(
+      expect.arrayContaining([
+        { from: BANK_ID, to: CARD_ID, amount: 1500 },
+        { from: CASH_ID, to: CARD_ID, amount: 2000 },
+      ]),
+    );
+  });
 });

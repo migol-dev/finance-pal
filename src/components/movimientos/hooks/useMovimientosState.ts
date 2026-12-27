@@ -23,6 +23,7 @@ export function useMovimientosState() {
     removeDebtPayment,
     activeYear,
     activeMonth,
+    setActive,
     debts,
     accounts,
     customCategories = [],
@@ -80,6 +81,24 @@ export function useMovimientosState() {
       setParams(params, { replace: true });
     }
 
+    const targetId = params.get("id");
+    if (targetId) {
+      const targetTx = transactions.find((t) => t.id === targetId);
+      if (targetTx) {
+        const d = parseDateLocal(targetTx.date);
+        if (d.getFullYear() !== activeYear || d.getMonth() !== activeMonth) {
+          setActive(d.getFullYear(), d.getMonth());
+        }
+      }
+      setSelectedId(targetId);
+      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+        setIsMobileDrawerOpen(true);
+      }
+      const next = new URLSearchParams(params);
+      next.delete("id");
+      setParams(next, { replace: true });
+    }
+
     const qsync = params.get("sync");
     if (syncFiltersToURL || qsync === "1" || qsync === "true") {
       setQuery(params.get("q") ?? "");
@@ -91,7 +110,7 @@ export function useMovimientosState() {
       setDateTo(params.get("dateTo") ?? "");
       if (qsync === "1" || qsync === "true") setSyncFiltersToURL(true);
     }
-  }, [params, setParams, syncFiltersToURL, setSyncFiltersToURL]);
+  }, [params, setParams, syncFiltersToURL, setSyncFiltersToURL, transactions, activeYear, activeMonth, setActive]);
 
   useEffect(() => {
     if (!syncFiltersToURL) return;

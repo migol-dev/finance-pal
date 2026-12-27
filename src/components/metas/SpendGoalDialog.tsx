@@ -12,6 +12,8 @@ import {
   type InstallmentMeta,
 } from "@/lib/finance";
 import { resolvePaymentMethodForAccount } from "@/lib/payment-method-rules";
+import { isSupabaseEnabled } from "@/lib/supabase";
+import type { PreparedReceipt } from "@/lib/receipt-pipeline";
 import { normalizeUrl } from "@/pages/metas/types";
 import { CategorySelectWithCreate } from "@/components/app/CategorySelectWithCreate";
 import { InstallmentFields } from "@/components/movimientos/InstallmentFields";
@@ -57,6 +59,7 @@ interface SpendGoalDialogProps {
   accounts: Account[];
   transactions: Transaction[];
   onSpend: (input: SpendFromGoalInput) => Promise<string | null>;
+  onUploadReceipt?: (input: { transactionId: string; file: File | Blob | string; mimeType: string }) => Promise<unknown>;
 }
 
 function useIsMobileViewport(): boolean {
@@ -165,6 +168,7 @@ function useSpendGoalFormState(goal: Goal, goals: Goal[], accounts: Account[], t
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [note, setNote] = useState("");
   const [receipt, setReceipt] = useState<string | undefined>(undefined);
+  const [preparedReceipt, setPreparedReceipt] = useState<PreparedReceipt | undefined>(undefined);
   const [countInBudget, setCountInBudget] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   return {
@@ -174,18 +178,18 @@ function useSpendGoalFormState(goal: Goal, goals: Goal[], accounts: Account[], t
     cardSettlement, setCardSettlement, finalizeAfter, setFinalizeAfter,
     surplusAction, setSurplusAction, surplusAccountId, setSurplusAccountId,
     surplusTargetGoalId, setSurplusTargetGoalId, showAdvanced, setShowAdvanced,
-    note, setNote, receipt, setReceipt, countInBudget, setCountInBudget, isSaving, setIsSaving,
+    note, setNote, receipt, setReceipt, preparedReceipt, setPreparedReceipt, countInBudget, setCountInBudget, isSaving, setIsSaving,
   };
 }
 
 function AmountHeader({ availableAmount, onSet }: { availableAmount: number; onSet: (v: string) => void }) {
   return (
     <div className="flex items-center justify-between">
-      <Label className="text-xs">Monto ($)</Label>
+      <Label htmlFor="spend-amount" className="text-xs">Monto ($)</Label>
       {availableAmount > 0 && (
         <div className="flex items-center gap-1.5">
-          <button type="button" onClick={() => onSet(String(Math.round(availableAmount * 50) / 100))} className="px-2 py-0.5 rounded bg-surface-subtle border border-border-subtle text-[10px] font-mono-tabular font-medium hover:bg-muted">50%</button>
-          <button type="button" onClick={() => onSet(String(availableAmount))} className="px-2 py-0.5 rounded bg-surface-subtle border border-border-subtle text-[10px] font-mono-tabular font-medium hover:bg-muted">Todo</button>
+          <button type="button" onClick={() => onSet(String(Math.round(availableAmount * 50) / 100))} className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[36px] px-2 rounded bg-surface-subtle border border-border-subtle text-[10px] font-mono-tabular font-medium hover:bg-muted">50%</button>
+          <button type="button" onClick={() => onSet(String(availableAmount))} className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[36px] px-2 rounded bg-surface-subtle border border-border-subtle text-[10px] font-mono-tabular font-medium hover:bg-muted">Todo</button>
         </div>
       )}
     </div>
@@ -208,9 +212,29 @@ function AvailableHeader({ availableAmount, purchaseUrl }: { availableAmount: nu
   );
 }
 
+function SpendGoalFooter({ isSaving, onClose }: { isSaving: boolean; onClose: () => void }) {
+  return (
+    <div className="flex justify-end gap-2 pt-3 border-t border-border-subtle shrink-0">
+      <Button type="button" variant="outline" onClick={onClose} className="min-h-[48px] sm:min-h-[40px] text-xs rounded-lg">Cancelar</Button>
+      <Button type="submit" form="spend-goal-form" disabled={isSaving} className="min-h-[48px] sm:min-h-[40px] text-xs rounded-lg font-medium active:scale-[0.98]">{isSaving ? "Registrando..." : "Registrar gasto"}</Button>
+    </div>
+  );
+}
+
+function syncSpendReceipt(
+  txId: string | null,
+  prepared: PreparedReceipt | undefined,
+  upload?: SpendGoalDialogProps["onUploadReceipt"],
+): void {
+  if (!txId || !prepared || !upload || !isSupabaseEnabled) return;
+  void upload({ transactionId: txId, file: prepared.blob, mimeType: prepared.mimeType }).catch(() => {
+    // Mantiene respaldo local comprimido en la transacción si falla la subida
+  });
+}
+
 function SpendGoalForm({
-  goal, goals, accounts, transactions, onSpend, onClose,
-}: Omit<SpendGoalDialogProps, "open" | "onOpenChange"> & { goal: Goal; onClose: () => void }) {
+  goal, goals, accounts, transactions, onSpend, onUploadReceipt, onClose, onSavingChange,
+}: Omit<SpendGoalDialogProps, "open" | "onOpenChange"> & { goal: Goal; onClose: () => void; onSavingChange: (v: boolean) => void }) {
   const s = useSpendGoalFormState(goal, goals, accounts, transactions);
   const selectedAccount = accounts.find((a) => a.id === s.accountId);
   const isCard = selectedAccount?.type === "credit_card";
@@ -223,30 +247,34 @@ function SpendGoalForm({
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) return void toast.error("Ingresa un monto válido mayor a 0");
     if (!s.concept.trim()) return void toast.error("Ingresa el concepto del gasto");
     s.setIsSaving(true);
+    onSavingChange(true);
     try {
-      await onSpend(buildSpendPayload({ ...s, goalId: goal.id, parsedAmount, selectedAccount, surplusAccountId: s.surplusAccountId || s.liquidAccounts[0]?.id || "", surplusTargetGoalId: s.surplusTargetGoalId || s.activeGoals[0]?.id || "" }));
+      const txId = await onSpend(buildSpendPayload({ ...s, goalId: goal.id, parsedAmount, selectedAccount, surplusAccountId: s.surplusAccountId || s.liquidAccounts[0]?.id || "", surplusTargetGoalId: s.surplusTargetGoalId || s.activeGoals[0]?.id || "" }));
+      syncSpendReceipt(txId, s.preparedReceipt, onUploadReceipt);
       toast.success(`Gasto de ${fmt(parsedAmount)} registrado desde "${goal.name}"`);
       onClose();
-    } catch { toast.error("No se pudo registrar el gasto de la meta"); } finally { s.setIsSaving(false); }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo registrar el gasto de la meta");
+    } finally { s.setIsSaving(false); onSavingChange(false); }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+    <form id="spend-goal-form" onSubmit={handleSubmit} className="space-y-3.5 text-xs pb-1">
       <AvailableHeader availableAmount={s.availableAmount} purchaseUrl={normalizeUrl(goal.purchaseUrl)} />
-      <div><Label className="text-xs">Concepto</Label><Input value={s.concept} onChange={(e) => s.setConcept(e.target.value)} placeholder="Ej. Vuelos, Laptop, Hotel" className="h-10 text-xs rounded-lg mt-1" /></div>
+      <div><Label htmlFor="spend-concept" className="text-xs">Concepto</Label><Input id="spend-concept" value={s.concept} onChange={(e) => s.setConcept(e.target.value)} placeholder="Ej. Vuelos, Laptop, Hotel" className="h-10 text-xs rounded-lg mt-1" /></div>
       <div className="space-y-1.5">
         <AmountHeader availableAmount={s.availableAmount} onSet={s.setAmount} />
-        <Input type="number" step="0.01" inputMode="decimal" value={s.amount} onChange={(e) => s.setAmount(e.target.value)} placeholder="0.00" className="h-11 text-base font-bold font-mono-tabular rounded-lg" />
+        <Input id="spend-amount" type="number" step="0.01" inputMode="decimal" value={s.amount} onChange={(e) => s.setAmount(e.target.value)} placeholder="0.00" className="h-11 text-base font-bold font-mono-tabular rounded-lg" />
         <CoverageStatus parsedAmount={parsedAmount} availableAmount={s.availableAmount} />
       </div>
       <div className="grid grid-cols-2 gap-2.5">
-        <div><Label className="text-xs">Categoría</Label><div className="mt-1"><CategorySelectWithCreate value={s.category} onChange={s.setCategory} triggerClassName="h-10 text-xs rounded-lg" /></div></div>
-        <div><Label className="text-xs">Fecha</Label><Input type="date" value={s.date} onChange={(e) => s.setDate(e.target.value)} className="h-10 text-xs rounded-lg mt-1" /></div>
+        <div><Label htmlFor="spend-category" className="text-xs">Categoría</Label><div className="mt-1"><CategorySelectWithCreate value={s.category} onChange={s.setCategory} triggerClassName="h-10 text-xs rounded-lg" /></div></div>
+        <div><Label htmlFor="spend-date" className="text-xs">Fecha</Label><Input id="spend-date" type="date" value={s.date} onChange={(e) => s.setDate(e.target.value)} className="h-10 text-xs rounded-lg mt-1" /></div>
       </div>
       <div>
-        <Label className="text-xs">Cuenta con la que pagaste</Label>
+        <Label htmlFor="spend-account" className="text-xs">Cuenta con la que pagaste</Label>
         <Select value={s.accountId} onValueChange={(v) => { s.setAccountId(v); s.setInstallmentMonths(1); s.setAlreadyPaidCount(0); }}>
-          <SelectTrigger className="h-10 text-xs rounded-lg mt-1"><SelectValue placeholder="Selecciona una cuenta" /></SelectTrigger>
+          <SelectTrigger id="spend-account" className="h-10 text-xs rounded-lg mt-1"><SelectValue placeholder="Selecciona una cuenta" /></SelectTrigger>
           <SelectContent>{accounts.map((a) => <SelectItem key={a.id} value={a.id} className="text-xs">{a.name}</SelectItem>)}</SelectContent>
         </Select>
       </div>
@@ -256,33 +284,32 @@ function SpendGoalForm({
           {fundedPreview > 0 && <CreditSettlementSection fundedAmount={fundedPreview} settlement={s.cardSettlement} onChange={s.setCardSettlement} hasInstallments={s.installmentMonths > 1} />}
         </>
       )}
-      {parsedAmount > 0 && parsedAmount <= s.availableAmount && (
+      {parsedAmount > 0 && (
         <FinalizeAfterSection finalizeAfter={s.finalizeAfter} onToggleFinalize={s.setFinalizeAfter} surplusAction={s.surplusAction} onSurplusAction={s.setSurplusAction} surplusAccountId={s.surplusAccountId || s.liquidAccounts[0]?.id || ""} onSurplusAccount={s.setSurplusAccountId} surplusTargetGoalId={s.surplusTargetGoalId || s.activeGoals[0]?.id || ""} onSurplusTargetGoal={s.setSurplusTargetGoalId} liquidAccounts={s.liquidAccounts} activeGoals={s.activeGoals} remaining={remaining} />
       )}
-      <AdvancedSpendOptions open={s.showAdvanced} onToggle={() => s.setShowAdvanced((v) => !v)} note={s.note} onNote={s.setNote} receipt={s.receipt} onReceipt={s.setReceipt} countInBudget={s.countInBudget} onCountInBudget={s.setCountInBudget} />
-      <div className="flex justify-end gap-2 pt-2 border-t border-border-subtle">
-        <Button type="button" variant="outline" onClick={onClose} className="min-h-[48px] sm:min-h-[40px] text-xs rounded-lg">Cancelar</Button>
-        <Button type="submit" disabled={s.isSaving} className="min-h-[48px] sm:min-h-[40px] text-xs rounded-lg font-medium active:scale-[0.98]">{s.isSaving ? "Registrando..." : "Registrar gasto"}</Button>
-      </div>
+      <AdvancedSpendOptions open={s.showAdvanced} onToggle={() => s.setShowAdvanced((v) => !v)} note={s.note} onNote={s.setNote} receipt={s.receipt} onReceipt={(v, p) => { s.setReceipt(v); s.setPreparedReceipt(p); }} countInBudget={s.countInBudget} onCountInBudget={s.setCountInBudget} />
     </form>
   );
 }
 
 export function SpendGoalDialog(props: SpendGoalDialogProps) {
   const isMobile = useIsMobileViewport();
+  const [isSaving, setIsSaving] = useState(false);
   if (!props.goal) return null;
+  const close = () => props.onOpenChange(false);
 
   if (isMobile) {
     return (
       <Drawer open={props.open} onOpenChange={props.onOpenChange}>
-        <DrawerContent className="max-h-[92dvh] px-4 pb-6 flex flex-col">
+        <DrawerContent className="max-h-[92dvh] px-4 pb-5 flex flex-col">
           <DrawerHeader className="text-left px-0 pt-3 pb-2 shrink-0">
             <DrawerTitle className="font-semibold text-base">Registrar gasto de meta</DrawerTitle>
             <DrawerDescription className="text-xs text-muted-foreground">{props.goal.name}</DrawerDescription>
           </DrawerHeader>
           <div className="overflow-y-auto pr-0.5 flex-1">
-            <SpendGoalForm {...props} goal={props.goal} onClose={() => props.onOpenChange(false)} />
+            <SpendGoalForm {...props} goal={props.goal} onClose={close} onSavingChange={setIsSaving} />
           </div>
+          <SpendGoalFooter isSaving={isSaving} onClose={close} />
         </DrawerContent>
       </Drawer>
     );
@@ -290,12 +317,15 @@ export function SpendGoalDialog(props: SpendGoalDialogProps) {
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="rounded-xl max-w-lg max-h-[90dvh] overflow-y-auto p-5">
-        <DialogHeader>
+      <DialogContent className="rounded-xl max-w-lg max-h-[90dvh] flex flex-col overflow-hidden p-5">
+        <DialogHeader className="shrink-0">
           <DialogTitle className="font-semibold text-lg">Registrar gasto de meta</DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">{props.goal.name}</DialogDescription>
         </DialogHeader>
-        <SpendGoalForm {...props} goal={props.goal} onClose={() => props.onOpenChange(false)} />
+        <div className="overflow-y-auto pr-1 flex-1 min-h-0">
+          <SpendGoalForm {...props} goal={props.goal} onClose={close} onSavingChange={setIsSaving} />
+        </div>
+        <SpendGoalFooter isSaving={isSaving} onClose={close} />
       </DialogContent>
     </Dialog>
   );

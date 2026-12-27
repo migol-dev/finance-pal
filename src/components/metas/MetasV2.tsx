@@ -176,13 +176,13 @@ function MetasControls({
             <span>{showFolderTree ? "Ocultar carpetas" : "Ver carpetas"}</span>
           </Button>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1 rounded-xl bg-muted/40 border border-border-subtle">
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-xl bg-muted/40 border border-border-subtle max-w-full">
             {STATUS_TABS.map((tab) => (
               <button
                 key={tab.k}
                 type="button"
                 onClick={() => onStatusFilterChange(tab.k)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 min-h-[44px] sm:min-h-[36px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                   statusFilter === tab.k
                     ? "bg-card text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -331,6 +331,7 @@ export function MetasV2() {
     spendFromGoal,
     finalizeGoal,
     reopenGoal,
+    uploadReceipt,
     accounts,
     addGoalFolder,
     updateGoalFolder,
@@ -508,6 +509,7 @@ export function MetasV2() {
             onSelectGoal={handleSelectGoal}
             onOpenNewGoal={openNewGoal}
             onQuickSpend={(g) => setSpendGoal(g)}
+            onQuickFinalize={(g) => setFinalizeGoalTarget(g)}
             onResetFilters={() => {
               setSelectedFolderId(null);
               setStatusFilter("all");
@@ -521,7 +523,9 @@ export function MetasV2() {
           >
             {selectedGoal ? (
               <GoalInspectorContent
+                key={selectedGoal.id}
                 goal={selectedGoal}
+                goals={goals}
                 accounts={accounts}
                 transactions={transactions}
                 onClose={() => setSelectedId(null)}
@@ -589,6 +593,7 @@ export function MetasV2() {
         spendFromGoal={spendFromGoal}
         finalizeGoal={finalizeGoal}
         reopenGoal={reopenGoal}
+        uploadReceipt={uploadReceipt}
         addGoalFolder={addGoalFolder}
         updateGoalFolder={updateGoalFolder}
         removeGoalFolder={removeGoalFolder}

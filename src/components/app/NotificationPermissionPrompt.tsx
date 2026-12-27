@@ -113,48 +113,47 @@ export function NotificationPermissionPrompt() {
     <div
       role="region"
       aria-label="Solicitud de permisos de notificación"
-      className="fixed bottom-20 lg:bottom-6 right-4 left-4 sm:left-auto sm:w-[400px] z-40 rounded-xl bg-card/95 backdrop-blur-md border border-primary/25 shadow-pop p-4 sm:p-5 animate-in fade-in slide-in-from-bottom-4 duration-300"
+      className="fixed bottom-[84px] lg:bottom-6 right-4 left-4 sm:left-auto sm:w-[400px] z-40 rounded-xl bg-card/95 backdrop-blur-md border border-primary/25 shadow-pop p-3.5 sm:p-5 animate-in fade-in slide-in-from-bottom-4 duration-300 overflow-hidden"
     >
       <button
         type="button"
         onClick={handleDismiss}
         aria-label="Posponer aviso de notificaciones"
-        className="absolute top-3.5 right-3.5 size-8 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center transition"
+        className="absolute top-3 right-3 size-9 sm:size-8 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center transition"
       >
         <X className="size-4" />
       </button>
 
-      <div className="flex items-start gap-3.5 pr-6">
-        <div className="size-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0 shadow-sm">
-          <BellRing className="size-5.5" />
+      <div className="flex items-start gap-3 pr-8">
+        <div className="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          <BellRing className="size-5" />
         </div>
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-1.5">
-            <h3 className="font-extrabold text-sm text-foreground">
+            <h3 className="font-bold text-sm text-foreground">
               Activa tus alertas inteligentes
             </h3>
             <Sparkles className="size-3.5 text-primary shrink-0" />
           </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Recibe avisos automáticos antes de tus <strong>gastos o ingresos fijos</strong>, cuando
-            se acerque la fecha límite de una <strong>meta</strong> o si vas{" "}
-            <strong>atrasado según tu plan</strong>.
+          <p className="text-xs text-muted-foreground leading-snug sm:leading-relaxed">
+            Avisos antes de tus <strong>gastos fijos</strong>, fechas límite de{" "}
+            <strong>metas</strong> o desviaciones de tu plan.
           </p>
         </div>
       </div>
 
-      <div className="mt-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-3 border-t border-border/60">
-        <span className="text-[11px] text-muted-foreground flex items-center gap-1 shrink-0">
-          <ShieldCheck className="size-3.5 text-emerald-500 shrink-0" />
+      <div className="mt-3 flex flex-col gap-2.5 pt-3 border-t border-border/60">
+        <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+          <ShieldCheck className="size-3.5 text-success shrink-0" />
           100% personalizable en Ajustes
         </span>
-        <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
+        <div className="flex items-center justify-end gap-2 w-full">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={handleDismiss}
-            className="h-9 rounded-md text-xs font-semibold text-muted-foreground flex-1 sm:flex-initial"
+            className="min-h-[44px] sm:min-h-[36px] rounded-md text-xs font-semibold text-muted-foreground flex-1 sm:flex-initial"
           >
             Ahora no
           </Button>
@@ -163,7 +162,7 @@ export function NotificationPermissionPrompt() {
             size="sm"
             disabled={submitting}
             onClick={handleGrantPermission}
-            className="h-9 rounded-md text-xs font-bold px-3.5 shadow-sm flex-1 sm:flex-initial whitespace-nowrap"
+            className="min-h-[44px] sm:min-h-[36px] rounded-md text-xs font-bold px-4 shadow-sm flex-1 sm:flex-initial whitespace-nowrap"
           >
             {submitting ? "Solicitando..." : "Activar avisos"}
           </Button>

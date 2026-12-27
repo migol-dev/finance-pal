@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { FixedItem, Goal, MONTHS, fmt, iconFor } from "@/lib/finance";
-import { motion } from "@/lib/framer";
 import { IconDisplay } from "@/components/app/IconDisplay";
 import { Bell, Building2, CheckCircle2, CreditCard, Wallet } from "lucide-react";
 import type { DashboardUpcomingCreditDue } from "./hooks/useDashboardMetrics";
@@ -47,11 +46,9 @@ function GoalCard({
         <span className="text-muted-foreground">de {mask(fmt(mainGoal.target))}</span>
       </div>
       <div className="h-2 rounded-full bg-muted overflow-hidden">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${goalProgress}%` }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
-          className="h-full bg-primary rounded-full"
+        <div
+          style={{ width: `${goalProgress}%` }}
+          className={`h-full bg-primary rounded-full ${BAR_TRANSITION}`}
         />
       </div>
       <div className="flex items-center justify-between text-xs text-muted-foreground">

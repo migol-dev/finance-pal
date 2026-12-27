@@ -46,6 +46,7 @@ export interface BuildGoalSpendMetaInput {
   accounts: Account[];
   countInBudget?: boolean;
   linkedCardPaymentTxId?: string;
+  linkedCardPaymentTxIds?: string[];
   excludeTxId?: string;
 }
 
@@ -297,13 +298,15 @@ export function buildGoalSpendMeta(input: BuildGoalSpendMetaInput): BuildGoalSpe
   const excessCents = Math.max(0, safeExpenseCents - fundedCents);
   const allocation = allocateAccountReleases(pool, fundedCents, input.payingAccountId);
 
+  const firstLinkedPayId = input.linkedCardPaymentTxIds?.[0] ?? input.linkedCardPaymentTxId;
   const goalMeta: GoalSpendMeta = {
     goalId: input.goal.id,
     fundedCents,
     accountReleases: allocation.accountReleases,
     ...(input.countInBudget === true ? { countInBudget: true } : {}),
-    ...(input.linkedCardPaymentTxId
-      ? { linkedCardPaymentTxId: input.linkedCardPaymentTxId }
+    ...(firstLinkedPayId ? { linkedCardPaymentTxId: firstLinkedPayId } : {}),
+    ...(input.linkedCardPaymentTxIds?.length
+      ? { linkedCardPaymentTxIds: input.linkedCardPaymentTxIds }
       : {}),
   };
 

@@ -230,6 +230,11 @@ export function sanitizeGoalSpendMeta(raw: unknown): GoalSpendMeta | undefined {
         linkedCardPaymentTxId: isStr(raw.linkedCardPaymentTxId) && isValidUUID(raw.linkedCardPaymentTxId)
             ? raw.linkedCardPaymentTxId
             : undefined,
+        linkedCardPaymentTxIds: Array.isArray(raw.linkedCardPaymentTxIds)
+            ? raw.linkedCardPaymentTxIds
+                .filter((id): id is string => isStr(id) && isValidUUID(id))
+                .slice(0, 50)
+            : undefined,
     };
 }
 

@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { Account, Goal, fmt } from "@/lib/finance";
-import { prepareReceiptImage } from "@/lib/receipt-pipeline";
+import { prepareReceiptImage, type PreparedReceipt } from "@/lib/receipt-pipeline";
 import { ReceiptPreview } from "@/components/app/ReceiptPreview";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -158,27 +158,36 @@ export function FinalizeAfterSection(props: {
   );
 }
 
-function ReceiptUploadField({ receipt, onReceipt }: { receipt: string | undefined; onReceipt: (v: string | undefined) => void }) {
+function ReceiptUploadField({
+  receipt,
+  onReceipt,
+}: {
+  receipt: string | undefined;
+  onReceipt: (v: string | undefined, prepared?: PreparedReceipt) => void;
+}) {
   const handleChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     try {
       const prepared = await prepareReceiptImage(file);
-      onReceipt(prepared.dataUrl);
+      onReceipt(prepared.dataUrl, prepared);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo procesar el comprobante");
     }
   };
   return (
     <div>
-      <Label className="text-[11px]">Comprobante (opcional)</Label>
-      <label className="flex items-center justify-center gap-2 h-9 px-3 rounded-lg border border-dashed border-border-subtle bg-surface-subtle hover:bg-muted/50 text-xs text-muted-foreground cursor-pointer mt-1">
+      <Label htmlFor="spend-receipt" className="text-[11px]">Comprobante (opcional)</Label>
+      <label
+        htmlFor="spend-receipt"
+        className="flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-dashed border-border-subtle bg-surface-subtle hover:bg-muted/50 text-xs text-muted-foreground cursor-pointer mt-1"
+      >
         <Upload className="size-3.5 text-primary shrink-0" strokeWidth={1.75} aria-hidden="true" />
         <span>{receipt ? "Cambiar comprobante" : "Subir foto o recibo"}</span>
-        <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={handleChange} />
+        <input id="spend-receipt" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={handleChange} />
       </label>
-      {receipt && <ReceiptPreview receipt={receipt} compact className="mt-2" onRemove={() => onReceipt(undefined)} />}
+      {receipt && <ReceiptPreview receipt={receipt} compact className="mt-2" onRemove={() => onReceipt(undefined, undefined)} />}
     </div>
   );
 }
@@ -198,24 +207,24 @@ export function AdvancedSpendOptions({
   note: string;
   onNote: (v: string) => void;
   receipt: string | undefined;
-  onReceipt: (v: string | undefined) => void;
+  onReceipt: (v: string | undefined, prepared?: PreparedReceipt) => void;
   countInBudget: boolean;
   onCountInBudget: (v: boolean) => void;
 }) {
   return (
     <div className="pt-2 border-t border-border-subtle space-y-2.5">
-      <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-[40px] w-full items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground">
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-[44px] sm:min-h-[40px] w-full items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground">
         <span>Más opciones (recibo, nota, presupuesto)</span>
         <ChevronDown className={`size-4 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} strokeWidth={1.75} aria-hidden="true" />
       </button>
       {open && (
         <div className="space-y-3 pb-1">
           <div>
-            <Label className="text-[11px]">Nota (opcional)</Label>
-            <Input value={note} onChange={(e) => onNote(e.target.value)} placeholder="Ej. Tienda, garantía o referencia" className="h-9 text-xs rounded-lg mt-1" />
+            <Label htmlFor="spend-note" className="text-[11px]">Nota (opcional)</Label>
+            <Input id="spend-note" value={note} onChange={(e) => onNote(e.target.value)} placeholder="Ej. Tienda, garantía o referencia" className="h-10 sm:h-9 text-xs rounded-lg mt-1" />
           </div>
           <ReceiptUploadField receipt={receipt} onReceipt={onReceipt} />
-          <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer min-h-[36px]">
+          <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer min-h-[44px] sm:min-h-[36px]">
             <input type="checkbox" checked={countInBudget} onChange={(e) => onCountInBudget(e.target.checked)} className="rounded border-border-subtle" />
             <span>Contar también en mi presupuesto mensual</span>
           </label>

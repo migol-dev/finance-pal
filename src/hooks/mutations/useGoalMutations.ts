@@ -214,9 +214,15 @@ export function useGoalMutations(): GoalMutations {
       const ids = resolveSpendIds(input);
       const state = useFinance.getState();
       const tx = state.transactions.find((t) => t.id === ids.txId);
-      const linkedPayTx = tx?.goalMeta?.linkedCardPaymentTxId
-        ? state.transactions.find((t) => t.id === tx.goalMeta?.linkedCardPaymentTxId)
-        : undefined;
+      const linkedPayIds =
+        tx?.goalMeta?.linkedCardPaymentTxIds?.length
+          ? tx.goalMeta.linkedCardPaymentTxIds
+          : tx?.goalMeta?.linkedCardPaymentTxId
+            ? [tx.goalMeta.linkedCardPaymentTxId]
+            : [];
+      const linkedPayTxs = linkedPayIds
+        .map((id) => state.transactions.find((t) => t.id === id))
+        .filter((t): t is NonNullable<typeof t> => Boolean(t));
       const updatedGoal = state.goals.find((g) => g.id === input.goalId);
       const targetGoal = input.surplusTargetGoalId
         ? state.goals.find((g) => g.id === input.surplusTargetGoalId)
@@ -224,44 +230,81 @@ export function useGoalMutations(): GoalMutations {
 
       if (!tx) return null;
 
-      if (!isSupabaseEnabled || isOffline()) {
+      const enqueuePending = (ops: Array<{ table: 'transactions' | 'goals'; action: 'INSERT' | 'UPDATE'; recordId: string; payload: unknown }>) => {
         const sync = useSyncStore.getState();
-        sync.addMutation({ table: 'transactions', action: 'INSERT', recordId: tx.id, payload: tx });
-        if (linkedPayTx) {
-          sync.addMutation({ table: 'transactions', action: 'INSERT', recordId: linkedPayTx.id, payload: linkedPayTx });
-        }
-        if (updatedGoal) {
-          sync.addMutation({
-            table: 'goals', action: 'UPDATE', recordId: updatedGoal.id,
-            payload: { achievedAt: updatedGoal.achievedAt, finalizedAt: updatedGoal.finalizedAt, surplusDispositions: updatedGoal.surplusDispositions },
-          });
-        }
-        if (targetGoal && input.finalizeAfter && input.surplusAction === 'transfer_to_goal') {
-          sync.addMutation({
-            table: 'goals', action: 'UPDATE', recordId: targetGoal.id,
-            payload: { saved: targetGoal.saved, achievedAt: targetGoal.achievedAt, contributions: targetGoal.contributions },
-          });
-        }
+        for (const op of ops) sync.addMutation(op);
+      };
+
+      const ops: Array<{ table: 'transactions' | 'goals'; action: 'INSERT' | 'UPDATE'; recordId: string; payload: unknown }> = [
+        { table: 'transactions', action: 'INSERT', recordId: tx.id, payload: tx },
+        ...linkedPayTxs.map((payTx) => ({
+          table: 'transactions' as const,
+          action: 'INSERT' as const,
+          recordId: payTx.id,
+          payload: payTx,
+        })),
+      ];
+      if (updatedGoal) {
+        ops.push({
+          table: 'goals',
+          action: 'UPDATE',
+          recordId: updatedGoal.id,
+          payload: {
+            achievedAt: updatedGoal.achievedAt,
+            finalizedAt: updatedGoal.finalizedAt,
+            surplusDispositions: updatedGoal.surplusDispositions,
+          },
+        });
+      }
+      if (targetGoal && input.finalizeAfter && input.surplusAction === 'transfer_to_goal') {
+        ops.push({
+          table: 'goals',
+          action: 'UPDATE',
+          recordId: targetGoal.id,
+          payload: {
+            saved: targetGoal.saved,
+            achievedAt: targetGoal.achievedAt,
+            contributions: targetGoal.contributions,
+          },
+        });
+      }
+
+      if (!isSupabaseEnabled || isOffline()) {
+        enqueuePending(ops);
         return tx.id;
       }
 
       const { data } = await supabase.auth.getUser();
       if (!data.user) throw new Error('No user');
-      await insertTransaction(data.user.id, tx);
-      if (linkedPayTx) await insertTransaction(data.user.id, linkedPayTx);
-      if (updatedGoal) {
-        await updateGoal(data.user.id, updatedGoal.id, {
-          achievedAt: updatedGoal.achievedAt,
-          finalizedAt: updatedGoal.finalizedAt,
-          surplusDispositions: updatedGoal.surplusDispositions,
-        });
-      }
-      if (targetGoal && input.finalizeAfter && input.surplusAction === 'transfer_to_goal') {
-        await updateGoal(data.user.id, targetGoal.id, {
-          saved: targetGoal.saved,
-          achievedAt: targetGoal.achievedAt,
-          contributions: targetGoal.contributions,
-        });
+
+      let completed = 0;
+      try {
+        await insertTransaction(data.user.id, tx);
+        completed += 1;
+        for (const payTx of linkedPayTxs) {
+          await insertTransaction(data.user.id, payTx);
+          completed += 1;
+        }
+        if (updatedGoal) {
+          await updateGoal(data.user.id, updatedGoal.id, {
+            achievedAt: updatedGoal.achievedAt,
+            finalizedAt: updatedGoal.finalizedAt,
+            surplusDispositions: updatedGoal.surplusDispositions,
+          });
+          completed += 1;
+        }
+        if (targetGoal && input.finalizeAfter && input.surplusAction === 'transfer_to_goal') {
+          await updateGoal(data.user.id, targetGoal.id, {
+            saved: targetGoal.saved,
+            achievedAt: targetGoal.achievedAt,
+            contributions: targetGoal.contributions,
+          });
+          completed += 1;
+        }
+      } catch (err) {
+        // Encola operaciones restantes para garantizar eventual consistencia si falla a mitad de camino
+        enqueuePending(ops.slice(completed));
+        throw err;
       }
       return tx.id;
     },
@@ -305,17 +348,36 @@ export function useGoalMutations(): GoalMutations {
 
       const { data } = await supabase.auth.getUser();
       if (!data.user) throw new Error('No user');
-      await updateGoal(data.user.id, goal.id, {
-        achievedAt: goal.achievedAt,
-        finalizedAt: goal.finalizedAt,
-        surplusDispositions: goal.surplusDispositions,
-      });
-      if (targetGoal && input.surplusAction === 'transfer_to_goal') {
-        await updateGoal(data.user.id, targetGoal.id, {
-          saved: targetGoal.saved,
-          achievedAt: targetGoal.achievedAt,
-          contributions: targetGoal.contributions,
+      const sync = useSyncStore.getState();
+      let goalUpdated = false;
+      try {
+        await updateGoal(data.user.id, goal.id, {
+          achievedAt: goal.achievedAt,
+          finalizedAt: goal.finalizedAt,
+          surplusDispositions: goal.surplusDispositions,
         });
+        goalUpdated = true;
+        if (targetGoal && input.surplusAction === 'transfer_to_goal') {
+          await updateGoal(data.user.id, targetGoal.id, {
+            saved: targetGoal.saved,
+            achievedAt: targetGoal.achievedAt,
+            contributions: targetGoal.contributions,
+          });
+        }
+      } catch (err) {
+        if (!goalUpdated) {
+          sync.addMutation({
+            table: 'goals', action: 'UPDATE', recordId: goal.id,
+            payload: { achievedAt: goal.achievedAt, finalizedAt: goal.finalizedAt, surplusDispositions: goal.surplusDispositions },
+          });
+        }
+        if (targetGoal && input.surplusAction === 'transfer_to_goal') {
+          sync.addMutation({
+            table: 'goals', action: 'UPDATE', recordId: targetGoal.id,
+            payload: { saved: targetGoal.saved, achievedAt: targetGoal.achievedAt, contributions: targetGoal.contributions },
+          });
+        }
+        throw err;
       }
     },
     onMutate: async (input) => {
