@@ -1,16 +1,12 @@
 import { supabase } from '@/lib/supabase';
 import { AppError, ErrorCodes } from '@/lib/app-error';
-import type { Goal, Transaction } from '@/lib/finance';
+import type { Goal, GoalContribution, GoalSurplusDisposition, Transaction } from '@/lib/finance';
 import { insertTransaction } from '@/services/transactions.service';
 
 // Capa de acceso a datos para metas. Funciones puras contra Supabase SDK.
 // NO importar React, NO importar hooks, NO importar Zustand.
 
-export interface GoalContributionRow {
-  id: string;
-  date: string;
-  amount: number;
-}
+export type GoalContributionRow = GoalContribution;
 
 export interface GoalRow {
   id: string;
@@ -26,6 +22,9 @@ export interface GoalRow {
   contributions: GoalContributionRow[] | null;
   pinned: boolean | null;
   folder_id: string | null;
+  achieved_at?: string | null;
+  finalized_at?: string | null;
+  surplus_dispositions?: GoalSurplusDisposition[] | null;
   user_id?: string;
   created_at?: string;
 }
@@ -45,6 +44,9 @@ export interface GoalInsertPayload {
   contributions: GoalContributionRow[] | undefined;
   pinned: boolean | undefined;
   folder_id: string | null;
+  achieved_at: string | null;
+  finalized_at: string | null;
+  surplus_dispositions: GoalSurplusDisposition[];
 }
 
 export type GoalUpdatePayload = Partial<Omit<GoalInsertPayload, 'id' | 'user_id'>>;
@@ -58,7 +60,7 @@ export interface GoalContributionInput {
 }
 
 export const GOAL_COLS =
-  'id, name, description, target, saved, emoji, color, deadline, icon, purchase_url, contributions, pinned, folder_id, created_at';
+  'id, name, description, target, saved, emoji, color, deadline, icon, purchase_url, contributions, pinned, folder_id, achieved_at, finalized_at, surplus_dispositions, created_at';
 
 export function mapGoalFromDb(row: GoalRow): Goal {
   return {
@@ -75,6 +77,9 @@ export function mapGoalFromDb(row: GoalRow): Goal {
     contributions: row.contributions ?? [],
     pinned: row.pinned ?? undefined,
     folderId: row.folder_id ?? undefined,
+    achievedAt: row.achieved_at ?? undefined,
+    finalizedAt: row.finalized_at ?? undefined,
+    surplusDispositions: row.surplus_dispositions ?? undefined,
     createdAt: row.created_at,
   };
 }
@@ -95,6 +100,9 @@ function toInsertPayload(userId: string, goal: Goal): GoalInsertPayload {
     contributions: goal.contributions as GoalContributionRow[] | undefined,
     pinned: goal.pinned,
     folder_id: goal.folderId ?? null,
+    achieved_at: goal.achievedAt ?? null,
+    finalized_at: goal.finalizedAt ?? null,
+    surplus_dispositions: goal.surplusDispositions ?? [],
   };
 }
 
@@ -113,6 +121,10 @@ export function toUpdatePayload(patch: Partial<Goal>): GoalUpdatePayload {
     payload.contributions = patch.contributions as GoalContributionRow[] | undefined;
   if ('pinned' in patch) payload.pinned = patch.pinned;
   if ('folderId' in patch) payload.folder_id = patch.folderId ?? null;
+  if ('achievedAt' in patch) payload.achieved_at = patch.achievedAt ?? null;
+  if ('finalizedAt' in patch) payload.finalized_at = patch.finalizedAt ?? null;
+  if ('surplusDispositions' in patch)
+    payload.surplus_dispositions = patch.surplusDispositions ?? [];
   return payload;
 }
 
@@ -169,7 +181,7 @@ export async function addGoalContribution(
 ): Promise<void> {
   const { data: goals, error: fetchError } = await supabase
     .from('goals')
-    .select('saved, contributions')
+    .select('target, saved, achieved_at, contributions')
     .eq('id', goalId)
     .eq('user_id', userId)
     .single();
@@ -181,20 +193,28 @@ export async function addGoalContribution(
     });
   }
 
+  const txId = input.txId ?? crypto.randomUUID();
+  const contribDate = input.date ?? new Date().toISOString();
   const currentContributions = (goals.contributions as GoalContributionRow[]) ?? [];
-  const newContribution = {
+  const newContribution: GoalContributionRow = {
     id: crypto.randomUUID(),
-    date: input.date ?? new Date().toISOString(),
+    date: contribDate,
     amount: input.amount,
+    ...(input.accountId ? { accountId: input.accountId } : {}),
+    txId,
   };
 
   const newSaved = Math.max(0, (goals.saved ?? 0) + input.amount);
+  const achievedAt =
+    (goals as { achieved_at?: string | null }).achieved_at ??
+    (newSaved >= Number(goals.target) ? contribDate : null);
 
   const { error: updateError } = await supabase
     .from('goals')
     .update({
       saved: newSaved,
-      contributions: [...currentContributions, newContribution]
+      contributions: [...currentContributions, newContribution],
+      ...(achievedAt ? { achieved_at: achievedAt } : {}),
     })
     .eq('id', goalId)
     .eq('user_id', userId);
@@ -211,12 +231,12 @@ export async function addGoalContribution(
     : 'cash';
 
   const tx: Transaction = {
-    id: input.txId ?? crypto.randomUUID(),
+    id: txId,
     type: input.amount >= 0 ? 'saving' : 'income',
     category: 'Meta',
     concept: `${input.amount >= 0 ? 'Aporte' : 'Retiro'} ${input.goalName ?? 'Meta'}`,
     amount: Math.abs(input.amount),
-    date: input.date ?? new Date().toISOString(),
+    date: contribDate,
     accountId: input.accountId,
     paymentMethod: method,
   };

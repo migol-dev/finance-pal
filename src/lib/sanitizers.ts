@@ -1,5 +1,6 @@
 import {
     FixedItem, Transaction, Goal, GoalFolder, Debt, DebtPayment,
+    GoalAccountRelease, GoalSpendMeta, GoalSurplusDisposition,
     ChangeLogEntry, ChangeAction, ChangeEntity, IconRef,
     Account, Currency, UserProfile,
     CreditCardMeta, InvestmentMeta, InstallmentMeta,
@@ -205,7 +206,48 @@ export function sanitizeTx(raw: unknown): Transaction | null {
         receipt: isStr(raw.receipt) ? raw.receipt : undefined,
         installments: sanitizeInstallmentMeta(raw.installments),
         isYield: isBool(raw.isYield) ? raw.isYield : undefined,
+        goalMeta: sanitizeGoalSpendMeta(raw.goalMeta),
     };
+}
+
+export function sanitizeGoalAccountReleases(raw: unknown): GoalAccountRelease[] {
+    if (!Array.isArray(raw)) return [];
+    return raw
+        .filter((r): r is Record<string, unknown> => isObj(r) && isStr(r.accountId) && isValidUUID(r.accountId) && isNum(r.cents) && r.cents > 0)
+        .map((r) => ({ accountId: r.accountId as string, cents: Math.round(r.cents as number) }))
+        .slice(0, 50);
+}
+
+export function sanitizeGoalSpendMeta(raw: unknown): GoalSpendMeta | undefined {
+    if (!isObj(raw)) return undefined;
+    if (!isStr(raw.goalId) || !isValidUUID(raw.goalId)) return undefined;
+    if (!isNum(raw.fundedCents) || raw.fundedCents < 0 || raw.fundedCents > 1e14) return undefined;
+    return {
+        goalId: raw.goalId,
+        fundedCents: Math.round(raw.fundedCents),
+        accountReleases: sanitizeGoalAccountReleases(raw.accountReleases),
+        countInBudget: isBool(raw.countInBudget) ? raw.countInBudget : undefined,
+        linkedCardPaymentTxId: isStr(raw.linkedCardPaymentTxId) && isValidUUID(raw.linkedCardPaymentTxId)
+            ? raw.linkedCardPaymentTxId
+            : undefined,
+    };
+}
+
+export function sanitizeGoalSurplusDispositions(raw: unknown): GoalSurplusDisposition[] | undefined {
+    if (!Array.isArray(raw)) return undefined;
+    return raw
+        .filter((d): d is Record<string, unknown> => isObj(d) && isStr(d.date) && isNum(d.amountCents) && d.amountCents > 0 && (d.kind === "return_to_account" || d.kind === "transfer_to_goal"))
+        .map((d) => ({
+            id: isStr(d.id) && isValidUUID(d.id) ? d.id : generateSecureId(),
+            date: d.date as string,
+            kind: d.kind as "return_to_account" | "transfer_to_goal",
+            amountCents: Math.round(d.amountCents as number),
+            accountId: isStr(d.accountId) && isValidUUID(d.accountId) ? d.accountId : undefined,
+            targetGoalId: isStr(d.targetGoalId) && isValidUUID(d.targetGoalId) ? d.targetGoalId : undefined,
+            targetContributionId: isStr(d.targetContributionId) && isValidUUID(d.targetContributionId) ? d.targetContributionId : undefined,
+            accountReleases: Array.isArray(d.accountReleases) ? sanitizeGoalAccountReleases(d.accountReleases) : undefined,
+        }))
+        .slice(0, 1000);
 }
 
 export function sanitizeCreditCardMeta(raw: unknown): CreditCardMeta | undefined {
@@ -273,6 +315,10 @@ export function sanitizeGoal(raw: unknown): Goal | null {
                 id: isStr(c.id) && isValidUUID(c.id) ? c.id : generateSecureId(),
                 date: c.date as string,
                 amount: c.amount as number,
+                accountId: isStr(c.accountId) && isValidUUID(c.accountId) ? c.accountId : undefined,
+                txId: isStr(c.txId) && isValidUUID(c.txId) ? c.txId : undefined,
+                sourceGoalId: isStr(c.sourceGoalId) && isValidUUID(c.sourceGoalId) ? c.sourceGoalId : undefined,
+                alreadyDeductedCents: isNum(c.alreadyDeductedCents) && c.alreadyDeductedCents >= 0 ? Math.round(c.alreadyDeductedCents) : undefined,
             }))
         : undefined;
     const folderId = isStr(raw.folderId) ? raw.folderId : isStr(raw.folder_id) ? raw.folder_id : undefined;
@@ -291,6 +337,9 @@ export function sanitizeGoal(raw: unknown): Goal | null {
         createdAt: isStr(raw.createdAt) ? raw.createdAt : undefined,
         pinned: isBool(raw.pinned) ? raw.pinned : undefined,
         folderId: folderId && isValidUUID(folderId) ? folderId : undefined,
+        achievedAt: isStr(raw.achievedAt) && !Number.isNaN(Date.parse(raw.achievedAt)) ? raw.achievedAt : undefined,
+        finalizedAt: isStr(raw.finalizedAt) && !Number.isNaN(Date.parse(raw.finalizedAt)) ? raw.finalizedAt : undefined,
+        surplusDispositions: sanitizeGoalSurplusDispositions(raw.surplusDispositions),
     } as Goal;
 }
 

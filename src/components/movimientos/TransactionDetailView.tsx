@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useFinanceData } from "@/hooks/useFinanceData";
-import { Account, PAYMENT_METHOD_ICON, PAYMENT_METHOD_LABEL, fmtDate, iconIdFor } from "@/lib/finance";
+import { Account, PAYMENT_METHOD_ICON, PAYMENT_METHOD_LABEL, fmt, fmtDate, fromCents, iconIdFor } from "@/lib/finance";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { ReceiptPreview } from "@/components/app/ReceiptPreview";
 import { Button } from "@/components/ui/button";
@@ -22,8 +22,11 @@ export function TransactionDetailView({
   onCloseDrawer,
 }: TransactionDetailViewProps) {
   const navigate = useNavigate();
-  const { customCategories = [] } = useFinanceData();
+  const { customCategories = [], goals = [] } = useFinanceData();
   const acct = accounts.find((a) => a.id === row.accountId);
+  const linkedGoal = row.goalMeta?.goalId
+    ? goals.find((g) => g.id === row.goalMeta?.goalId)
+    : undefined;
   const isVirtual = row._virtual;
   const destAcct =
     !isVirtual && row.type === "transfer" && row.transferToAccountId
@@ -41,6 +44,32 @@ export function TransactionDetailView({
           <span className="rounded bg-card px-2 py-0.5 font-mono-tabular text-[11px] font-medium text-foreground">
             {installmentBadge}
           </span>
+        </div>
+      )}
+      {row.goalMeta?.goalId && (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-success/25 bg-success/5 px-3 py-2">
+          <div className="min-w-0">
+            <span className="text-[11px] font-medium text-success block truncate">
+              Meta: {linkedGoal?.name ?? "Meta cumplida"}
+            </span>
+            <span className="text-[10px] font-mono-tabular text-muted-foreground">
+              Cubierto: {fmt(fromCents(row.goalMeta.fundedCents))}
+              {row.goalMeta.countInBudget ? " · Cuenta en presupuesto" : " · Excluido de presupuesto"}
+            </span>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              if (onCloseDrawer) onCloseDrawer();
+              navigate(`/metas?id=${row.goalMeta?.goalId}`);
+            }}
+            className="h-7 text-[11px] rounded-md shrink-0 gap-1"
+          >
+            <ExternalLink className="size-3" strokeWidth={1.75} aria-hidden="true" />
+            <span>Ver meta</span>
+          </Button>
         </div>
       )}
       <div className="grid grid-cols-2 gap-3 py-1">

@@ -4,6 +4,7 @@ import {
   splitInstallmentCents,
   toCents,
   type Account,
+  type Goal,
   type Transaction,
 } from "@/lib/finance";
 import { buildCsv, formatCsvAmount, formatIsoDate, type CsvCell } from "./csv";
@@ -76,9 +77,22 @@ function formatMsiPlan(tx: Transaction, hideAmounts?: boolean): string {
   return `${months} MSI (${fromCents(quota).toFixed(2)}/mes)`;
 }
 
+function formatGoalFunding(
+  tx: Transaction,
+  goalMap: Map<string, string>,
+  hideAmounts?: boolean,
+): string {
+  const meta = tx.goalMeta;
+  if (!meta?.goalId) return "";
+  const label = goalMap.get(meta.goalId) ?? "Meta";
+  if (hideAmounts) return `${label} (••••)`;
+  return `${label} (${fromCents(meta.fundedCents).toFixed(2)})`;
+}
+
 function formatTransactionCsvRow(
   tx: Transaction,
   accountMap: Map<string, string>,
+  goalMap: Map<string, string>,
   privacy: ReportExportPrivacyOptions
 ): CsvCell[] {
   const amountCell: CsvCell = privacy.hideAmounts ? "••••" : formatCsvAmount(tx.amount);
@@ -100,13 +114,15 @@ function formatTransactionCsvRow(
     payee,
     note,
     formatMsiPlan(tx, privacy.hideAmounts),
+    formatGoalFunding(tx, goalMap, privacy.hideAmounts),
   ];
 }
 
 export function buildTransactionsCsv(
   rows: Transaction[],
   accounts: Account[],
-  privacy: ReportExportPrivacyOptions = {}
+  privacy: ReportExportPrivacyOptions = {},
+  goals: Goal[] = []
 ): string {
   const headers = [
     "Fecha",
@@ -120,9 +136,11 @@ export function buildTransactionsCsv(
     "Beneficiario",
     "Nota",
     "Plan MSI",
+    "Meta asociada",
   ];
   const accountMap = buildAccountLabelMap(accounts, privacy.anonymizeAccounts);
-  const csvRows = rows.map((tx) => formatTransactionCsvRow(tx, accountMap, privacy));
+  const goalMap = new Map(goals.map((g) => [g.id, g.name]));
+  const csvRows = rows.map((tx) => formatTransactionCsvRow(tx, accountMap, goalMap, privacy));
   return buildCsv(headers, csvRows);
 }
 

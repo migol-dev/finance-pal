@@ -121,7 +121,7 @@ describe('Zod 4 & MCP Schema Validation Compatibility', () => {
       };
     };
 
-    expect(body.result.tools).toHaveLength(31);
+    expect(body.result.tools).toHaveLength(33);
 
     const createAccount = body.result.tools.find((t) => t.name === 'create_account');
     expect(createAccount?.inputSchema.type).toBe('object');

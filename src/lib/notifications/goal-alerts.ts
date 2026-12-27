@@ -43,7 +43,7 @@ export function computeGoalNotifications(
   const prefs = sanitizeNotificationPrefs(rawPrefs);
   if (!prefs.enabled || (!prefs.localEnabled && !prefs.inAppToastEnabled)) return [];
   if (!goal || !goal.deadline) return [];
-  if (goal.saved >= goal.target) return [];
+  if (goal.saved >= goal.target || Boolean(goal.achievedAt) || Boolean(goal.finalizedAt)) return [];
 
   const deadline = parseGoalDeadline(goal.deadline) ?? parseDateLocal(goal.deadline);
   if (!deadline || isNaN(deadline.getTime())) return [];

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Account, Goal, fmt, fmtDate } from "@/lib/finance";
+import { Account, Goal, Transaction, fmt, fmtDate } from "@/lib/finance";
 import { resolveIconId } from "@/lib/icon-ids";
 import { normalizeUrl } from "@/pages/metas/types";
 import { IconDisplay } from "@/components/app/IconDisplay";
@@ -11,43 +11,69 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   CheckCircle2,
+  ChevronDown,
   Clock,
   ExternalLink,
   Pencil,
   Pin,
+  RotateCcw,
+  ShoppingBag,
   Sparkles,
   Target,
   Trash2,
   X,
 } from "lucide-react";
 import { getGoalProgress, localDateNow } from "./goal-helpers";
+import { GoalExpensesList } from "./GoalExpensesList";
 
 interface GoalInspectorContentProps {
   goal: Goal;
   accounts: Account[];
+  transactions?: Transaction[];
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onTogglePin: () => void;
   onContribute: (amount: number, date: string, accountId?: string) => Promise<void>;
+  onOpenSpend?: () => void;
+  onOpenFinalize?: () => void;
+  onReopen?: () => Promise<void>;
 }
 
 export function GoalInspectorContent({
   goal,
   accounts,
+  transactions = [],
   onClose,
   onEdit,
   onDelete,
   onTogglePin,
   onContribute,
+  onOpenSpend,
+  onOpenFinalize,
+  onReopen,
 }: GoalInspectorContentProps) {
-  const { pct, remaining, completed, pace, milestones } = getGoalProgress(goal);
+  const {
+    pct,
+    remaining,
+    completed,
+    lifecycle,
+    pool,
+    availableAmount,
+    spentAmount,
+    pace,
+    milestones,
+  } = getGoalProgress(goal, transactions, accounts);
   const purchaseUrl = normalizeUrl(goal.purchaseUrl);
 
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(localDateNow());
   const [accountId, setAccountId] = useState<string | undefined>(accounts[0]?.id);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [historyTab, setHistoryTab] = useState<"expenses" | "contributions">(
+    pool.linkedExpenses.length > 0 ? "expenses" : "contributions",
+  );
+  const [showExtraSaving, setShowExtraSaving] = useState(false);
 
   useEffect(() => {
     if (!accountId && accounts.length > 0) {
@@ -145,9 +171,11 @@ export function GoalInspectorContent({
 
       <div className="p-4 rounded-xl bg-muted/40 border border-border-subtle space-y-2">
         <div className="flex items-baseline justify-between">
-          <span className="text-xs text-muted-foreground font-medium">Ahorrado</span>
+          <span className="text-xs text-muted-foreground font-medium">
+            {lifecycle === "active" ? "Ahorrado" : "Disponible para gastar"}
+          </span>
           <span className="text-2xl font-bold font-mono-tabular tracking-tight text-foreground">
-            {fmt(goal.saved)}
+            {fmt(lifecycle === "active" ? goal.saved : availableAmount)}
           </span>
         </div>
         <div className="h-2 rounded-full bg-muted overflow-hidden">
@@ -160,14 +188,82 @@ export function GoalInspectorContent({
         </div>
         <div className="flex justify-between text-[11px] text-muted-foreground pt-1">
           <span>
-            Objetivo: <span className="font-mono-tabular font-medium text-foreground">{fmt(goal.target)}</span>
+            {lifecycle === "active" ? "Objetivo: " : "Ahorrado total: "}
+            <span className="font-mono-tabular font-medium text-foreground">
+              {fmt(lifecycle === "active" ? goal.target : goal.saved)}
+            </span>
           </span>
           <span>
-            Falta: <span className="font-mono-tabular font-medium text-foreground">{fmt(remaining)}</span> (
-            {pct.toFixed(0)}%)
+            {lifecycle === "active" ? (
+              <>
+                Falta: <span className="font-mono-tabular font-medium text-foreground">{fmt(remaining)}</span> (
+                {pct.toFixed(0)}%)
+              </>
+            ) : (
+              <>
+                Gastado: <span className="font-mono-tabular font-medium text-foreground">{fmt(spentAmount)}</span>
+              </>
+            )}
           </span>
         </div>
       </div>
+
+      {lifecycle === "ready" && (onOpenSpend || onOpenFinalize) && (
+        <div className="space-y-2 py-3 border-y border-border-subtle">
+          <p className="text-[11px] uppercase tracking-wider font-bold text-success flex items-center gap-1.5">
+            <ShoppingBag className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>Usar ahorro de la meta</span>
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {onOpenSpend && (
+              <Button
+                type="button"
+                onClick={onOpenSpend}
+                className="min-h-[48px] sm:min-h-[40px] rounded-lg text-xs font-medium active:scale-[0.98]"
+              >
+                Registrar gasto de meta
+              </Button>
+            )}
+            {onOpenFinalize && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onOpenFinalize}
+                className="min-h-[48px] sm:min-h-[40px] rounded-lg text-xs font-medium"
+              >
+                Finalizar meta
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {lifecycle === "finalized" && (
+        <div className="space-y-2 py-3 border-y border-border-subtle">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
+              <CheckCircle2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              Meta cumplida y finalizada
+            </span>
+            {onReopen && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void onReopen()}
+                className="min-h-[36px] text-xs rounded-lg gap-1"
+              >
+                <RotateCcw className="size-3" strokeWidth={1.75} aria-hidden="true" />
+                <span>Reabrir meta</span>
+              </Button>
+            )}
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Gastaste <span className="font-mono-tabular font-medium text-foreground">{fmt(spentAmount)}</span> de los{" "}
+            <span className="font-mono-tabular font-medium text-foreground">{fmt(goal.saved)}</span> ahorrados.
+          </p>
+        </div>
+      )}
 
       <div className="space-y-2">
         <span className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground flex items-center gap-1.5">
@@ -219,6 +315,92 @@ export function GoalInspectorContent({
         </div>
       )}
 
+      {lifecycle === "ready" ? (
+        <div className="space-y-2">
+          <button
+            type="button"
+            aria-expanded={showExtraSaving}
+            onClick={() => setShowExtraSaving((prev) => !prev)}
+            className="flex min-h-[40px] w-full items-center justify-between text-[11px] uppercase tracking-wider font-bold text-muted-foreground hover:text-foreground"
+          >
+            <span className="flex items-center gap-1">
+              <Sparkles className="size-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+              Agregar ahorro extra
+            </span>
+            <ChevronDown
+              className={`size-4 transition-transform duration-200 motion-reduce:transition-none ${showExtraSaving ? "rotate-180" : ""}`}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+          </button>
+          {showExtraSaving && (
+            <form onSubmit={handleContributeSubmit} className="space-y-3 pt-1">
+              <div className="grid grid-cols-4 gap-1.5">
+                {[100, 250, 500, 1000].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => handleQuickAdd(d)}
+                    className="py-1 px-2 rounded-lg text-xs font-mono-tabular font-semibold border border-border-subtle bg-muted/30 hover:bg-muted/70 active:scale-95 transition text-foreground"
+                  >
+                    +{d}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-[11px]">Monto a aportar</Label>
+                  <Input
+                    type="number"
+                    step="any"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="0.00"
+                    className="h-9 font-mono-tabular text-sm font-semibold rounded-lg"
+                  />
+                </div>
+                <div>
+                  <Label className="text-[11px]">Cuenta origen</Label>
+                  <Select value={accountId} onValueChange={setAccountId}>
+                    <SelectTrigger className="h-9 text-xs rounded-lg">
+                      <SelectValue placeholder="Seleccionar" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts
+                        .filter((a) => a.type !== "credit_card")
+                        .map((a) => (
+                          <SelectItem key={a.id} value={a.id} className="text-xs">
+                            {a.name}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="flex gap-2 items-center">
+                <div className="flex-1">
+                  <Label className="text-[11px]">Fecha</Label>
+                  <Input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="h-9 text-xs rounded-lg"
+                  />
+                </div>
+                <div className="flex-1 pt-4">
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full h-9 rounded-lg text-primary-foreground font-medium text-xs border-0"
+                  >
+                    {isSubmitting ? "Aportando..." : "Aportar ahora"}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          )}
+        </div>
+      ) : lifecycle === "active" ? (
       <form onSubmit={handleContributeSubmit} className="space-y-3 pt-1">
         <span className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground flex items-center gap-1">
           <Sparkles className="size-3.5 text-primary" />
@@ -290,14 +472,37 @@ export function GoalInspectorContent({
           </div>
         </div>
       </form>
+      ) : null}
 
       <div className="space-y-2 pt-2 border-t border-border-subtle">
-        <span className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground flex items-center justify-between">
-          <span>Aportaciones registradas</span>
-          <span className="font-mono-tabular text-[10px]">{(goal.contributions ?? []).length} aportes</span>
-        </span>
+        <div className="flex items-center gap-4 border-b border-border-subtle text-xs">
+          <button
+            type="button"
+            onClick={() => setHistoryTab("expenses")}
+            className={`pb-2 font-semibold border-b-2 transition-colors ${
+              historyTab === "expenses"
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Compras ({pool.linkedExpenses.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setHistoryTab("contributions")}
+            className={`pb-2 font-semibold border-b-2 transition-colors ${
+              historyTab === "contributions"
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Aportaciones ({(goal.contributions ?? []).length})
+          </button>
+        </div>
 
-        {!goal.contributions || goal.contributions.length === 0 ? (
+        {historyTab === "expenses" ? (
+          <GoalExpensesList expenses={pool.linkedExpenses} accounts={accounts} />
+        ) : !goal.contributions || goal.contributions.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4 bg-muted/20 rounded-xl">
             Sin aportaciones registradas aún
           </p>
@@ -316,7 +521,7 @@ export function GoalInspectorContent({
                     <p className="text-[10px] text-muted-foreground">{fmtDate(c.date)}</p>
                   </div>
                   <span className="text-[10px] text-success font-semibold bg-success/10 px-2 py-0.5 rounded-md">
-                    Aporte
+                    {c.sourceGoalId ? "Sobrante" : "Aporte"}
                   </span>
                 </div>
               ))}

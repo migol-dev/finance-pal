@@ -19,6 +19,7 @@ export type MovimientoRow =
       transferToAccountId?: string;
       externalPayee?: { clabe?: string; bank?: string; name?: string };
       receipt?: string;
+      goalMeta?: undefined;
       _virtual: true;
       _debtId: string;
     };

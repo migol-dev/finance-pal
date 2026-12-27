@@ -5,6 +5,7 @@ export * from "./debts";
 export * from "./categories";
 export * from "./transactions";
 export * from "./goals";
+export * from "./goal-redemption";
 export * from "./fixed-occurrences";
 export * from "../credit";
 export * from "../investments";

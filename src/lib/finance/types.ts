@@ -90,6 +90,46 @@ export interface FixedItem {
   accountId?: string;
 }
 
+export interface GoalAccountRelease {
+  accountId: string;
+  cents: number;
+}
+
+export interface GoalSpendMeta {
+  goalId: string;
+  /** Céntimos de este gasto cubiertos con el saldo disponible de la meta (<= toCents(tx.amount)). */
+  fundedCents: number;
+  /** Céntimos dentro de fundedCents que ya habían sido descontados de cuentas vía movimientos `saving` y se liberan a sus cuentas origen. */
+  accountReleases: GoalAccountRelease[];
+  /** false por defecto: la parte cubierta por la meta NO consume presupuestos mensuales en /presupuestos. */
+  countInBudget?: boolean;
+  /** Si se pagó con tarjeta de crédito y se eligió abonar de inmediato a la tarjeta, ID del traspaso vinculado. */
+  linkedCardPaymentTxId?: string;
+}
+
+export interface GoalContribution {
+  id: string;
+  date: string;
+  amount: number;
+  accountId?: string;
+  txId?: string;
+  /** Si proviene del sobrante de otra meta, evita duplicar ahorro mensual y conserva si ya fue descontado de cuentas. */
+  sourceGoalId?: string;
+  alreadyDeductedCents?: number;
+}
+
+export interface GoalSurplusDisposition {
+  id: string;
+  date: string;
+  kind: "return_to_account" | "transfer_to_goal";
+  amountCents: number;
+  accountId?: string;
+  targetGoalId?: string;
+  targetContributionId?: string;
+  /** Liberaciones a cuentas líquidas cuando kind === "return_to_account". */
+  accountReleases?: GoalAccountRelease[];
+}
+
 export interface Transaction {
   id: string;
   type: "income" | "expense" | "saving" | "transfer";
@@ -109,6 +149,7 @@ export interface Transaction {
   receipt?: string;
   installments?: InstallmentMeta;
   isYield?: boolean;
+  goalMeta?: GoalSpendMeta;
 }
 
 export interface GoalFolder {
@@ -132,10 +173,13 @@ export interface Goal {
   deadline?: string;
   icon?: IconRef;
   purchaseUrl?: string;
-  contributions?: { id: string; date: string; amount: number }[];
+  contributions?: GoalContribution[];
   createdAt?: string;
   pinned?: boolean;
   folderId?: string;
+  achievedAt?: string;
+  finalizedAt?: string;
+  surplusDispositions?: GoalSurplusDisposition[];
 }
 
 /** Records a payment received against a debt */

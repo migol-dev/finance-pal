@@ -10,6 +10,7 @@
  * v6 - Removed legacy uiVersion preference (V2-only UI)
  * v7 - Added monthly category budgets
  * v8 - Added credit card metadata, MSI installments and investment metadata
+ * v9 - Added goal spending redemption metadata, achievedAt, finalizedAt and surplusDispositions
  */
 import { 
   Currency, 
@@ -17,9 +18,16 @@ import {
   DEFAULT_NOTIFICATION_PREFS,
   DEFAULT_ACCESSIBILITY_SETTINGS
 } from '@/lib/finance';
-import { sanitizeNotificationPrefs, sanitizeCreditCardMeta, sanitizeInvestmentMeta, sanitizeInstallmentMeta } from '@/lib/sanitizers';
+import {
+  sanitizeNotificationPrefs,
+  sanitizeCreditCardMeta,
+  sanitizeInvestmentMeta,
+  sanitizeInstallmentMeta,
+  sanitizeGoalSpendMeta,
+  sanitizeGoalSurplusDispositions,
+} from '@/lib/sanitizers';
 
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 9;
 
 interface MigrationContext {
   userId?: string;
@@ -209,6 +217,41 @@ const migrations: Record<number, (data: any, ctx: MigrationContext) => Promise<a
       _meta: { ...data._meta, schemaVersion: 8 },
     };
   },
+
+  // v8 -> v9: Goal spending redemption metadata, achievedAt, finalizedAt & surplusDispositions
+  8: async (data, ctx) => {
+    const goals = (Array.isArray(data.goals) ? data.goals : []).map((g: any) => {
+      const saved = typeof g.saved === 'number' ? g.saved : 0;
+      const target = typeof g.target === 'number' ? g.target : 0;
+      const achievedAt = g.achievedAt ?? g.achieved_at ?? (target > 0 && saved >= target ? ctx.timestamp : undefined);
+      const finalizedAt = g.finalizedAt ?? g.finalized_at ?? undefined;
+      const surplusDispositions = sanitizeGoalSurplusDispositions(
+        g.surplusDispositions ?? g.surplus_dispositions,
+      );
+      return {
+        ...g,
+        ...(achievedAt ? { achievedAt } : {}),
+        ...(finalizedAt ? { finalizedAt } : {}),
+        ...(surplusDispositions ? { surplusDispositions } : {}),
+      };
+    });
+    const transactions = (Array.isArray(data.transactions) ? data.transactions : []).map((t: any) => {
+      const next = { ...t };
+      if ("goalMeta" in next || "goal_meta" in next) {
+        const goalMeta = sanitizeGoalSpendMeta(next.goalMeta ?? next.goal_meta);
+        if (goalMeta) next.goalMeta = goalMeta;
+        else delete next.goalMeta;
+        delete next.goal_meta;
+      }
+      return next;
+    });
+    return {
+      ...data,
+      goals,
+      transactions,
+      _meta: { ...data._meta, schemaVersion: 9 },
+    };
+  },
 };
 
 /**
@@ -345,6 +388,9 @@ export function sanitizeMigratedData(data: any): any {
     folderId: g.folderId ?? g.folder_id,
     contributions: Array.isArray(g.contributions) ? g.contributions : [],
     saved: typeof g.saved === 'number' ? g.saved : 0,
+    achievedAt: g.achievedAt ?? g.achieved_at,
+    finalizedAt: g.finalizedAt ?? g.finalized_at,
+    surplusDispositions: sanitizeGoalSurplusDispositions(g.surplusDispositions ?? g.surplus_dispositions),
   }));
 
   sanitized.debts = sanitized.debts.map((d: any) => ({
@@ -359,6 +405,7 @@ export function sanitizeMigratedData(data: any): any {
     paymentMethod: t.paymentMethod ?? t.payment_method ?? undefined,
     installments: sanitizeInstallmentMeta(t.installments),
     isYield: typeof t.isYield === 'boolean' ? t.isYield : undefined,
+    goalMeta: sanitizeGoalSpendMeta(t.goalMeta ?? t.goal_meta),
   }));
 
   sanitized.accounts = sanitized.accounts.map((a: any) => ({

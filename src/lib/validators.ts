@@ -95,6 +95,40 @@ export const accountSchema = z.object({
   investment: investmentMetaSchema.optional(),
 }).strict();
 
+export const goalAccountReleaseSchema = z.object({
+  accountId: z.string().uuid(),
+  cents: z.number().int().positive().max(1e14),
+}).strict();
+
+export const goalSpendMetaSchema = z.object({
+  goalId: z.string().uuid(),
+  fundedCents: z.number().int().nonnegative().max(1e14),
+  accountReleases: z.array(goalAccountReleaseSchema).max(50),
+  countInBudget: z.boolean().optional(),
+  linkedCardPaymentTxId: z.string().uuid().optional(),
+}).strict();
+
+export const goalContributionSchema = z.object({
+  id: z.string().uuid(),
+  date: z.string().datetime({ offset: true, local: true }).or(z.string().date()),
+  amount: z.number().finite().max(1e12),
+  accountId: z.string().uuid().optional(),
+  txId: z.string().uuid().optional(),
+  sourceGoalId: z.string().uuid().optional(),
+  alreadyDeductedCents: z.number().int().nonnegative().max(1e14).optional(),
+}).strict();
+
+export const goalSurplusDispositionSchema = z.object({
+  id: z.string().uuid(),
+  date: z.string().datetime({ offset: true, local: true }).or(z.string().date()),
+  kind: z.enum(['return_to_account', 'transfer_to_goal']),
+  amountCents: z.number().int().positive().max(1e14),
+  accountId: z.string().uuid().optional(),
+  targetGoalId: z.string().uuid().optional(),
+  targetContributionId: z.string().uuid().optional(),
+  accountReleases: z.array(goalAccountReleaseSchema).max(50).optional(),
+}).strict();
+
 export const transactionSchema = z.object({
   id: z.string().uuid({ message: 'Invalid transaction ID format' }),
   type: transactionTypeSchema,
@@ -116,6 +150,7 @@ export const transactionSchema = z.object({
   receipt: z.string().max(10000000).optional(),
   installments: installmentMetaSchema.optional(),
   isYield: z.boolean().optional(),
+  goalMeta: goalSpendMetaSchema.optional(),
 }).strict();
 
 export const fixedItemSchema = z.object({
@@ -164,11 +199,7 @@ export const goalSchema = z.object({
     (value) => value === undefined || value === '' || normalizeSafePurchaseUrl(value) !== undefined,
     { message: 'Invalid URL' }
   ),
-  contributions: z.array(z.object({
-    id: z.string().uuid(),
-    date: z.string().datetime({ offset: true, local: true }).or(z.string().date()),
-    amount: z.number().finite().max(1e12),
-  })).max(10000).optional(),
+  contributions: z.array(goalContributionSchema).max(10000).optional(),
   createdAt: z.string().datetime({ offset: true, local: true }).optional(),
   pinned: z.boolean().optional(),
   folderId: z.union([
@@ -177,6 +208,9 @@ export const goalSchema = z.object({
     z.null(),
     z.undefined()
   ]).optional(),
+  achievedAt: z.string().datetime({ offset: true, local: true }).or(z.string().date()).optional(),
+  finalizedAt: z.string().datetime({ offset: true, local: true }).or(z.string().date()).optional(),
+  surplusDispositions: z.array(goalSurplusDispositionSchema).max(1000).optional(),
 }).strict();
 
 export const goalFolderSchema = z.object({
@@ -351,6 +385,7 @@ export const syncPayloadSchemas = {
     transfer_to_account_id: syncNullableString,
     external_payee: z.unknown().optional(), receipt: syncNullableString,
     installments: z.unknown().optional(), is_yield: z.boolean().nullable().optional(),
+    goal_meta: z.unknown().optional(),
     created_at: syncNullableString, updated_at: syncNullableString,
   }).strict(),
   fixed_items: z.object({
@@ -376,6 +411,8 @@ export const syncPayloadSchemas = {
     icon: z.unknown().optional(), purchase_url: syncNullableString,
     contributions: z.array(z.unknown()).nullable().optional(),
     pinned: z.boolean().nullable().optional(), folder_id: syncNullableString,
+    achieved_at: syncNullableString, finalized_at: syncNullableString,
+    surplus_dispositions: z.array(z.unknown()).nullable().optional(),
     created_at: syncNullableString, updated_at: syncNullableString,
   }).strict(),
   goal_folders: z.object({

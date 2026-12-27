@@ -1,3 +1,4 @@
+import { useFinanceData } from "@/hooks/useFinanceData";
 import { Account, MONTHS, fmt, iconFor } from "@/lib/finance";
 import { IconDisplay } from "@/components/app/IconDisplay";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function MovimientosList({
   onOpenNew,
   onSelectRow,
 }: MovimientosListProps) {
+  const { goals = [] } = useFinanceData();
   return (
     <section className="lg:col-span-7 space-y-6" aria-label="Lista cronológica de transacciones">
       {groupedDays.length === 0 ? (
@@ -102,6 +104,9 @@ export function MovimientosList({
                     const isSaving = row.type === "saving";
                     const isTransfer = row.type === "transfer";
                     const installmentBadge = formatInstallmentBadge(row);
+                    const linkedGoal = row.goalMeta?.goalId
+                      ? goals.find((g) => g.id === row.goalMeta?.goalId)
+                      : undefined;
 
                     return (
                       <div
@@ -175,6 +180,11 @@ export function MovimientosList({
                             {installmentBadge && (
                               <span className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono-tabular text-[10px] font-medium text-muted-foreground whitespace-nowrap">
                                 {installmentBadge}
+                              </span>
+                            )}
+                            {row.goalMeta?.goalId && (
+                              <span className="rounded bg-success/10 px-1.5 py-0.5 text-[10px] font-medium text-success whitespace-nowrap">
+                                Meta: {linkedGoal?.name ?? "Meta"}
                               </span>
                             )}
                           </div>

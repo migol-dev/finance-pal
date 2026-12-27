@@ -1,30 +1,36 @@
-import { Goal, GoalFolder, fmt, fmtDate } from "@/lib/finance";
+import { Account, Goal, GoalFolder, Transaction, fmt, fmtDate } from "@/lib/finance";
 import { resolveIconId } from "@/lib/icon-ids";
 import { IconDisplay } from "@/components/app/IconDisplay";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, Clock, Folder, Pin, Target } from "lucide-react";
+import { CheckCircle2, Clock, Folder, Pin, ShoppingBag, Target } from "lucide-react";
 import { getGoalProgress } from "./goal-helpers";
 
 interface GoalCardsSectionProps {
   totalGoalsCount: number;
   visibleGoals: Goal[];
   goalFolders: GoalFolder[];
+  transactions?: Transaction[];
+  accounts?: Account[];
   selectedId: string | null;
   showFolderTree: boolean;
   onSelectGoal: (goal: Goal) => void;
   onOpenNewGoal: () => void;
   onResetFilters: () => void;
+  onQuickSpend?: (goal: Goal) => void;
 }
 
 export function GoalCardsSection({
   totalGoalsCount,
   visibleGoals,
   goalFolders,
+  transactions = [],
+  accounts = [],
   selectedId,
   showFolderTree,
   onSelectGoal,
   onOpenNewGoal,
   onResetFilters,
+  onQuickSpend,
 }: GoalCardsSectionProps) {
   return (
     <section
@@ -58,7 +64,16 @@ export function GoalCardsSection({
         </div>
       ) : (
         visibleGoals.map((g) => {
-          const { pct, remaining, completed, pace, milestones } = getGoalProgress(g);
+          const {
+            pct,
+            remaining,
+            completed,
+            lifecycle,
+            availableAmount,
+            spentAmount,
+            pace,
+            milestones,
+          } = getGoalProgress(g, transactions, accounts);
           const isSelected = selectedId === g.id;
           const folder = goalFolders.find((f) => f.id === g.folderId);
 
@@ -82,9 +97,14 @@ export function GoalCardsSection({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <h4 className="text-sm font-bold line-clamp-2 break-words text-foreground">{g.name}</h4>
                       {g.pinned && <Pin className="size-3 text-primary fill-primary shrink-0" />}
-                      {completed && (
-                        <span className="text-[10px] font-bold uppercase bg-success text-white px-2 py-0.2 rounded-full flex items-center gap-0.5 shrink-0">
-                          <CheckCircle2 className="size-2.5" /> Cumplida
+                      {lifecycle === "ready" && (
+                        <span className="text-[10px] font-bold bg-success/15 text-success px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
+                          <CheckCircle2 className="size-2.5" aria-hidden="true" /> Lista para usar
+                        </span>
+                      )}
+                      {lifecycle === "finalized" && (
+                        <span className="text-[10px] font-bold bg-muted text-muted-foreground px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
+                          <CheckCircle2 className="size-2.5 text-success" aria-hidden="true" /> Finalizada · 100% lograda
                         </span>
                       )}
                     </div>
@@ -98,15 +118,30 @@ export function GoalCardsSection({
                 </div>
 
                 <div className="text-right shrink-0">
-                  <p className="text-sm font-bold font-mono-tabular text-foreground">{fmt(g.saved)}</p>
-                  <p className="text-[10px] text-muted-foreground">de {fmt(g.target)}</p>
+                  <p className="text-sm font-bold font-mono-tabular text-foreground">
+                    {fmt(lifecycle === "active" ? g.saved : availableAmount)}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">
+                    {lifecycle === "active" ? `de ${fmt(g.target)}` : `meta ${fmt(g.target)}`}
+                  </p>
                 </div>
               </div>
 
               <div className="space-y-1.5 mt-3 pt-2.5 border-t border-border-subtle">
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>
-                    Faltan: <span className="font-mono-tabular font-medium text-foreground">{fmt(remaining)}</span>
+                    {lifecycle === "active" ? (
+                      <>
+                        Faltan: <span className="font-mono-tabular font-medium text-foreground">{fmt(remaining)}</span>
+                      </>
+                    ) : (
+                      <>
+                        Gastado: <span className="font-mono-tabular font-medium text-foreground">{fmt(spentAmount)}</span>
+                        {lifecycle === "ready" && (
+                          <> · <span className="font-mono-tabular font-medium text-success">{fmt(availableAmount)} disp.</span></>
+                        )}
+                      </>
+                    )}
                   </span>
                   <span className="font-mono-tabular font-bold text-foreground">{pct.toFixed(0)}%</span>
                 </div>
@@ -135,6 +170,24 @@ export function GoalCardsSection({
                   ))}
                 </div>
               </div>
+
+              {lifecycle === "ready" && onQuickSpend && (
+                <div className="flex items-center justify-end mt-2.5 pt-2 border-t border-border-subtle">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onQuickSpend(g);
+                    }}
+                    className="min-h-[36px] text-xs rounded-lg gap-1.5 border-primary/40 text-primary hover:bg-primary/5"
+                  >
+                    <ShoppingBag className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Usar ahorro</span>
+                  </Button>
+                </div>
+              )}
 
               {pace && !completed && (
                 <div className="flex items-center justify-between text-[11px] mt-2.5 pt-2 border-t border-border-subtle text-muted-foreground">

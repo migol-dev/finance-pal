@@ -591,7 +591,7 @@ describe('Phase 3: Stateless Streamable HTTP MCP Server & Financial Tools', () =
     expect(rateRes.headers.get('retry-after')).toBe('60');
   });
 
-  it('completes MCP initialize (2025-11-25), lists all 31 tools, resources, and prompts', async () => {
+  it('completes MCP initialize (2025-11-25), lists all 33 tools, resources, and prompts', async () => {
     const mock = makeMockMcpAdmin();
     setSupabaseAdminForTests(mock.client);
     const jwt = await mintTestJwt(MCP_ALL_SCOPES);
@@ -639,7 +639,7 @@ describe('Phase 3: Stateless Streamable HTTP MCP Server & Financial Tools', () =
     const listJson = (await listRes.json()) as {
       result: { tools: Array<{ name: string; inputSchema?: Record<string, unknown>; annotations?: Record<string, boolean> }> };
     };
-    expect(listJson.result.tools).toHaveLength(31);
+    expect(listJson.result.tools).toHaveLength(33);
     const expectedTools = [
       'get_financial_overview',
       'get_financial_summary',
@@ -672,6 +672,8 @@ describe('Phase 3: Stateless Streamable HTTP MCP Server & Financial Tools', () =
       'prepare_soft_delete',
       'confirm_soft_delete',
       'restore_trash_item',
+      'finalize_goal',
+      'spend_goal',
     ];
     expect(listJson.result.tools.map((t) => t.name).sort()).toEqual([...expectedTools].sort());
     for (const tool of listJson.result.tools) {

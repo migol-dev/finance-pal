@@ -1,6 +1,6 @@
 import { parseDateLocal } from "./date";
 import { isIOweDebt } from "./debts";
-import type { Account, Debt, Denomination, PaymentMethod, Transaction } from "./types";
+import type { Account, Debt, Denomination, Goal, PaymentMethod, Transaction } from "./types";
 import { fromCents, getTrackedPrincipalCents } from "../credit/installments";
 
 export function isInternalTransferTx(tx: Pick<Transaction, "type" | "transferToAccountId">): boolean {
@@ -8,7 +8,13 @@ export function isInternalTransferTx(tx: Pick<Transaction, "type" | "transferToA
 }
 
 /** Compute per-account balances by applying transactions to each account's initialBalance. */
-export function computeBalances(accounts: Account[], transactions: Transaction[], debts: Debt[] = [], endDate?: Date) {
+export function computeBalances(
+  accounts: Account[],
+  transactions: Transaction[],
+  debts: Debt[] = [],
+  endDate?: Date,
+  goals: Goal[] = [],
+) {
   const map: Record<string, number> = {};
   for (const a of accounts) map[a.id] = (a.initialBalance ?? 0);
 
@@ -62,6 +68,29 @@ export function computeBalances(accounts: Account[], transactions: Transaction[]
     }
     const signed = t.type === "income" ? amount : -amount;
     map[originId] = (map[originId] ?? 0) + signed;
+
+    // Goal-funded expenses release previously deducted savings back to their origin accounts
+    // so money already set aside via `saving` transactions is never double-deducted.
+    if (t.type === "expense" && t.goalMeta?.accountReleases?.length) {
+      for (const rel of t.goalMeta.accountReleases) {
+        if (rel.accountId && rel.cents > 0 && map[rel.accountId] !== undefined) {
+          map[rel.accountId] += fromCents(rel.cents);
+        }
+      }
+    }
+  }
+
+  // Surplus returned from finalized goals to liquid accounts
+  for (const g of goals) {
+    for (const disp of g.surplusDispositions ?? []) {
+      if (disp.kind !== "return_to_account" || !disp.accountReleases?.length) continue;
+      if (parseDateLocal(disp.date).getTime() > endTs) continue;
+      for (const rel of disp.accountReleases) {
+        if (rel.accountId && rel.cents > 0 && map[rel.accountId] !== undefined) {
+          map[rel.accountId] += fromCents(rel.cents);
+        }
+      }
+    }
   }
 
   // Also include debt-related movements

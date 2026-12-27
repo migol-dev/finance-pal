@@ -181,6 +181,30 @@ const importExternalPayeeSchema = z
   })
   .optional();
 
+export const goalAccountReleaseSchema = z.object({
+  accountId: z.string().uuid(),
+  cents: z.number().int().positive().max(1e14),
+}).strict();
+
+export const goalSpendMetaSchema = z.object({
+  goalId: z.string().uuid(),
+  fundedCents: z.number().int().nonnegative().max(1e14),
+  accountReleases: z.array(goalAccountReleaseSchema).max(50),
+  countInBudget: z.boolean().optional(),
+  linkedCardPaymentTxId: z.string().uuid().optional(),
+}).strict();
+
+const importGoalSurplusDispositionSchema = z.object({
+  id: uuidOrGeneratedSchema,
+  date: importDateSchema,
+  kind: z.enum(["return_to_account", "transfer_to_goal"]),
+  amountCents: z.number().int().positive().max(1e14),
+  accountId: optionalUuidSchema,
+  targetGoalId: optionalUuidSchema,
+  targetContributionId: optionalUuidSchema,
+  accountReleases: z.array(goalAccountReleaseSchema).max(50).optional(),
+}).strip();
+
 const importTransactionObjectSchema = z.object({
   id: uuidOrGeneratedSchema,
   type: z.enum(["income", "expense", "saving", "transfer"]),
@@ -203,6 +227,7 @@ const importTransactionObjectSchema = z.object({
     .catch(undefined),
   installments: installmentMetaSchema.optional(),
   isYield: z.boolean().optional(),
+  goalMeta: goalSpendMetaSchema.optional(),
 }).strip();
 export const importTransactionSchema = rejectForbiddenImportRootKeys.pipe(importTransactionObjectSchema);
 
@@ -258,6 +283,10 @@ export const importGoalSchema = z.object({
         id: uuidOrGeneratedSchema,
         date: importDateSchema,
         amount: z.number().finite().max(1e12),
+        accountId: optionalUuidSchema,
+        txId: optionalUuidSchema,
+        sourceGoalId: optionalUuidSchema,
+        alreadyDeductedCents: z.number().int().nonnegative().max(1e14).optional(),
       })
     )
     .max(10000)
@@ -265,6 +294,9 @@ export const importGoalSchema = z.object({
   createdAt: importDateSchema.optional(),
   pinned: z.boolean().optional(),
   folderId: optionalUuidSchema,
+  achievedAt: importDateSchema.optional(),
+  finalizedAt: importDateSchema.optional(),
+  surplusDispositions: z.array(importGoalSurplusDispositionSchema).max(1000).optional(),
 });
 
 export const importGoalFolderSchema = z.object({

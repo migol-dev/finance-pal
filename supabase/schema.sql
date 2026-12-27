@@ -96,6 +96,7 @@ CREATE TABLE transactions (
   receipt text,
   installments jsonb,
   is_yield boolean NOT NULL DEFAULT false,
+  goal_meta jsonb,
   deleted_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now(),
   updated_at timestamp with time zone DEFAULT now()
@@ -137,6 +138,9 @@ CREATE TABLE goals (
   contributions jsonb DEFAULT '[]'::jsonb,
   pinned boolean DEFAULT false,
   folder_id uuid REFERENCES goal_folders(id) ON DELETE SET NULL,
+  achieved_at timestamp with time zone,
+  finalized_at timestamp with time zone,
+  surplus_dispositions jsonb NOT NULL DEFAULT '[]'::jsonb,
   created_at timestamp with time zone DEFAULT now(),
   updated_at timestamp with time zone DEFAULT now()
 );

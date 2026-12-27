@@ -4,8 +4,10 @@ import {
   fmt,
   fromCents,
   getEffectiveExpenseCentsForMonth,
+  getGoalReleasedCentsForMonth,
   parseDateLocal,
   type Account,
+  type Goal,
   type Transaction,
 } from "@/lib/finance";
 import { formatIsoDate } from "../csv";
@@ -17,6 +19,7 @@ export interface MonthlyReportOptions {
   transactions: Transaction[];
   accounts: Account[];
   budgets: Budget[];
+  goals?: Goal[];
   profileName?: string;
   includeCategories?: boolean;
   includeBudgets?: boolean;
@@ -94,8 +97,9 @@ function summarizeMonthTransactions(
   transactions: Transaction[],
   year: number,
   month: number,
-  accountIds: Set<string>
-): { income: number; expense: number; saving: number; byCat: Map<string, number> } {
+  accountIds: Set<string>,
+  goals: Goal[] = [],
+): { income: number; expense: number; saving: number; netSaving: number; byCat: Map<string, number> } {
   let income = 0;
   let expenseCents = 0;
   let saving = 0;
@@ -120,9 +124,10 @@ function summarizeMonthTransactions(
       saving += tx.amount;
     }
   }
+  const netSaving = saving - fromCents(getGoalReleasedCentsForMonth(transactions, goals, year, month));
   const byCat = new Map<string, number>();
   byCatCents.forEach((cents, category) => byCat.set(category, fromCents(cents)));
-  return { income, expense: fromCents(expenseCents), saving, byCat };
+  return { income, expense: fromCents(expenseCents), saving: Math.max(0, netSaving), netSaving, byCat };
 }
 
 function buildCategoryRows(
@@ -209,13 +214,14 @@ export function buildMonthlyReportModel(options: MonthlyReportOptions): MonthlyR
     return !Number.isNaN(dt.getTime()) && dt.getFullYear() === options.year && dt.getMonth() === options.month;
   });
 
-  const { income, expense, saving, byCat } = summarizeMonthTransactions(
+  const { income, expense, saving, netSaving, byCat } = summarizeMonthTransactions(
     options.transactions,
     options.year,
     options.month,
-    accountIds
+    accountIds,
+    options.goals ?? [],
   );
-  const net = income - expense - saving;
+  const net = income - expense - netSaving;
   const savingsRate = income > 0 ? Math.max(0, (saving / income) * 100) : 0;
 
   return {

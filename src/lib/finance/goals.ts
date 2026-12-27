@@ -47,7 +47,7 @@ export function statusForGoal(
   tolerancePct: number = 2,
   now: Date = new Date(),
 ): GoalStatusInfo | null {
-  if (goal.saved >= goal.target) {
+  if (goal.saved >= goal.target || Boolean(goal.achievedAt) || Boolean(goal.finalizedAt)) {
     const actual = actualGoalAt(goal, now);
     const ideal = goal.deadline ? expectedGoalAt(goal, now) : goal.target;
     return { kind: "done", diff: actual - ideal, ideal, actual };

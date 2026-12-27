@@ -1,4 +1,4 @@
-import { Account, Goal, GoalFolder } from "@/lib/finance";
+import { Account, Goal, GoalFolder, Transaction } from "@/lib/finance";
 import { GoalForm } from "@/pages/metas/GoalForm";
 import { FolderForm } from "@/pages/metas/FolderForm";
 import { ElegantConfirm } from "@/components/app/ElegantConfirm";
@@ -6,10 +6,15 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
+import type { FinalizeGoalInput, SpendFromGoalInput } from "@/store/slices/goal-slice";
 import { GoalInspectorContent } from "./GoalInspectorContent";
+import { SpendGoalDialog } from "./SpendGoalDialog";
+import { FinalizeGoalDialog } from "./FinalizeGoalDialog";
 
 interface MetasDialogsProps {
   selectedGoal: Goal | null;
+  goals: Goal[];
+  transactions: Transaction[];
   accounts: Account[];
   goalFolders: GoalFolder[];
   selectedFolderId: string | null;
@@ -21,6 +26,10 @@ interface MetasDialogsProps {
   setEditingGoal: (g: Goal | null) => void;
   deleteGoal: Goal | null;
   setDeleteGoal: (g: Goal | null) => void;
+  spendGoal: Goal | null;
+  setSpendGoal: (g: Goal | null) => void;
+  finalizeGoalTarget: Goal | null;
+  setFinalizeGoalTarget: (g: Goal | null) => void;
   openFolderModal: boolean;
   setOpenFolderModal: (v: boolean) => void;
   editingFolder: GoalFolder | null;
@@ -34,6 +43,9 @@ interface MetasDialogsProps {
   updateGoal: (id: string, patch: Partial<Goal>) => Promise<unknown>;
   removeGoal: (id: string) => Promise<unknown>;
   contributeGoal: (goalId: string, amount: number, date: string, accountId?: string) => Promise<void>;
+  spendFromGoal: (input: SpendFromGoalInput) => Promise<string | null>;
+  finalizeGoal: (input: FinalizeGoalInput) => Promise<void>;
+  reopenGoal: (goalId: string) => Promise<void>;
   addGoalFolder: (f: Omit<GoalFolder, "id">) => Promise<unknown>;
   updateGoalFolder: (id: string, patch: Partial<GoalFolder>) => Promise<unknown>;
   removeGoalFolder: (id: string) => Promise<unknown>;
@@ -41,6 +53,8 @@ interface MetasDialogsProps {
 
 export function MetasDialogs({
   selectedGoal,
+  goals,
+  transactions,
   accounts,
   goalFolders,
   selectedFolderId,
@@ -52,6 +66,10 @@ export function MetasDialogs({
   setEditingGoal,
   deleteGoal,
   setDeleteGoal,
+  spendGoal,
+  setSpendGoal,
+  finalizeGoalTarget,
+  setFinalizeGoalTarget,
   openFolderModal,
   setOpenFolderModal,
   editingFolder,
@@ -65,6 +83,9 @@ export function MetasDialogs({
   updateGoal,
   removeGoal,
   contributeGoal,
+  spendFromGoal,
+  finalizeGoal,
+  reopenGoal,
   addGoalFolder,
   updateGoalFolder,
   removeGoalFolder,
@@ -83,6 +104,7 @@ export function MetasDialogs({
             <GoalInspectorContent
               goal={selectedGoal}
               accounts={accounts}
+              transactions={transactions}
               onClose={() => setIsMobileDrawerOpen(false)}
               onEdit={() => {
                 setIsMobileDrawerOpen(false);
@@ -94,10 +116,42 @@ export function MetasDialogs({
               }}
               onTogglePin={() => updateGoal(selectedGoal.id, { pinned: !selectedGoal.pinned })}
               onContribute={(amt, date, acc) => contributeGoal(selectedGoal.id, amt, date, acc)}
+              onOpenSpend={() => {
+                setIsMobileDrawerOpen(false);
+                setSpendGoal(selectedGoal);
+              }}
+              onOpenFinalize={() => {
+                setIsMobileDrawerOpen(false);
+                setFinalizeGoalTarget(selectedGoal);
+              }}
+              onReopen={async () => {
+                await reopenGoal(selectedGoal.id);
+                toast.success("Meta reabierta");
+              }}
             />
           )}
         </DrawerContent>
       </Drawer>
+
+      <SpendGoalDialog
+        open={!!spendGoal}
+        onOpenChange={(v) => !v && setSpendGoal(null)}
+        goal={spendGoal}
+        goals={goals}
+        accounts={accounts}
+        transactions={transactions}
+        onSpend={spendFromGoal}
+      />
+
+      <FinalizeGoalDialog
+        open={!!finalizeGoalTarget}
+        onOpenChange={(v) => !v && setFinalizeGoalTarget(null)}
+        goal={finalizeGoalTarget}
+        goals={goals}
+        accounts={accounts}
+        transactions={transactions}
+        onFinalize={finalizeGoal}
+      />
 
       <Dialog
         open={openGoalModal || !!editingGoal}

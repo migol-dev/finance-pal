@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { AppError, ErrorCodes } from '@/lib/app-error';
-import type { InstallmentMeta, Transaction } from '@/lib/finance';
+import type { GoalSpendMeta, InstallmentMeta, Transaction } from '@/lib/finance';
 
 // Capa de acceso a datos para transacciones. Funciones puras contra Supabase SDK.
 // NO importar React, NO importar hooks, NO importar Zustand.
@@ -22,6 +22,7 @@ export interface TransactionRow {
   receipt: string | null;
   installments: InstallmentMeta | null;
   is_yield: boolean | null;
+  goal_meta?: GoalSpendMeta | null;
   user_id?: string;
   created_at?: string;
 }
@@ -44,12 +45,13 @@ export interface TransactionInsertPayload {
   receipt: string | undefined;
   installments: InstallmentMeta | null;
   is_yield: boolean | null;
+  goal_meta: GoalSpendMeta | null;
 }
 
 export type TransactionUpdatePayload = Partial<Omit<TransactionInsertPayload, 'id' | 'user_id'>>;
 
 const TX_COLS =
-  'id, type, category, concept, amount, date, note, icon, payment_method, fixed_id, account_id, transfer_to_account_id, external_payee, receipt, installments, is_yield';
+  'id, type, category, concept, amount, date, note, icon, payment_method, fixed_id, account_id, transfer_to_account_id, external_payee, receipt, installments, is_yield, goal_meta';
 
 export function mapTransactionFromDb(row: TransactionRow): Transaction {
   return {
@@ -69,6 +71,7 @@ export function mapTransactionFromDb(row: TransactionRow): Transaction {
     receipt: row.receipt ?? undefined,
     installments: row.installments ?? undefined,
     isYield: row.is_yield ?? undefined,
+    goalMeta: row.goal_meta ?? undefined,
   };
 }
 
@@ -91,6 +94,7 @@ function toInsertPayload(userId: string, tx: Transaction): TransactionInsertPayl
     receipt: tx.receipt,
     installments: tx.installments ?? null,
     is_yield: tx.isYield ?? false,
+    goal_meta: tx.goalMeta ?? null,
   };
 }
 
@@ -111,6 +115,7 @@ function toUpdatePayload(patch: Partial<Transaction>): TransactionUpdatePayload 
   if ('receipt' in patch) payload.receipt = patch.receipt;
   if ('installments' in patch) payload.installments = patch.installments ?? null;
   if ('isYield' in patch) payload.is_yield = patch.isYield ?? false;
+  if ('goalMeta' in patch) payload.goal_meta = patch.goalMeta ?? null;
   return payload;
 }
 

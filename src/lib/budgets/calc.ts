@@ -1,4 +1,4 @@
-import { getEffectiveExpenseCentsForMonth } from "@/lib/credit/installments";
+import { getBudgetCountableExpenseCentsForMonth } from "@/lib/finance/goal-redemption";
 import type { Transaction } from "@/lib/finance/types";
 import { projectEndOfMonthSpend } from "./projection";
 import { evaluateBudgetStatus, normalizeAlertThresholds } from "./status";
@@ -55,7 +55,7 @@ export function computeCategorySpentCentsForMonth(
 
   for (const tx of transactions) {
     if (!isCountableExpense(tx, targetKey)) continue;
-    totalCents += Math.max(0, getEffectiveExpenseCentsForMonth(tx, year, month));
+    totalCents += Math.max(0, getBudgetCountableExpenseCentsForMonth(tx, year, month));
   }
   return totalCents;
 }

@@ -77,8 +77,8 @@ const TX_ID = "22222222-2222-4222-8222-222222222222";
 
 describe("schema v8 migration & sanitizers", () => {
   it("bumps schema version to 8", () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(8);
-    expect(SCHEMA_VERSION).toBe(8);
+    expect(CURRENT_SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(9);
   });
 
   it("migrates v7 -> v8 preserving fields, sanitizing metadata and adding reminder defaults", async () => {
@@ -125,8 +125,8 @@ describe("schema v8 migration & sanitizers", () => {
 
     expect(result.success).toBe(true);
     expect(result.fromVersion).toBe(7);
-    expect(result.toVersion).toBe(8);
-    expect(data._meta.schemaVersion).toBe(8);
+    expect(result.toVersion).toBe(9);
+    expect(data._meta.schemaVersion).toBe(9);
     expect(data.theme).toBe("dark");
     const card = data.accounts[0];
     expect(card.customField).toBe("keep-me");

@@ -28,7 +28,12 @@ const PAYLOAD_ALIASES: Record<SyncTable, Record<string, string>> = {
     createdAt: 'created_at', updatedAt: 'updated_at',
   },
   goal_folders: { parentId: 'parent_id', createdAt: 'created_at', updatedAt: 'updated_at' },
-  goals: { purchaseUrl: 'purchase_url', folderId: 'folder_id', createdAt: 'created_at', updatedAt: 'updated_at' },
+  goals: {
+    purchaseUrl: 'purchase_url', folderId: 'folder_id',
+    achievedAt: 'achieved_at', finalizedAt: 'finalized_at',
+    surplusDispositions: 'surplus_dispositions',
+    createdAt: 'created_at', updatedAt: 'updated_at',
+  },
   fixed_items: {
     startDate: 'start_date', endDate: 'end_date', payDay: 'pay_day', payWeekDay: 'pay_week_day',
     paymentMethod: 'payment_method', accountId: 'account_id',
@@ -37,7 +42,7 @@ const PAYLOAD_ALIASES: Record<SyncTable, Record<string, string>> = {
   transactions: {
     paymentMethod: 'payment_method', fixedId: 'fixed_id', accountId: 'account_id',
     transferToAccountId: 'transfer_to_account_id', externalPayee: 'external_payee',
-    isYield: 'is_yield', createdAt: 'created_at', updatedAt: 'updated_at',
+    isYield: 'is_yield', goalMeta: 'goal_meta', createdAt: 'created_at', updatedAt: 'updated_at',
   },
   debts: { dueDate: 'due_date', accountId: 'account_id', createdAt: 'created_at', updatedAt: 'updated_at' },
   debt_payments: {

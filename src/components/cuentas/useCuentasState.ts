@@ -12,6 +12,7 @@ import {
   type Account,
   type CreditCardStatement,
   type Debt,
+  type Goal,
   type InvestmentMeta,
   type InvestmentProjection,
   type Transaction,
@@ -190,12 +191,12 @@ function summarize(items: AccountWithMetrics[]): CuentasTotals {
   return { items, availableLiquidity, totalLiquidity: availableLiquidity, ...liquidity, cashPct, bankPct, ...wealth };
 }
 
-function useCuentasTotals(accounts: Account[], transactions: Transaction[], debts: Debt[]): CuentasTotals {
+function useCuentasTotals(accounts: Account[], transactions: Transaction[], debts: Debt[], goals: Goal[]): CuentasTotals {
   return useMemo(() => {
     const endOfTime = new Date(2099, 11, 31, 23, 59, 59);
-    const balances = computeBalances(accounts, transactions, debts, endOfTime);
+    const balances = computeBalances(accounts, transactions, debts, endOfTime, goals);
     return summarize(buildItems(accounts, balances, transactions, debts, nowDate()));
-  }, [accounts, transactions, debts]);
+  }, [accounts, transactions, debts, goals]);
 }
 
 function parseGroupFilter(raw: string | null): AccountGroupFilter {
@@ -409,7 +410,8 @@ export function useCuentasState(): CuentasState {
   const accounts = useMemo(() => finance.accounts ?? [], [finance.accounts]);
   const transactions = useMemo(() => finance.transactions ?? [], [finance.transactions]);
   const debts = useMemo(() => finance.debts ?? [], [finance.debts]);
-  const totals = useCuentasTotals(accounts, transactions, debts);
+  const goals = useMemo(() => finance.goals ?? [], [finance.goals]);
+  const totals = useCuentasTotals(accounts, transactions, debts, goals);
   const { groupFilter, setGroupFilter } = useCuentasGroupFilter();
   const filteredItems = useMemo(() => totals.items.filter((item) => matchesGroup(item.account, groupFilter)), [totals.items, groupFilter]);
   const selection = useCuentasSelection(filteredItems);

@@ -4,9 +4,12 @@ import { useQuickTxModal } from "@/store/ui-quick-tx-store";
 import {
   computeBalances,
   computeCreditCardStatement,
+  computeTotalAvailableInGoals,
   fromCents,
   getBiweeklyDaysInMonth,
   getEffectiveExpenseCentsForMonth,
+  getGoalLifecycleState,
+  getGoalReleasedCentsForMonth,
   isFixedActiveInMonth,
   isInternalTransferTx,
   isIOweDebt,
@@ -222,8 +225,13 @@ export function useDashboardMetrics() {
       else expense += m;
     }
 
+    const releasedFromGoals = fromCents(
+      getGoalReleasedCentsForMonth(transactions, goals, activeYear, activeMonth),
+    );
+    saving -= releasedFromGoals;
     const net = income - expense - saving;
-    const savingRate = income > 0 ? Math.max(0, (saving / income) * 100) : 0;
+    const displaySaving = Math.max(0, saving);
+    const savingRate = income > 0 ? Math.max(0, (displaySaving / income) * 100) : 0;
 
     const endOfMonth = new Date(activeYear, activeMonth + 1, 0, 23, 59, 59);
     let cumulativeNet = 0;
@@ -255,23 +263,23 @@ export function useDashboardMetrics() {
     }
 
     if (accounts.length > 0) {
-      const computed = computeBalances(accounts, transactions, debts, endOfMonth);
+      const computed = computeBalances(accounts, transactions, debts, endOfMonth, goals);
       cumulativeNet = Object.values(computed).reduce((acc, b) => acc + b, 0);
     }
 
     return {
       income: Math.max(0, income),
       expense: Math.max(0, expense),
-      saving: Math.max(0, saving),
+      saving: displaySaving,
       net,
       cumulativeNet,
       savingRate,
     };
-  }, [fixedItems, transactions, debts, accounts, activeMonth, activeYear]);
+  }, [fixedItems, transactions, debts, accounts, goals, activeMonth, activeYear]);
 
   const heroSummary = useMemo<DashboardHeroSummary>(() => {
     const endOfMonth = new Date(activeYear, activeMonth + 1, 0, 23, 59, 59);
-    const balances = computeBalances(accounts, transactions, debts, endOfMonth);
+    const balances = computeBalances(accounts, transactions, debts, endOfMonth, goals);
     const now = new Date();
     const isViewingCurrentMonth =
       now.getFullYear() === activeYear && now.getMonth() === activeMonth;
@@ -310,7 +318,7 @@ export function useDashboardMetrics() {
     const receivables = pendingDebtSum(debts, endOfMonth, false);
     const yoDeboLiabilities = pendingDebtSum(debts, endOfMonth, true);
     const availableMoney = cash + debitBank;
-    const goalsSaved = goals.reduce((sum, goal) => sum + Math.max(0, goal.saved || 0), 0);
+    const goalsSaved = computeTotalAvailableInGoals(goals, transactions, accounts);
     const netWorth =
       availableMoney +
       investmentsTotal +
@@ -445,7 +453,10 @@ export function useDashboardMetrics() {
       .slice(0, 7);
   }, [transactions, activeMonth, activeYear]);
 
-  const mainGoal = goals.find((g) => g.pinned) ?? goals[0];
+  const mainGoal =
+    goals.find((g) => g.pinned) ??
+    goals.find((g) => getGoalLifecycleState(g) !== "finalized") ??
+    goals[0];
   const goalProgress = mainGoal
     ? mainGoal.target > 0
       ? Math.min(100, Math.round((mainGoal.saved / mainGoal.target) * 100))

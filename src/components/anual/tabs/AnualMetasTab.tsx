@@ -1,10 +1,15 @@
-import { Goal, fmt, iconFor } from "@/lib/finance";
+import { Goal, fmt, iconFor, type GoalLifecycleState } from "@/lib/finance";
 import { IconDisplay } from "@/components/app/IconDisplay";
 import { Target } from "lucide-react";
 
 interface AnualMetasTabProps {
   activeYear: number;
-  goalsThisYear: { goal: Goal; contribsYear: number }[];
+  goalsThisYear: {
+    goal: Goal;
+    contribsYear: number;
+    spentYear?: number;
+    lifecycle?: GoalLifecycleState;
+  }[];
   onNavigateMetas: () => void;
 }
 
@@ -27,8 +32,14 @@ export function AnualMetasTab({ activeYear, goalsThisYear, onNavigateMetas }: An
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {goalsThisYear.map(({ goal, contribsYear }) => {
+          {goalsThisYear.map(({ goal, contribsYear, spentYear = 0, lifecycle }) => {
             const pct = goal.target > 0 ? Math.min(100, (goal.saved / goal.target) * 100) : 0;
+            const badgeLabel =
+              lifecycle === "finalized"
+                ? "Finalizada"
+                : lifecycle === "ready"
+                  ? "Lista para usar"
+                  : null;
             return (
               <button
                 key={goal.id}
@@ -37,12 +48,19 @@ export function AnualMetasTab({ activeYear, goalsThisYear, onNavigateMetas }: An
                 onClick={onNavigateMetas}
                 className="w-full text-left p-4 rounded-xl border border-border-subtle bg-surface-subtle cursor-pointer hover:border-primary/50 active:scale-[0.98] transition space-y-3 min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <IconDisplay icon={iconFor(goal)} className="size-7" />
-                    <p className="font-semibold text-sm truncate text-foreground">{goal.name}</p>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm truncate text-foreground">{goal.name}</p>
+                      {badgeLabel && (
+                        <span className="text-[10px] font-medium text-success">
+                          {badgeLabel}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <span className="font-mono-tabular text-xs font-bold text-success">
+                  <span className="font-mono-tabular text-xs font-bold text-success shrink-0">
                     {Math.round(pct)}%
                   </span>
                 </div>
@@ -54,9 +72,17 @@ export function AnualMetasTab({ activeYear, goalsThisYear, onNavigateMetas }: An
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-xs font-mono-tabular text-muted-foreground pt-1">
-                  <span>Aportado en {activeYear}:</span>
-                  <span className="font-bold text-foreground">{fmt(contribsYear)}</span>
+                <div className="space-y-1 pt-1 text-xs font-mono-tabular text-muted-foreground">
+                  <div className="flex items-center justify-between">
+                    <span>Aportado en {activeYear}:</span>
+                    <span className="font-bold text-foreground">{fmt(contribsYear)}</span>
+                  </div>
+                  {spentYear > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span>Canjeado en tu objetivo:</span>
+                      <span className="font-semibold text-primary">{fmt(spentYear)}</span>
+                    </div>
+                  )}
                 </div>
               </button>
             );

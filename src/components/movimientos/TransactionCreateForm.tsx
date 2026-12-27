@@ -8,7 +8,12 @@ import {
   PAYMENT_METHOD_LABEL,
   PaymentMethod,
   Transaction,
+  analyzeGoalFundingPool,
+  buildGoalSpendMeta,
+  fromCents,
+  toCents,
 } from "@/lib/finance";
+import { useFinanceData } from "@/hooks/useFinanceData";
 import { getEligibleAccountsForMethod, resolveAccountForMethod } from "@/lib/payment-method-rules";
 import { prepareReceiptImage } from "@/lib/receipt-pipeline";
 import { AppIcon } from "@/components/icons/AppIcon";
@@ -23,6 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Upload } from "lucide-react";
 import { FILTER_TABS, TxType } from "./types";
 import { InstallmentFields } from "./InstallmentFields";
+import { GoalFundingField } from "./GoalFundingField";
 import {
   getInstallmentMonthlyAmount,
   validateAndBuildTransaction,
@@ -73,20 +79,35 @@ export function TransactionCreateForm({
   const [note, setNote] = useState("");
   const [icon, setIcon] = useState<IconRef | undefined>(undefined);
   const [receipt, setReceipt] = useState<string | undefined>(undefined);
+  const { goals = [], transactions = [] } = useFinanceData();
   const [installmentMonths, setInstallmentMonths] = useState(1);
   const [alreadyPaidCount, setAlreadyPaidCount] = useState(0);
+  const [selectedGoalId, setSelectedGoalId] = useState("");
+  const [goalCountInBudget, setGoalCountInBudget] = useState(false);
 
   const eligibleAccounts = useMemo(
     () => getEligibleAccountsForMethod(accounts, type, paymentMethod),
     [accounts, type, paymentMethod]
   );
   const selectedAccount = accounts.find((account) => account.id === accountId);
+  const selectedGoal = goals.find((g) => g.id === selectedGoalId);
   const parsedAmount = Number(amount) || 0;
   const isCardExpense = type === "expense" && selectedAccount?.type === "credit_card";
+  const goalFundedAvailable = useMemo(
+    () =>
+      selectedGoal
+        ? fromCents(analyzeGoalFundingPool(selectedGoal, transactions, accounts).availableInGoalCents)
+        : 0,
+    [selectedGoal, transactions, accounts],
+  );
+  const countableBaseAmount =
+    type === "expense" && selectedGoal && !goalCountInBudget
+      ? Math.max(0, parsedAmount - goalFundedAvailable)
+      : parsedAmount;
   const budgetAmount =
     isCardExpense && installmentMonths > 1
-      ? getInstallmentMonthlyAmount(parsedAmount, installmentMonths, alreadyPaidCount)
-      : parsedAmount;
+      ? getInstallmentMonthlyAmount(countableBaseAmount, installmentMonths, alreadyPaidCount)
+      : countableBaseAmount;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +127,20 @@ export function TransactionCreateForm({
       installmentMonths,
       alreadyPaidCount,
     });
-    if (payload) onSave(payload);
+    if (!payload) return;
+    if (type === "expense" && selectedGoal) {
+      const built = buildGoalSpendMeta({
+        goal: selectedGoal,
+        expenseAmountCents: toCents(payload.amount),
+        payingAccountId: payload.accountId,
+        transactions,
+        accounts,
+        countInBudget: goalCountInBudget,
+      });
+      onSave({ ...payload, goalMeta: built.goalMeta });
+      return;
+    }
+    onSave(payload);
   };
 
   return (
@@ -233,6 +267,18 @@ export function TransactionCreateForm({
         alreadyPaidCount={alreadyPaidCount}
         onMonthsChange={setInstallmentMonths}
         onAlreadyPaidCountChange={setAlreadyPaidCount}
+      />
+
+      <GoalFundingField
+        type={type}
+        goals={goals}
+        transactions={transactions}
+        accounts={accounts}
+        selectedGoalId={selectedGoalId}
+        onGoalChange={setSelectedGoalId}
+        amount={parsedAmount}
+        countInBudget={goalCountInBudget}
+        onCountInBudgetChange={setGoalCountInBudget}
       />
 
       <BudgetImpactBadge

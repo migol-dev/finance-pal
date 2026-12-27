@@ -425,6 +425,54 @@ export const updateAccountSchema = z
     assertAccountMetadataTypes(data, ctx);
   });
 
+export const goalAccountReleaseSchema = z
+  .object({
+    accountId: uuidString,
+    cents: z.number().int().positive().max(1_000_000_000_000_00),
+  })
+  .strict();
+
+export const goalSpendMetaSchema = z
+  .object({
+    goalId: uuidString.describe('UUID de la meta cumplida que financia el gasto.'),
+    fundedCents: z.number().int().min(0).max(1_000_000_000_000_00),
+    accountReleases: z.array(goalAccountReleaseSchema).max(50),
+    countInBudget: z.boolean().optional(),
+    linkedCardPaymentTxId: uuidString.optional(),
+  })
+  .strict()
+  .describe('Metadatos contables de un gasto cubierto con el ahorro de una meta.');
+
+export const spendGoalSchema = z
+  .object({
+    idempotency_key: idempotencyKeySchema,
+    goal_id: uuidString.describe('UUID de la meta de ahorro cumplida.'),
+    concept: z.string().trim().min(1).max(140).describe('Concepto del gasto.'),
+    amount: positiveAmount.describe('Monto total del gasto.'),
+    category: z.string().trim().min(1).max(60).optional().describe('Categoría real del gasto (ej. Viajes, Compras).'),
+    date: isoDateTimeString.optional(),
+    account_id: uuidString.optional().describe('UUID de la cuenta con la que pagaste.'),
+    payment_method: paymentMethodSchema.optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+    count_in_budget: z.boolean().optional().describe('false por defecto: no consume presupuestos mensuales.'),
+    finalize_after: z.boolean().optional().describe('true para marcar la meta como finalizada tras esta compra.'),
+    installments: installmentMetaSchema.optional(),
+  })
+  .strict();
+
+export const finalizeGoalSchema = z
+  .object({
+    idempotency_key: idempotencyKeySchema,
+    goal_id: uuidString.describe('UUID de la meta a finalizar.'),
+    surplus_action: z
+      .enum(['none', 'return_to_account', 'transfer_to_goal'])
+      .describe('Qué hacer con el sobrante: none, return_to_account o transfer_to_goal.'),
+    surplus_account_id: uuidString.optional().describe('Cuenta destino si surplus_action=return_to_account.'),
+    target_goal_id: uuidString.optional().describe('Meta destino si surplus_action=transfer_to_goal.'),
+    date: isoDateTimeString.optional(),
+  })
+  .strict();
+
 export const createTransactionSchema = z
   .object({
     idempotency_key: idempotencyKeySchema,
@@ -445,6 +493,7 @@ export const createTransactionSchema = z
       .optional()
       .describe('Plan MSI (solo type="expense").'),
     is_yield: z.boolean().optional().describe('Marca el movimiento como rendimiento de inversión.'),
+    goal_meta: goalSpendMetaSchema.optional().describe('Vinculación contable con una meta cumplida.'),
   })
   .strict()
   .superRefine((data, ctx) => {
@@ -485,6 +534,10 @@ export const updateTransactionSchema = z
       .optional()
       .describe('Plan MSI (solo type="expense"); null limpia el plan.'),
     is_yield: z.boolean().optional().describe('Marca el movimiento como rendimiento de inversión.'),
+    goal_meta: goalSpendMetaSchema
+      .nullable()
+      .optional()
+      .describe('Vinculación contable con una meta cumplida; null la limpia.'),
   })
   .strict()
   .superRefine((data, ctx) => {

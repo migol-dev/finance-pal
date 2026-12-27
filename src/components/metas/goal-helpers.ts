@@ -1,4 +1,14 @@
-import { Goal, GoalFolder, paceForGoal, statusForGoal } from "@/lib/finance";
+import {
+  Account,
+  Goal,
+  GoalFolder,
+  Transaction,
+  analyzeGoalFundingPool,
+  fromCents,
+  getGoalLifecycleState,
+  paceForGoal,
+  statusForGoal,
+} from "@/lib/finance";
 import type { FolderNode } from "@/pages/metas/types";
 
 export const localDateNow = () => {
@@ -7,10 +17,16 @@ export const localDateNow = () => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-export function getGoalProgress(goal: Goal) {
+export function getGoalProgress(
+  goal: Goal,
+  transactions: Transaction[] = [],
+  accounts: Account[] = [],
+) {
+  const pool = analyzeGoalFundingPool(goal, transactions, accounts);
+  const lifecycle = getGoalLifecycleState(goal, pool);
   const pct = goal.target > 0 ? Math.min(100, (goal.saved / goal.target) * 100) : 0;
   const remaining = Math.max(0, goal.target - goal.saved);
-  const completed = goal.saved >= goal.target;
+  const completed = lifecycle !== "active";
   const pace = paceForGoal(goal);
   const status = statusForGoal(goal, 2);
 
@@ -21,7 +37,19 @@ export function getGoalProgress(goal: Goal) {
     { label: "100%", value: goal.target, reached: completed },
   ];
 
-  return { pct, remaining, completed, pace, status, milestones };
+  return {
+    pct,
+    remaining,
+    completed,
+    lifecycle,
+    pool,
+    availableAmount: fromCents(pool.availableInGoalCents),
+    spentAmount: fromCents(pool.spentFromGoalCents),
+    surplusDisposedAmount: fromCents(pool.surplusDisposedCents),
+    pace,
+    status,
+    milestones,
+  };
 }
 
 export function buildFolderTree(goalFolders: GoalFolder[]): FolderNode[] {
@@ -105,19 +133,44 @@ export function countFolderGoals(
   return count;
 }
 
-export function computeGoalTotals(goals: Goal[]) {
+export function computeGoalTotals(
+  goals: Goal[],
+  transactions: Transaction[] = [],
+  accounts: Account[] = [],
+) {
   let totalSaved = 0;
+  let totalAvailable = 0;
   let totalTarget = 0;
+  let totalRemaining = 0;
   let completedCount = 0;
+  let readyCount = 0;
+  let finalizedCount = 0;
 
   goals.forEach((g) => {
+    const pool = analyzeGoalFundingPool(g, transactions, accounts);
+    const lifecycle = getGoalLifecycleState(g, pool);
     totalSaved += g.saved;
+    totalAvailable += fromCents(pool.availableInGoalCents);
     totalTarget += g.target;
-    if (g.saved >= g.target) completedCount += 1;
+    if (lifecycle === "active") {
+      totalRemaining += Math.max(0, g.target - g.saved);
+    } else {
+      completedCount += 1;
+      if (lifecycle === "ready") readyCount += 1;
+      else finalizedCount += 1;
+    }
   });
 
   const globalPct = totalTarget > 0 ? Math.min(100, (totalSaved / totalTarget) * 100) : 0;
-  const totalRemaining = Math.max(0, totalTarget - totalSaved);
 
-  return { totalSaved, totalTarget, globalPct, completedCount, totalRemaining };
+  return {
+    totalSaved,
+    totalAvailable,
+    totalTarget,
+    globalPct,
+    completedCount,
+    readyCount,
+    finalizedCount,
+    totalRemaining,
+  };
 }

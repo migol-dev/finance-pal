@@ -16,6 +16,8 @@ import {
   isFixedActiveInMonth,
   fromCents,
   getEffectiveExpenseCentsForMonth,
+  getGoalLifecycleState,
+  getGoalReleasedCentsForMonth,
   isInternalTransferTx,
   isIOweDebt,
   monthlyAmount,
@@ -102,9 +104,18 @@ export function useAnualData() {
           }
           const d = parseDateLocal(t.date);
           if (d.getMonth() !== idx || d.getFullYear() !== year) continue;
-          if (t.type === "income") income += t.amount;
-          else if (t.type === "saving") saving += t.amount;
+          if (t.type === "income") {
+            if (t.category !== "Meta") income += t.amount;
+            else saving -= t.amount;
+          } else if (t.type === "saving") {
+            saving += t.amount;
+          }
         }
+
+        const releasedFromGoals = fromCents(
+          getGoalReleasedCentsForMonth(transactions, goals, year, idx),
+        );
+        saving -= releasedFromGoals;
 
         const safeIncome = roundCents(Math.max(0, income));
         const safeExpense = roundCents(Math.max(0, expense));
@@ -116,12 +127,12 @@ export function useAnualData() {
           Ingresos: safeIncome,
           Gastos: safeExpense,
           Ahorros: safeSaving,
-          Neto: roundCents(safeIncome - safeExpense - safeSaving),
+          Neto: roundCents(safeIncome - safeExpense - saving),
           Tasa: Math.round(tasa * 10) / 10,
         };
       });
     },
-    [fixedItems, transactions]
+    [fixedItems, transactions, goals]
   );
 
   const monthly = useMemo<MonthRow[]>(() => buildMonthly(activeYear), [buildMonthly, activeYear]);
@@ -285,11 +296,24 @@ export function useAnualData() {
     () =>
       goals.map((g) => {
         const contribsYear = (g.contributions ?? [])
-          .filter((c) => parseDateLocal(c.date).getFullYear() === activeYear)
+          .filter((c) => !c.sourceGoalId && parseDateLocal(c.date).getFullYear() === activeYear)
           .reduce((s, c) => s + c.amount, 0);
-        return { goal: g, contribsYear };
+        const spentCents = transactions
+          .filter(
+            (t) =>
+              t.type === "expense" &&
+              t.goalMeta?.goalId === g.id &&
+              parseDateLocal(t.date).getFullYear() === activeYear,
+          )
+          .reduce((sum, t) => sum + Math.max(0, Math.round(t.goalMeta?.fundedCents ?? 0)), 0);
+        return {
+          goal: g,
+          contribsYear,
+          spentYear: fromCents(spentCents),
+          lifecycle: getGoalLifecycleState(g),
+        };
       }),
-    [goals, activeYear]
+    [goals, transactions, activeYear]
   );
 
   const debtsYear = useMemo<DebtsYearSummary>(() => {

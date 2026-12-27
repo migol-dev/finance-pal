@@ -28,6 +28,7 @@ import { ReceiptPreview } from "@/components/app/ReceiptPreview";
 import { BudgetImpactBadge } from "@/components/presupuestos/BudgetImpactBadge";
 import { QuickTransferFields } from "@/components/app/QuickTransferFields";
 import { InstallmentFields } from "@/components/movimientos/InstallmentFields";
+import { GoalFundingField } from "@/components/movimientos/GoalFundingField";
 import { getInstallmentMonthlyAmount } from "@/components/movimientos/transaction-form-utils";
 import { AppIcon } from "@/components/icons/AppIcon";
 import {
@@ -36,7 +37,11 @@ import {
   PAYMENT_METHOD_LABEL,
   PaymentMethod,
   Transaction,
+  analyzeGoalFundingPool,
+  buildGoalSpendMeta,
+  fromCents,
   resolveFirstBillingMonth,
+  toCents,
   type InstallmentMeta,
 } from "@/lib/finance";
 import {
@@ -64,7 +69,7 @@ function getTodayDateString(): string {
 
 export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
   const { isOpen, closeQuickTx, defaultType } = useQuickTxModal();
-  const { addTx, addTransaction, uploadReceipt, accounts } = useFinanceData();
+  const { addTx, addTransaction, uploadReceipt, accounts, goals = [], transactions = [] } = useFinanceData();
   const saveTx = addTransaction ?? addTx;
 
   const prevOpenRef = useRef(false);
@@ -79,6 +84,8 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
   const [date, setDate] = useState<string>(getTodayDateString);
   const [installmentMonths, setInstallmentMonths] = useState(1);
   const [alreadyPaidCount, setAlreadyPaidCount] = useState(0);
+  const [selectedGoalId, setSelectedGoalId] = useState("");
+  const [goalCountInBudget, setGoalCountInBudget] = useState(false);
 
   // Detalles progresivos de transferencia y comprobante
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -102,14 +109,29 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
   const showTransferConfig = supportsTransferDetails(paymentMethod);
   const parsedAmountForBudget = parseFloat(amount.replace(/,/g, "")) || 0;
   const isCardExpense = type === "expense" && selectedAccount?.type === "credit_card";
+  const selectedGoal = useMemo(
+    () => goals.find((g) => g.id === selectedGoalId),
+    [goals, selectedGoalId],
+  );
+  const goalFundedAvailable = useMemo(
+    () =>
+      selectedGoal
+        ? fromCents(analyzeGoalFundingPool(selectedGoal, transactions, accounts ?? []).availableInGoalCents)
+        : 0,
+    [selectedGoal, transactions, accounts],
+  );
+  const countableBaseAmount =
+    type === "expense" && selectedGoal && !goalCountInBudget
+      ? Math.max(0, parsedAmountForBudget - goalFundedAvailable)
+      : parsedAmountForBudget;
   const budgetAmount =
     isCardExpense && installmentMonths > 1
       ? getInstallmentMonthlyAmount(
-          parsedAmountForBudget,
+          countableBaseAmount,
           installmentMonths,
           alreadyPaidCount,
         )
-      : parsedAmountForBudget;
+      : countableBaseAmount;
 
   // Reiniciar campos en la transición a abierto
   useEffect(() => {
@@ -133,6 +155,8 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
       setPaymentMethod(resolvePaymentMethodForAccount(initialAcc));
       setInstallmentMonths(1);
       setAlreadyPaidCount(0);
+      setSelectedGoalId("");
+      setGoalCountInBudget(false);
       setDetailsOpen(false);
       setPayeeName("");
       setPayeeBank("");
@@ -271,6 +295,18 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
             })
           : undefined;
 
+      const goalMeta =
+        type === "expense" && selectedGoal
+          ? buildGoalSpendMeta({
+              goal: selectedGoal,
+              expenseAmountCents: toCents(parsedAmount),
+              payingAccountId: selectedAccount?.id || accounts?.[0]?.id,
+              transactions,
+              accounts: accounts ?? [],
+              countInBudget: goalCountInBudget,
+            }).goalMeta
+          : undefined;
+
       const payload: Omit<Transaction, "id"> & { id?: string } = {
         id: txId,
         type,
@@ -286,6 +322,7 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
         note: note.trim() || undefined,
         ...(externalPayee ? { externalPayee } : {}),
         ...(installments ? { installments } : {}),
+        ...(goalMeta ? { goalMeta } : {}),
         ...(type !== "transfer" && preparedReceipt ? { receipt: preparedReceipt.dataUrl } : {}),
       };
 
@@ -516,6 +553,18 @@ export const QuickTransactionSheet = memo(function QuickTransactionSheet() {
             alreadyPaidCount={alreadyPaidCount}
             onMonthsChange={setInstallmentMonths}
             onAlreadyPaidCountChange={setAlreadyPaidCount}
+          />
+
+          <GoalFundingField
+            type={type}
+            goals={goals}
+            transactions={transactions}
+            accounts={accounts ?? []}
+            selectedGoalId={selectedGoalId}
+            onGoalChange={setSelectedGoalId}
+            amount={parsedAmountForBudget}
+            countInBudget={goalCountInBudget}
+            onCountInBudgetChange={setGoalCountInBudget}
           />
 
           <BudgetImpactBadge

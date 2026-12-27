@@ -103,9 +103,9 @@ export async function downloadAllFromCloud(
     budgetsRes,
   ] = await Promise.all([
     supabase.from('accounts').select('id, name, type, initial_balance, currency, denominations, clabe, bank, holder_name, credit_card_meta, investment_meta').eq('user_id', userId).order('created_at', { ascending: true }),
-    supabase.from('transactions_safe').select('id, type, category, concept, amount, date, note, icon, payment_method, fixed_id, account_id, transfer_to_account_id, external_payee, receipt, installments, is_yield').eq('user_id', userId).order('date', { ascending: false }),
+    supabase.from('transactions_safe').select('id, type, category, concept, amount, date, note, icon, payment_method, fixed_id, account_id, transfer_to_account_id, external_payee, receipt, installments, is_yield, goal_meta').eq('user_id', userId).order('date', { ascending: false }),
     supabase.from('fixed_items').select('id, type, category, concept, amount, frequency, active, note, start_date, end_date, priority, pay_day, pay_week_day, icon, payment_method, account_id').eq('user_id', userId).order('created_at', { ascending: false }),
-    supabase.from('goals').select('id, name, description, target, saved, emoji, color, deadline, icon, purchase_url, contributions, pinned, folder_id, created_at').eq('user_id', userId).order('created_at', { ascending: false }),
+    supabase.from('goals').select('id, name, description, target, saved, emoji, color, deadline, icon, purchase_url, contributions, pinned, folder_id, achieved_at, finalized_at, surplus_dispositions, created_at').eq('user_id', userId).order('created_at', { ascending: false }),
     supabase.from('debts').select('id, person, concept, amount, date, due_date, note, icon, account_id, payments:debt_payments(id, amount, date, note, payment_method, account_id, transfer_to_account_id, external_payee, receipt_url)').eq('user_id', userId).order('created_at', { ascending: false }),
     supabase.from('goal_folders').select('id, name, color, icon, parent_id, "order", created_at').eq('user_id', userId).order('"order"', { ascending: true }),
     supabase.from('budgets').select('id, category, amount, period, alert_thresholds, archived, created_at, updated_at').eq('user_id', userId).order('created_at', { ascending: true }),
@@ -300,6 +300,9 @@ export async function syncAllToCloud(
     purchase_url: g.purchaseUrl ?? null,
     contributions: g.contributions ?? [], pinned: g.pinned ?? false,
     folder_id: g.folderId ?? null,
+    achieved_at: g.achievedAt ?? null,
+    finalized_at: g.finalizedAt ?? null,
+    surplus_dispositions: g.surplusDispositions ?? [],
   })), errors);
 
   syncedCount += await upsertRowsInChunks('fixed_items', input.fixedItems.map((f) => ({
@@ -321,6 +324,7 @@ export async function syncAllToCloud(
     receipt: isSyncableReceiptRef(tx.receipt) ? tx.receipt : null,
     installments: tx.installments ?? null,
     is_yield: tx.isYield ?? false,
+    goal_meta: tx.goalMeta ?? null,
   })), errors);
 
   // Debts first, then their payments (FK-safe chunk order)

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useFinanceData } from "@/hooks/useFinanceData";
-import { Goal, GoalFolder, fmt } from "@/lib/finance";
+import { Goal, GoalFolder, Transaction, fmt, getGoalLifecycleState } from "@/lib/finance";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/app/PageHeader";
 import { IconDisplay } from "@/components/app/IconDisplay";
 import { Button } from "@/components/ui/button";
@@ -71,8 +72,8 @@ function MetasHeader({
   );
 }
 
-function MetasSummary({ goals }: { goals: Goal[] }) {
-  const totals = useMemo(() => computeGoalTotals(goals), [goals]);
+function MetasSummary({ goals, transactions, accounts }: { goals: Goal[]; transactions: Transaction[]; accounts: import("@/lib/finance").Account[] }) {
+  const totals = useMemo(() => computeGoalTotals(goals, transactions, accounts), [goals, transactions, accounts]);
   return (
     <section className="px-4 sm:px-6 lg:px-0 pt-4 mb-6">
       <div className="py-4 border-y border-border-subtle flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -80,7 +81,8 @@ function MetasSummary({ goals }: { goals: Goal[] }) {
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
               <Coins className="size-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
-              Ahorro Acumulado
+              Disponible en Metas
+              <span className="sr-only">Ahorro Acumulado</span>
             </span>
             <span className="text-[10px] text-muted-foreground font-mono-tabular font-medium">
               Meta global {fmt(totals.totalTarget)}
@@ -88,7 +90,7 @@ function MetasSummary({ goals }: { goals: Goal[] }) {
           </div>
           <div className="flex items-baseline gap-3 mt-1 flex-wrap">
             <span className="text-3xl sm:text-4xl font-extrabold font-mono-tabular tracking-tight text-foreground">
-              {fmt(totals.totalSaved)}
+              {fmt(totals.totalAvailable)}
             </span>
             <span className="text-xs font-bold font-mono-tabular px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
               {totals.globalPct.toFixed(1)}% avance
@@ -136,10 +138,13 @@ function MetasSummary({ goals }: { goals: Goal[] }) {
 }
 
 const STATUS_TABS = [
-  { k: "all", label: "Todas las metas" },
+  { k: "all", label: "Todas" },
   { k: "active", label: "En progreso" },
-  { k: "completed", label: "Alcanzadas" },
+  { k: "ready", label: "Listas para usar" },
+  { k: "finalized", label: "Finalizadas" },
 ] as const;
+
+type MetasStatusFilter = (typeof STATUS_TABS)[number]["k"];
 
 function MetasControls({
   showFolderTree,
@@ -150,10 +155,10 @@ function MetasControls({
   onQueryChange,
 }: {
   showFolderTree: boolean;
-  statusFilter: "all" | "active" | "completed";
+  statusFilter: MetasStatusFilter;
   query: string;
   onToggleFolderTree: () => void;
-  onStatusFilterChange: (value: "all" | "active" | "completed") => void;
+  onStatusFilterChange: (value: MetasStatusFilter) => void;
   onQueryChange: (value: string) => void;
 }) {
   return (
@@ -318,10 +323,14 @@ export function MetasV2() {
   const {
     goals,
     goalFolders,
+    transactions = [],
     addGoal,
     updateGoal,
     removeGoal,
     contributeGoal,
+    spendFromGoal,
+    finalizeGoal,
+    reopenGoal,
     accounts,
     addGoalFolder,
     updateGoalFolder,
@@ -332,7 +341,7 @@ export function MetasV2() {
 
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "completed">("all");
+  const [statusFilter, setStatusFilter] = useState<MetasStatusFilter>("all");
   const [showFolderTree, setShowFolderTree] = useState(true);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -341,6 +350,8 @@ export function MetasV2() {
   const [openGoalModal, setOpenGoalModal] = useState(false);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
   const [deleteGoal, setDeleteGoal] = useState<Goal | null>(null);
+  const [spendGoal, setSpendGoal] = useState<Goal | null>(null);
+  const [finalizeGoalTarget, setFinalizeGoalTarget] = useState<Goal | null>(null);
 
   const [openFolderModal, setOpenFolderModal] = useState(false);
   const [editingFolder, setEditingFolder] = useState<GoalFolder | null>(null);
@@ -372,9 +383,10 @@ export function MetasV2() {
           if (!g.folderId || !validFolderIds.has(g.folderId)) return false;
         }
 
-        const isCompleted = g.saved >= g.target;
-        if (statusFilter === "active" && isCompleted) return false;
-        if (statusFilter === "completed" && !isCompleted) return false;
+        const lifecycle = getGoalLifecycleState(g);
+        if (statusFilter === "active" && lifecycle !== "active") return false;
+        if (statusFilter === "ready" && lifecycle !== "ready") return false;
+        if (statusFilter === "finalized" && lifecycle !== "finalized") return false;
 
         if (query.trim()) {
           const q = query.toLowerCase();
@@ -430,7 +442,7 @@ export function MetasV2() {
       <MetasHeader onNewFolder={() => handleOpenNewFolder()} onNewGoal={openNewGoal} />
 
       <div className="pt-4">
-        <MetasSummary goals={goals} />
+        <MetasSummary goals={goals} transactions={transactions} accounts={accounts} />
 
         <section className="lg:hidden px-4 sm:px-6 mb-3" aria-label="Organizador por carpetas">
           <FolderChips
@@ -489,10 +501,13 @@ export function MetasV2() {
             totalGoalsCount={goals.length}
             visibleGoals={visibleGoals}
             goalFolders={goalFolders}
+            transactions={transactions}
+            accounts={accounts}
             selectedId={selectedId}
             showFolderTree={showFolderTree}
             onSelectGoal={handleSelectGoal}
             onOpenNewGoal={openNewGoal}
+            onQuickSpend={(g) => setSpendGoal(g)}
             onResetFilters={() => {
               setSelectedFolderId(null);
               setStatusFilter("all");
@@ -508,11 +523,18 @@ export function MetasV2() {
               <GoalInspectorContent
                 goal={selectedGoal}
                 accounts={accounts}
+                transactions={transactions}
                 onClose={() => setSelectedId(null)}
                 onEdit={() => setEditingGoal(selectedGoal)}
                 onDelete={() => setDeleteGoal(selectedGoal)}
                 onTogglePin={() => updateGoal(selectedGoal.id, { pinned: !selectedGoal.pinned })}
                 onContribute={(amt, date, acc) => contributeGoal(selectedGoal.id, amt, date, acc)}
+                onOpenSpend={() => setSpendGoal(selectedGoal)}
+                onOpenFinalize={() => setFinalizeGoalTarget(selectedGoal)}
+                onReopen={async () => {
+                  await reopenGoal(selectedGoal.id);
+                  toast.success("Meta reabierta");
+                }}
               />
             ) : (
               <div className="rounded-xl border border-dashed border-border-subtle p-10 text-center flex flex-col items-center justify-center bg-card/40">
@@ -534,6 +556,8 @@ export function MetasV2() {
 
       <MetasDialogs
         selectedGoal={selectedGoal}
+        goals={goals}
+        transactions={transactions}
         accounts={accounts}
         goalFolders={goalFolders}
         selectedFolderId={selectedFolderId}
@@ -545,6 +569,10 @@ export function MetasV2() {
         setEditingGoal={setEditingGoal}
         deleteGoal={deleteGoal}
         setDeleteGoal={setDeleteGoal}
+        spendGoal={spendGoal}
+        setSpendGoal={setSpendGoal}
+        finalizeGoalTarget={finalizeGoalTarget}
+        setFinalizeGoalTarget={setFinalizeGoalTarget}
         openFolderModal={openFolderModal}
         setOpenFolderModal={setOpenFolderModal}
         editingFolder={editingFolder}
@@ -558,6 +586,9 @@ export function MetasV2() {
         updateGoal={updateGoal}
         removeGoal={removeGoal}
         contributeGoal={contributeGoal}
+        spendFromGoal={spendFromGoal}
+        finalizeGoal={finalizeGoal}
+        reopenGoal={reopenGoal}
         addGoalFolder={addGoalFolder}
         updateGoalFolder={updateGoalFolder}
         removeGoalFolder={removeGoalFolder}

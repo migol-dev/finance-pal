@@ -16,6 +16,7 @@ import { useAccountMutations } from '@/hooks/mutations/useAccountMutations';
 import { useTransactionMutations } from '@/hooks/mutations/useTransactionMutations';
 import { useFixedItemMutations } from '@/hooks/mutations/useFixedItemMutations';
 import { useGoalMutations } from '@/hooks/mutations/useGoalMutations';
+import type { FinalizeGoalInput, SpendFromGoalInput } from '@/store/slices/goal-slice';
 import { useGoalFolderMutations } from '@/hooks/mutations/useGoalFolderMutations';
 import { useDebtMutations } from '@/hooks/mutations/useDebtMutations';
 import { useBudgetMutations } from '@/hooks/mutations/useBudgetMutations';
@@ -396,6 +397,11 @@ export function useFinanceData() {
     removeGoal: (id: string) => goalM.removeGoal.mutateAsync(id),
     contributeGoal: (id: string, amount: number, date?: string, accountId?: string) =>
       goalM.contributeToGoal.mutateAsync({ id, amount, date, accountId }),
+    spendFromGoal: (input: SpendFromGoalInput) =>
+      goalM.spendFromGoal.mutateAsync(input),
+    finalizeGoal: (input: FinalizeGoalInput) =>
+      goalM.finalizeGoal.mutateAsync(input),
+    reopenGoal: (goalId: string) => goalM.reopenGoal.mutateAsync(goalId),
 
     // goal folders
     addGoalFolder: (f: Omit<GoalFolder, 'id'>) => folderM.addGoalFolder.mutateAsync(f),

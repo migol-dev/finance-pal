@@ -13,9 +13,11 @@ import {
   createGoalFolderSchema,
   createGoalSchema,
   createTransactionSchema,
+  finalizeGoalSchema,
   prepareSoftDeleteSchema,
   recordDebtPaymentSchema,
   restoreTrashItemSchema,
+  spendGoalSchema,
   toggleFixedItemSchema,
   unwrapZodObjectSchema,
   updateAccountSchema,
@@ -64,6 +66,8 @@ export const MCP_WRITE_TOOL_NAMES = new Set([
   'create_fixed_item',
   'update_fixed_item',
   'contribute_goal',
+  'spend_goal',
+  'finalize_goal',
   'record_debt_payment',
   'update_debt_payment',
   'create_goal',
@@ -278,6 +282,7 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           ...optional(normalizeExternalPayeeInput(args.external_payee), 'p_external_payee'),
           ...optional(args.installments, 'p_installments'),
           ...optional(args.is_yield, 'p_is_yield'),
+          ...optional(args.goal_meta, 'p_goal_meta'),
         },
         summarize: (res) => ({ entity_type: 'transaction', entity_id: res.id, amount: args.amount }),
       }),
@@ -317,6 +322,7 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           ...clearable(args.icon, 'p_icon', 'p_clear_icon'),
           ...clearable(args.installments, 'p_installments', 'p_clear_installments'),
           ...optional(args.is_yield, 'p_is_yield'),
+          ...clearable(args.goal_meta, 'p_goal_meta', 'p_clear_goal_meta'),
         },
         summarize: () => ({ entity_type: 'transaction', entity_id: args.transaction_id }),
       }),
@@ -457,6 +463,70 @@ export function registerWriteTools(server: McpServer, token: McpTokenPayload): v
           ...optional(args.note, 'p_note'),
         },
         summarize: () => ({ entity_type: 'goal', entity_id: args.goal_id, amount: args.amount }),
+      }),
+  );
+
+  server.registerTool(
+    'spend_goal',
+    {
+      title: 'Gastar de Meta de Ahorro Cumplida',
+      description:
+        'Registra un gasto real vinculado a una meta cumplida, liberando lo ya apartado sin doble descuento y excluyéndolo por defecto de presupuestos mensuales.',
+      inputSchema: spendGoalSchema,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async (args) =>
+      executeRpcTool({
+        token,
+        toolName: 'spend_goal',
+        requiredScope: 'mcp:write:goals',
+        isWrite: true,
+        rpcName: 'mcp_spend_goal',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          p_idempotency_key: args.idempotency_key ?? null,
+          p_goal_id: args.goal_id,
+          p_concept: args.concept,
+          p_amount: args.amount,
+          ...optional(args.category, 'p_category'),
+          ...optional(args.date, 'p_date'),
+          ...optional(args.account_id, 'p_account_id'),
+          ...optional(args.payment_method, 'p_payment_method'),
+          ...optional(args.note, 'p_note'),
+          ...(args.count_in_budget !== undefined ? { p_count_in_budget: args.count_in_budget } : {}),
+          ...(args.finalize_after !== undefined ? { p_finalize_after: args.finalize_after } : {}),
+          ...optional(args.installments, 'p_installments'),
+        },
+        summarize: () => ({ entity_type: 'goal', entity_id: args.goal_id, amount: args.amount }),
+      }),
+  );
+
+  server.registerTool(
+    'finalize_goal',
+    {
+      title: 'Finalizar Meta de Ahorro y Asignar Sobrante',
+      description:
+        'Marca una meta cumplida como finalizada y opcionalmente devuelve el sobrante a disponible o lo transfiere a otra meta activa sin duplicar ahorro mensual.',
+      inputSchema: finalizeGoalSchema,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async (args) =>
+      executeRpcTool({
+        token,
+        toolName: 'finalize_goal',
+        requiredScope: 'mcp:write:goals',
+        isWrite: true,
+        rpcName: 'mcp_finalize_goal',
+        rpcParams: {
+          p_grant_id: token.grantId,
+          p_idempotency_key: args.idempotency_key ?? null,
+          p_goal_id: args.goal_id,
+          p_surplus_action: args.surplus_action,
+          ...optional(args.surplus_account_id, 'p_surplus_account_id'),
+          ...optional(args.target_goal_id, 'p_target_goal_id'),
+          ...optional(args.date, 'p_date'),
+        },
+        summarize: () => ({ entity_type: 'goal', entity_id: args.goal_id }),
       }),
   );
 
