@@ -8,10 +8,12 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -99,6 +101,7 @@ private fun familyDisplayName(family: String): String = when (family) {
     else -> "Widget Finance Pal"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ConfigureSheetScreen(
     family: String,
@@ -108,9 +111,21 @@ private fun ConfigureSheetScreen(
     onSave: (WidgetInstanceConfig) -> Unit,
 ) {
     var draft by remember { mutableStateOf(initial) }
-    val emerald = Color(0xFF1F7A5B)
-    val ink = Color(0xFF1A1A19)
-    val muted = Color(0xFF45423D)
+    val systemDark = isSystemInDarkTheme()
+    val isDark = when (draft.themeStyle) {
+        "obsidian_dark" -> true
+        "editorial_light" -> false
+        else -> systemDark
+    }
+    val surface = if (isDark) Color(0xFF141413) else Color(0xFFFAF8F5)
+    val chipBg = if (isDark) Color(0xFF1F1F1D) else Color(0xFFF3EFE8)
+    val chipBorder = if (isDark) Color(0xFF2E2E2B) else Color(0xFFE5DFD3)
+    val handle = if (isDark) Color(0xFF3E3E3A) else Color(0xFFD5CFC4)
+    val emerald = if (isDark) Color(0xFF35D49A) else Color(0xFF1F7A5B)
+    val onEmerald = if (isDark) Color(0xFF0D0D0C) else Color.White
+    val activeChipBg = if (isDark) Color(0xFF162C24) else Color(0xFFE4F4EE)
+    val ink = if (isDark) Color(0xFFEDEDEB) else Color(0xFF1A1A19)
+    val muted = if (isDark) Color(0xFFB0ADA7) else Color(0xFF45423D)
 
     Box(
         modifier = Modifier
@@ -122,7 +137,7 @@ private fun ConfigureSheetScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(Color(0xFFFAF8F5))
+                .background(surface)
                 .clickable(enabled = false) {}
                 .padding(horizontal = 20.dp, vertical = 16.dp)
                 .verticalScroll(rememberScrollState()),
@@ -132,7 +147,7 @@ private fun ConfigureSheetScreen(
                     .align(Alignment.CenterHorizontally)
                     .padding(bottom = 12.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(Color(0xFFD5CFC4))
+                    .background(handle)
                     .height(4.dp)
                     .fillMaxWidth(0.12f),
             )
@@ -149,7 +164,7 @@ private fun ConfigureSheetScreen(
             )
             Spacer(Modifier.height(16.dp))
 
-            SectionLabel("TEMA DEL WIDGET")
+            SectionLabel("TEMA DEL WIDGET", muted)
             ChipRow(
                 options = listOf(
                     "follow_app" to "App",
@@ -158,11 +173,16 @@ private fun ConfigureSheetScreen(
                     "material_you" to "Material You",
                 ),
                 selected = draft.themeStyle,
+                accent = emerald,
+                activeBg = activeChipBg,
+                idleBg = chipBg,
+                idleBorder = chipBorder,
+                ink = ink,
                 onSelect = { draft = draft.copy(themeStyle = it) },
             )
             Spacer(Modifier.height(14.dp))
 
-            SectionLabel("COLOR DE ACENTO")
+            SectionLabel("COLOR DE ACENTO", muted)
             ChipRow(
                 options = listOf(
                     "emerald" to "Esmeralda",
@@ -172,33 +192,53 @@ private fun ConfigureSheetScreen(
                     "violet" to "Violeta",
                 ),
                 selected = draft.accentColor,
+                accent = emerald,
+                activeBg = activeChipBg,
+                idleBg = chipBg,
+                idleBorder = chipBorder,
+                ink = ink,
                 onSelect = { draft = draft.copy(accentColor = it) },
             )
             Spacer(Modifier.height(14.dp))
 
-            SectionLabel("OPACIDAD DE FONDO")
+            SectionLabel("OPACIDAD DE FONDO", muted)
             ChipRow(
                 options = listOf("100" to "100%", "90" to "90%", "75" to "75%", "65" to "65%"),
                 selected = draft.backgroundOpacityPct.toString(),
+                accent = emerald,
+                activeBg = activeChipBg,
+                idleBg = chipBg,
+                idleBorder = chipBorder,
+                ink = ink,
                 onSelect = { draft = draft.copy(backgroundOpacityPct = it.toIntOrNull() ?: 100) },
             )
 
             if (family == "goal_spotlight" && !snapshot?.goals.isNullOrEmpty()) {
                 Spacer(Modifier.height(14.dp))
-                SectionLabel("META VINCULADA")
+                SectionLabel("META VINCULADA", muted)
                 ChipRow(
                     options = snapshot!!.goals.map { it.id to it.name },
                     selected = draft.targetGoalIds?.firstOrNull() ?: snapshot.goals.first().id,
+                    accent = emerald,
+                    activeBg = activeChipBg,
+                    idleBg = chipBg,
+                    idleBorder = chipBorder,
+                    ink = ink,
                     onSelect = { draft = draft.copy(targetGoalIds = listOf(it)) },
                 )
             }
 
             if (family == "credit_radar" && !snapshot?.creditCards.isNullOrEmpty()) {
                 Spacer(Modifier.height(14.dp))
-                SectionLabel("TARJETA VINCULADA")
+                SectionLabel("TARJETA VINCULADA", muted)
                 ChipRow(
                     options = snapshot!!.creditCards.map { it.accountId to it.name },
                     selected = draft.targetAccountIds?.firstOrNull() ?: snapshot.creditCards.first().accountId,
+                    accent = emerald,
+                    activeBg = activeChipBg,
+                    idleBg = chipBg,
+                    idleBorder = chipBorder,
+                    ink = ink,
                     onSelect = { draft = draft.copy(targetAccountIds = listOf(it)) },
                 )
             }
@@ -212,7 +252,7 @@ private fun ConfigureSheetScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Ocultar montos (••••)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink)
-                        Text("Alternador permanente 👁 en este widget.", fontSize = 11.sp, color = muted)
+                        Text("Alternador permanente en cada widget.", fontSize = 11.sp, color = muted)
                     }
                     Switch(
                         checked = draft.isMasked,
@@ -226,7 +266,7 @@ private fun ConfigureSheetScreen(
                 onClick = { onSave(draft) },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = emerald, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = emerald, contentColor = onEmerald),
             ) {
                 Text("Aplicar cambios al widget", fontWeight = FontWeight.Bold)
             }
@@ -236,35 +276,42 @@ private fun ConfigureSheetScreen(
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+private fun SectionLabel(text: String, color: Color) {
     Text(
         text = text,
         fontSize = 10.sp,
         fontWeight = FontWeight.Bold,
-        color = Color(0xFF45423D),
+        color = color,
         modifier = Modifier.padding(bottom = 6.dp),
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChipRow(
     options: List<Pair<String, String>>,
     selected: String,
+    accent: Color,
+    activeBg: Color,
+    idleBg: Color,
+    idleBorder: Color,
+    ink: Color,
     onSelect: (String) -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for ((key, label) in options) {
             val active = key == selected
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (active) Color(0xFFE4F4EE) else Color(0xFFF3EFE8))
+                    .background(if (active) activeBg else idleBg)
                     .border(
                         width = 1.dp,
-                        color = if (active) Color(0xFF1F7A5B) else Color(0xFFE5DFD3),
+                        color = if (active) accent else idleBorder,
                         shape = RoundedCornerShape(10.dp),
                     )
                     .clickable { onSelect(key) }
@@ -274,7 +321,7 @@ private fun ChipRow(
                     text = label,
                     fontSize = 12.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    color = if (active) Color(0xFF1F7A5B) else Color(0xFF1A1A19),
+                    color = if (active) accent else ink,
                 )
             }
         }

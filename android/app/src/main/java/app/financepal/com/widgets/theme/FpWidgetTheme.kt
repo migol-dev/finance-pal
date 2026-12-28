@@ -1,6 +1,7 @@
 package app.financepal.com.widgets.theme
 
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -46,21 +47,26 @@ object FpWidgetTheme {
     ): FpWidgetPalette {
         val alpha = (config.backgroundOpacityPct.coerceIn(65, 100) / 100f)
         val effectiveAccent = config.accentColor.ifBlank { appAccent }
+        val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val style = when (config.themeStyle) {
             "editorial_light" -> "light"
             "obsidian_dark" -> "dark"
             "material_you" -> "material_you"
-            else -> if (appTheme == "dark") "dark" else "light"
+            else -> when (appTheme) {
+                "dark" -> "dark"
+                "light" -> "light"
+                else -> if (systemDark) "dark" else "light"
+            }
         }
 
         if (style == "material_you" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val surfaceBase = Color(context.getColor(android.R.color.system_neutral1_50))
-            val subtleBase = Color(context.getColor(android.R.color.system_neutral2_100))
-            val primaryColor = Color(context.getColor(android.R.color.system_accent1_600))
-            val primaryContainer = Color(context.getColor(android.R.color.system_accent1_100))
-            val onSurface = Color(context.getColor(android.R.color.system_neutral1_900))
-            val muted = Color(context.getColor(android.R.color.system_neutral2_700))
-            val outline = Color(context.getColor(android.R.color.system_neutral2_300))
+            val surfaceBase = Color(context.getColor(if (systemDark) android.R.color.system_neutral1_900 else android.R.color.system_neutral1_50))
+            val subtleBase = Color(context.getColor(if (systemDark) android.R.color.system_neutral2_800 else android.R.color.system_neutral2_100))
+            val primaryColor = Color(context.getColor(if (systemDark) android.R.color.system_accent1_300 else android.R.color.system_accent1_600))
+            val primaryContainer = Color(context.getColor(if (systemDark) android.R.color.system_accent1_800 else android.R.color.system_accent1_100))
+            val onSurface = Color(context.getColor(if (systemDark) android.R.color.system_neutral1_50 else android.R.color.system_neutral1_900))
+            val muted = Color(context.getColor(if (systemDark) android.R.color.system_neutral2_300 else android.R.color.system_neutral2_700))
+            val outline = Color(context.getColor(if (systemDark) android.R.color.system_neutral2_700 else android.R.color.system_neutral2_300))
             return FpWidgetPalette(
                 surface = surfaceBase.copy(alpha = alpha),
                 surfaceSubtle = subtleBase,
@@ -69,11 +75,11 @@ object FpWidgetTheme {
                 hairline = outline,
                 primary = primaryColor,
                 primaryContainer = primaryContainer,
-                onPrimary = Color.White,
-                warning = Color(0xFFE29412),
-                warningContainer = Color(0xFFFBF0D9),
-                danger = Color(0xFFBA4961),
-                dangerContainer = Color(0xFFF8E5E9),
+                onPrimary = if (systemDark) Color(0xFF0D0D0C) else Color.White,
+                warning = if (systemDark) Color(0xFFF5A518) else Color(0xFFE29412),
+                warningContainer = if (systemDark) Color(0xFF332611) else Color(0xFFFBF0D9),
+                danger = if (systemDark) Color(0xFFFB7188) else Color(0xFFBA4961),
+                dangerContainer = if (systemDark) Color(0xFF36181E) else Color(0xFFF8E5E9),
             )
         }
 
