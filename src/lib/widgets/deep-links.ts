@@ -63,10 +63,14 @@ export function parseWidgetDeepLink(rawUrl: string): ParsedWidgetDeepLink | null
   if (parsed.pathname !== WIDGET_DEEP_LINK_PATH) return null;
 
   const routeRaw = parsed.searchParams.get("route") ?? "/";
-  const baseRoute = routeRaw.split("?")[0] || "/";
+  const [baseRouteRaw, inlineQuery] = routeRaw.split("?");
+  const baseRoute = baseRouteRaw || "/";
   if (!WIDGET_ALLOWED_ROUTES.has(baseRoute)) return null;
 
   const nextParams = new URLSearchParams();
+  if (inlineQuery) {
+    appendSafeParams(new URLSearchParams(inlineQuery), nextParams);
+  }
   appendSafeParams(parsed.searchParams, nextParams);
 
   const quickTxRaw = parsed.searchParams.get("quickTx");

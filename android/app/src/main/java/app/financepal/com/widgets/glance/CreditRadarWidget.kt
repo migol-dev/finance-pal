@@ -118,11 +118,16 @@ private fun CreditContent(
                 FpHeaderRow("Mis Tarjetas", palette) { FpPrivacyToggleChip(config, palette) }
                 Spacer(GlanceModifier.height(8.dp))
                 for (c in allCards.take(3)) {
+                    val cardTone = when (c.utilizationTone) {
+                        "high" -> "danger"
+                        "moderate" -> "warning"
+                        else -> "ok"
+                    }
                     Column(modifier = GlanceModifier.fillMaxWidth()) {
                         FpHeaderRow(cardTitle(c), palette) { Text(dueText(c.daysUntilDue), style = TextStyle(color = ColorProvider(palette.onSurfaceMuted), fontSize = 9.sp)) }
                         Text(WidgetMoneyFormatter.formatCompactCents(c.paymentToAvoidInterestCents, currency, m), style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = 15.sp, fontWeight = FontWeight.Bold))
                         Spacer(GlanceModifier.height(3.dp))
-                        FpProgressBar(c.utilizationPct, 150.dp, palette, usageTone, 5.dp)
+                        FpProgressBar(c.utilizationPct, 150.dp, palette, cardTone, 5.dp)
                         Spacer(GlanceModifier.height(10.dp))
                     }
                 }

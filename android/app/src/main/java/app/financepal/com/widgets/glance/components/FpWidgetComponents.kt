@@ -7,8 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.currentState
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -36,6 +38,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.financepal.com.MainActivity
 import app.financepal.com.widgets.bridge.WidgetUpdateDispatcher
+import app.financepal.com.widgets.glance.WidgetRegistry
 import app.financepal.com.widgets.model.PendingWidgetAction
 import app.financepal.com.widgets.model.PendingWidgetActionPayload
 import app.financepal.com.widgets.model.WidgetDomainSnapshot
@@ -104,6 +107,7 @@ class FpPrivacyToggleAction : ActionCallback {
         parameters: ActionParameters,
     ) {
         val manager = GlanceAppWidgetManager(context)
+        WidgetRegistry.install()
         val appWidgetId = parameters[KEY_WIDGET_ID] ?: manager.getAppWidgetId(glanceId)
         val family = parameters[KEY_FAMILY] ?: "liquidity_pulse"
         WidgetEncryptedStore.togglePrivacyMask(context, appWidgetId, family)
@@ -121,6 +125,7 @@ class FpQuickGoalContributeAction : ActionCallback {
         val goalId = parameters[KEY_GOAL_ID] ?: return
         val amountCents = parameters[KEY_AMOUNT_CENTS] ?: return
         if (amountCents <= 0L) return
+        WidgetRegistry.install()
         val action = PendingWidgetAction(
             actionId = UUID.randomUUID().toString(),
             createdAt = Instant.now().toString(),
@@ -141,6 +146,7 @@ class FpMarkFixedPaidAction : ActionCallback {
     ) {
         val fixedId = parameters[KEY_FIXED_ID] ?: return
         val dueISO = parameters[KEY_DUE_ISO] ?: return
+        WidgetRegistry.install()
         val action = PendingWidgetAction(
             actionId = UUID.randomUUID().toString(),
             createdAt = Instant.now().toString(),
@@ -162,6 +168,7 @@ class FpCreditYieldAction : ActionCallback {
         val accountId = parameters[KEY_ACCOUNT_ID] ?: return
         val amountCents = parameters[KEY_AMOUNT_CENTS] ?: return
         if (amountCents <= 0L) return
+        WidgetRegistry.install()
         val action = PendingWidgetAction(
             actionId = UUID.randomUUID().toString(),
             createdAt = Instant.now().toString(),
@@ -185,6 +192,7 @@ class FpQuickPresetAction : ActionCallback {
         val category = parameters[KEY_PRESET_CATEGORY] ?: "Otros"
         val type = parameters[KEY_PRESET_TYPE] ?: "expense"
         val accountId = parameters[KEY_ACCOUNT_ID]
+        WidgetRegistry.install()
         val action = PendingWidgetAction(
             actionId = UUID.randomUUID().toString(),
             createdAt = Instant.now().toString(),
@@ -207,6 +215,7 @@ class FpQuickPresetAction : ActionCallback {
 fun FpWidgetSurface(
     palette: FpWidgetPalette,
     padding: Dp = 14.dp,
+    verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
     onClick: Action? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -216,7 +225,7 @@ fun FpWidgetSurface(
         .background(palette.surface)
         .padding(padding)
     val finalMod = if (onClick != null) baseMod.clickable(onClick) else baseMod
-    Column(modifier = finalMod, content = content)
+    Column(modifier = finalMod, verticalAlignment = verticalAlignment, content = content)
 }
 
 @Composable
@@ -355,17 +364,22 @@ fun FpVerticalDivider(palette: FpWidgetPalette, height: Dp = 120.dp) {
     ) {}
 }
 
+@Composable
 fun loadWidgetContextData(
     context: Context,
     appWidgetId: Int,
     family: String,
 ): Triple<WidgetDomainSnapshot?, WidgetInstanceConfig, FpWidgetPalette> {
+    // Reading this Glance preference key subscribes the composition to refreshes triggered by
+    // WidgetRegistry.refreshSingleHandler / refreshAllHandler (sync, config edits, 1-tap actions).
+    val prefs = currentState<Preferences>()
+    val _nonce = prefs[WidgetRegistry.KEY_REFRESH_NONCE] ?: 0L
     val snapshot = WidgetEncryptedStore.loadSnapshot(context)
     val config = WidgetEncryptedStore.getConfig(context, appWidgetId, family)
     val palette = FpWidgetTheme.resolvePalette(
         context = context,
         config = config,
-        appTheme = snapshot?.appTheme ?: "light",
+        appTheme = snapshot?.appTheme ?: "system",
         appAccent = snapshot?.appAccent ?: "emerald",
     )
     return Triple(snapshot, config, palette)

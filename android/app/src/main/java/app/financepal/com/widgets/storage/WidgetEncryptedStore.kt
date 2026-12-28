@@ -3,6 +3,7 @@ package app.financepal.com.widgets.storage
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.util.Log
 import app.financepal.com.widgets.model.PendingWidgetAction
 import app.financepal.com.widgets.model.WidgetDomainSnapshot
 import app.financepal.com.widgets.model.WidgetInstanceConfig
@@ -81,7 +82,8 @@ object WidgetEncryptedStore {
             val cipher = Cipher.getInstance(CIPHER_TRANSFORM)
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
             String(cipher.doFinal(body), Charsets.UTF_8)
-        } catch (_: Exception) {
+        } catch (err: Exception) {
+            Log.e("WidgetEncryptedStore", "readEncrypted($fileName) failed", err)
             null
         }
     }
@@ -94,7 +96,8 @@ object WidgetEncryptedStore {
         val json = readEncrypted(context, FILE_SNAPSHOT) ?: return null
         return try {
             gson.fromJson(json, WidgetDomainSnapshot::class.java)
-        } catch (_: Exception) {
+        } catch (err: Exception) {
+            Log.e("WidgetEncryptedStore", "loadSnapshot Gson failed", err)
             null
         }
     }

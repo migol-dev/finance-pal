@@ -3,9 +3,13 @@ package app.financepal.com.widgets.glance
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import app.financepal.com.widgets.bridge.WidgetUpdateDispatcher
 import app.financepal.com.widgets.model.WidgetInstanceConfig
 import app.financepal.com.widgets.storage.WidgetEncryptedStore
@@ -18,6 +22,7 @@ import kotlinx.coroutines.launch
  */
 object WidgetRegistry {
     private val scope = CoroutineScope(Dispatchers.IO)
+    val KEY_REFRESH_NONCE = longPreferencesKey("fp_refresh_nonce")
 
     private val entries: Map<String, Pair<Class<*>, () -> GlanceAppWidget>> = mapOf(
         "liquidity_pulse" to (LiquidityPulseWidgetReceiver::class.java to ::LiquidityPulseWidget),
@@ -38,8 +43,21 @@ object WidgetRegistry {
                 val widget = entries[family]?.second?.invoke() ?: return@launch
                 try {
                     val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
+                    updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+                        prefs.toMutablePreferences().apply {
+                            this[KEY_REFRESH_NONCE] = System.nanoTime()
+                        }
+                    }
                     widget.update(context, glanceId)
                 } catch (_: Exception) {
+                    val ids = GlanceAppWidgetManager(context).getGlanceIds(widget.javaClass)
+                    for (gid in ids) {
+                        updateAppWidgetState(context, PreferencesGlanceStateDefinition, gid) { prefs ->
+                            prefs.toMutablePreferences().apply {
+                                this[KEY_REFRESH_NONCE] = System.nanoTime()
+                            }
+                        }
+                    }
                     widget.updateAll(context)
                 }
             }
@@ -52,7 +70,18 @@ object WidgetRegistry {
                 if (ids.isNotEmpty()) {
                     count += ids.size
                     val widget = pair.second()
-                    scope.launch { widget.updateAll(context) }
+                    scope.launch {
+                        val glanceIds = GlanceAppWidgetManager(context).getGlanceIds(widget.javaClass)
+                        val nonce = System.nanoTime()
+                        for (gid in glanceIds) {
+                            updateAppWidgetState(context, PreferencesGlanceStateDefinition, gid) { prefs ->
+                                prefs.toMutablePreferences().apply {
+                                    this[KEY_REFRESH_NONCE] = nonce
+                                }
+                            }
+                        }
+                        widget.updateAll(context)
+                    }
                 }
             }
             count

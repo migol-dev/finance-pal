@@ -114,7 +114,7 @@ private fun BudgetsContent(
                 FpHeaderRow("Presupuestos del mes", palette) { FpPrivacyToggleChip(config, palette) }
                 Spacer(GlanceModifier.height(8.dp))
                 for (b in items.take(3)) {
-                    BudgetRow(b, currency, m, palette, if (sizeClass == WidgetSizeClass.SPLIT_4X2) 300 else 150)
+                    BudgetRow(b, currency, m, palette, if (sizeClass == WidgetSizeClass.SPLIT_4X2) 260 else 150)
                     Spacer(GlanceModifier.height(6.dp))
                 }
             }

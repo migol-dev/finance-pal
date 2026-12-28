@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -177,11 +178,22 @@ private fun QuickCaptureOverlay(
                 }
             }
 
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = ink,
+                unfocusedTextColor = ink,
+                cursorColor = emerald,
+                focusedBorderColor = emerald,
+                unfocusedBorderColor = Color(0xFF3A3A36),
+                focusedLabelColor = emerald,
+                unfocusedLabelColor = muted,
+            )
+
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it },
-                label = { Text("Monto (MXN)", color = muted) },
+                label = { Text("Monto (MXN)") },
                 singleLine = true,
+                colors = fieldColors,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -190,8 +202,9 @@ private fun QuickCaptureOverlay(
                 OutlinedTextField(
                     value = concept,
                     onValueChange = { concept = it },
-                    label = { Text("Concepto", color = muted) },
+                    label = { Text("Concepto") },
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
