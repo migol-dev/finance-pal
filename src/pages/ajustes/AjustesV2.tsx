@@ -11,6 +11,7 @@ import {
   Sparkles,
   Tag,
   Bot,
+  LayoutGrid,
   ChevronRight,
 } from "lucide-react";
 import { useFinanceData } from "@/hooks/useFinanceData";
@@ -26,6 +27,7 @@ import { CategoriasSection } from "./secciones/CategoriasSection";
 import { AparienciaSection } from "./secciones/AparienciaSection";
 import { AccesibilidadSection } from "./secciones/AccesibilidadSection";
 import { NotificacionesSection } from "./secciones/NotificacionesSection";
+import { WidgetsSection } from "./secciones/WidgetsSection";
 import { DatosSection } from "./secciones/DatosSection";
 import { SeguridadSection } from "./secciones/SeguridadSection";
 import { ConectoresSection } from "./secciones/ConectoresSection";
@@ -83,6 +85,12 @@ const SECTION_BLOCKS: readonly SectionBlock[] = [
         title: "Notificaciones",
         description: "Alertas push, avisos de corte y recordatorios",
         icon: Bell,
+      },
+      {
+        id: "widgets",
+        title: "Widgets de Inicio",
+        description: "8 familias adaptativas para pantalla principal Android",
+        icon: LayoutGrid,
       },
     ],
   },
@@ -164,6 +172,7 @@ export const AjustesV2 = memo(function AjustesV2() {
       apariencia: accentColor,
       accesibilidad: `${textScalePercent}%`,
       notificaciones: notifications?.enabled ? "Activas" : "Pausadas",
+      widgets: "8 familias",
       datos: isSupabaseEnabled && session ? "Nube activa" : "Local",
       seguridad:
         hasPendingUpdate && updateInfo
@@ -199,6 +208,8 @@ export const AjustesV2 = memo(function AjustesV2() {
         return <AccesibilidadSection onBack={handleBack} />;
       case "notificaciones":
         return <NotificacionesSection onBack={handleBack} />;
+      case "widgets":
+        return <WidgetsSection onBack={handleBack} />;
       case "datos":
         return <DatosSection onBack={handleBack} />;
       case "seguridad":

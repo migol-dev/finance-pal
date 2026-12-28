@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { getGoalProgress, localDateNow } from "./goal-helpers";
 import { GoalExpensesList } from "./GoalExpensesList";
+import { PinToHomeButton } from "@/components/widgets/PinToHomeButton";
 
 interface GoalInspectorContentProps {
   goal: Goal;
@@ -591,7 +592,13 @@ export function GoalInspectorContent({
         )}
       </div>
 
-      <div className="pt-2 border-t border-border-subtle">
+      <div className="pt-2 border-t border-border-subtle space-y-2">
+        <PinToHomeButton
+          family="goal_spotlight"
+          presetConfig={{ targetGoalIds: [goal.id] }}
+          label="Fijar meta en pantalla principal"
+          className="w-full justify-center"
+        />
         <Button
           variant="ghost"
           size="sm"

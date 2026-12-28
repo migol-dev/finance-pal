@@ -6,6 +6,7 @@ import { MONTHS } from "@/lib/finance";
 import { BudgetSummaryRail } from "./BudgetSummaryRail";
 import { BudgetList } from "./BudgetList";
 import { BudgetFormSheet } from "./BudgetFormSheet";
+import { PinToHomeButton } from "@/components/widgets/PinToHomeButton";
 import { usePresupuestosState } from "./usePresupuestosState";
 
 type PresupuestosState = ReturnType<typeof usePresupuestosState>;
@@ -25,14 +26,17 @@ function PresupuestosHeader({
       subtitle={`Control mensual por categoría · ${MONTHS[activeMonth]} ${activeYear}`}
       showMonthSwitcher
       actions={
-        <Button
-          type="button"
-          onClick={onNewBudget}
-          className="min-h-[48px] sm:min-h-[40px] rounded-lg gap-2 text-xs font-semibold"
-        >
-          <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          Nuevo presupuesto
-        </Button>
+        <div className="flex items-center gap-2">
+          <PinToHomeButton family="budgets_radar" label="Fijar widget" />
+          <Button
+            type="button"
+            onClick={onNewBudget}
+            className="min-h-[48px] sm:min-h-[40px] rounded-lg gap-2 text-xs font-semibold"
+          >
+            <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            Nuevo presupuesto
+          </Button>
+        </div>
       }
     />
   );

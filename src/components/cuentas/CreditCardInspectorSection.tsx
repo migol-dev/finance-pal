@@ -15,6 +15,7 @@ import {
 } from "@/lib/finance";
 import { cn } from "@/lib/utils";
 import { PayCreditCardDialog } from "./PayCreditCardDialog";
+import { PinToHomeButton } from "@/components/widgets/PinToHomeButton";
 import type { PayCreditCardInput } from "./useCuentasState";
 
 export interface CreditCardInspectorSectionProps {
@@ -278,6 +279,12 @@ export function CreditCardInspectorSection({
         onOpenPay={() => setPayOpen(true)}
       />
       <CreditUtilizationBlock statement={statement} />
+      <PinToHomeButton
+        family="credit_radar"
+        presetConfig={{ targetAccountIds: [account.id] }}
+        label="Fijar tarjeta en pantalla principal"
+        className="w-full justify-center"
+      />
       <MsiPlansBlock plans={plans} onRequestSettle={setPendingSettle} />
       <PayCreditCardDialog
         open={payOpen}

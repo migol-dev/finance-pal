@@ -4,6 +4,7 @@ export type AjustesSectionId =
   | "apariencia"
   | "accesibilidad"
   | "notificaciones"
+  | "widgets"
   | "datos"
   | "seguridad"
   | "conectores";
