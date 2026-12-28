@@ -12,8 +12,25 @@
 #   public *;
 #}
 
-# Preserve Gson-serialized widget models and Glance receivers/actions
--keepattributes Signature
+# AGP 9 R8 strict full mode: Room 2.6.x consumer rule omits {<init>();}, causing
+# WorkManager's WorkDatabase_Impl.<init>() to be stripped in minified release builds.
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
+-keep class androidx.work.impl.WorkDatabase_Impl {
+    <init>();
+}
+
+# Preserve reflective initializers and Glance widget classes under R8 strict mode
+-keep class * implements androidx.startup.Initializer {
+    <init>();
+}
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget {
+    <init>();
+}
+
+# Preserve Gson-serialized widget models, anonymous TypeToken signatures, and Glance receivers/actions
+-keepattributes Signature,InnerClasses,EnclosingMethod
 -keep class app.financepal.com.widgets.model.** { *; }
 -keep class app.financepal.com.widgets.bridge.FinanceWidgetsPlugin { *; }
 -keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
