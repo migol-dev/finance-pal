@@ -12,6 +12,6 @@
     android:widgetCategory="home_screen"
     android:configure="app.financepal.com.widgets.ui.WidgetConfigureActivity"
     android:widgetFeatures="reconfigurable|configuration_optional"
-    android:previewLayout="@layout/widget_preview_base"
+    android:previewLayout="@layout/widget_preview_budgets_radar"
     android:description="@string/widget_budgets_desc"
     android:updatePeriodMillis="1800000" />
