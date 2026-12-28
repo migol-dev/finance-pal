@@ -17,6 +17,7 @@ import { saveEncryptedState, loadEncryptedState, clearEncryptedState, isEncrypti
 import { audit } from '@/lib/audit-logger';
 import { migrateData, sanitizeMigratedData } from '@/lib/schema-migrations';
 import { writeThemePref } from '@/lib/theme-sync';
+import { clearAndroidWidgetSnapshotSafe } from '@/plugins/finance-widgets';
 import {
   SCHEMA_VERSION,
   generateSecureId,
@@ -256,6 +257,7 @@ export const useFinance = create<State>()(
         resetAll: () => {
           const d = new Date();
           set({ fixedItems: [], transactions: [], goals: [], debts: [], budgets: [], changeLog: [], activeYear: d.getFullYear(), activeMonth: d.getMonth(), appSettings: { accentColor: 'emerald', compactMode: false, glassEffect: true, conflictResolved: false, notifications: DEFAULT_NOTIFICATION_PREFS, accessibility: DEFAULT_ACCESSIBILITY_SETTINGS } });
+          void clearAndroidWidgetSnapshotSafe();
           // Audit log: all data deleted
           supabase.auth.getUser().then(({ data: authData }) => {
             const userId = authData?.user?.id;

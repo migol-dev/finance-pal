@@ -42,6 +42,8 @@ import { hasRemoteDataForUser } from '@/services/cloudSync.service';
 import { handleError } from '@/lib/app-error';
 import { migrateReceiptsToEncrypted } from '@/lib/encrypted-storage';
 import { encryptedQueryStorage } from '@/lib/query-cache-storage';
+import { parseWidgetDeepLink } from '@/lib/widgets/deep-links';
+import { useQuickTxModal } from '@/store/ui-quick-tx-store';
 
 const persister = createAsyncStoragePersister({
   storage: encryptedQueryStorage,
@@ -309,6 +311,19 @@ function AuthGuard() {
     }
   }, [session, mfaRequired, isPasswordRecovery, navigate]);
 
+  useEffect(() => {
+    const handleWidgetRoute = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ to: string; quickTx?: 'expense' | 'income' | 'transfer' }>).detail;
+      if (!detail?.to) return;
+      navigate(detail.to);
+      if (detail.quickTx) {
+        useQuickTxModal.getState().openQuickTx(detail.quickTx);
+      }
+    };
+    window.addEventListener('fp:widget-deeplink', handleWidgetRoute);
+    return () => window.removeEventListener('fp:widget-deeplink', handleWidgetRoute);
+  }, [navigate]);
+
   if (isSupabaseEnabled) {
     if (loading) {
       return <PageSkeleton />;
@@ -469,6 +484,11 @@ const App = () => {
     let handle: { remove: () => Promise<void> } | undefined;
     CapApp.addListener('appUrlOpen', async (event) => {
       const url = event.url;
+      const widgetTarget = parseWidgetDeepLink(url);
+      if (widgetTarget) {
+        window.dispatchEvent(new CustomEvent('fp:widget-deeplink', { detail: widgetTarget }));
+        return;
+      }
       if (!isAllowedAuthCallbackUrl(url) || containsImplicitTokens(url)) {
         if (containsImplicitTokens(url)) {
           console.error('[Auth] Rejected implicit OAuth callback with tokens');

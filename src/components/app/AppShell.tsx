@@ -8,6 +8,7 @@ import { MOBILE_SWIPE_ROUTES } from "./nav-items";
 import { useFinanceData } from "@/hooks/useFinanceData";
 import { useSystemTheme } from "@/hooks/useSystemTheme";
 import { useNotificationScheduler } from "@/hooks/useNotificationScheduler";
+import { useAndroidWidgetSync } from "@/hooks/useAndroidWidgetSync";
 import { NotificationPermissionPrompt } from "./NotificationPermissionPrompt";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
@@ -66,6 +67,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Activar motor reactivo autónomo de notificaciones
   useNotificationScheduler();
+  // Sincronización cifrada y reconciliación 1-toque de widgets Android
+  useAndroidWidgetSync();
 
   const didInit = useRef(false);
   const location = useLocation();
