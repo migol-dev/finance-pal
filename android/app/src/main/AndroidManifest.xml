@@ -31,7 +31,67 @@
                 <data android:scheme="app.financepal.com" android:host="auth" android:path="/callback" />
             </intent-filter>
 
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="app.financepal.com" android:host="widget" android:path="/open" />
+            </intent-filter>
+
         </activity>
+
+        <!-- Native Android Widget Configurator & Instant Quick Capture Overlay -->
+        <activity
+            android:name=".widgets.ui.WidgetConfigureActivity"
+            android:exported="true"
+            android:theme="@style/Theme.FinancePal.WidgetOverlay"
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".widgets.ui.WidgetQuickCaptureActivity"
+            android:exported="false"
+            android:theme="@style/Theme.FinancePal.WidgetOverlay"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 8 Adaptive Jetpack Glance Home Screen Widgets -->
+        <receiver android:name=".widgets.glance.LiquidityPulseWidgetReceiver" android:exported="true" android:label="Disponible &amp; Patrimonio">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_liquidity_pulse_info" />
+        </receiver>
+        <receiver android:name=".widgets.glance.QuickCaptureWidgetReceiver" android:exported="true" android:label="Registro Rápido 1-Toque">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_capture_info" />
+        </receiver>
+        <receiver android:name=".widgets.glance.GoalSpotlightWidgetReceiver" android:exported="true" android:label="Metas de Ahorro">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_goal_spotlight_info" />
+        </receiver>
+        <receiver android:name=".widgets.glance.BudgetsRadarWidgetReceiver" android:exported="true" android:label="Presupuestos del Mes">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_budgets_radar_info" />
+        </receiver>
+        <receiver android:name=".widgets.glance.CreditRadarWidgetReceiver" android:exported="true" android:label="Tarjetas &amp; Corte">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_credit_radar_info" />
+        </receiver>
+        <receiver android:name=".widgets.glance.UpcomingBillsWidgetReceiver" android:exported="true" android:label="Próximos Pagos &amp; Fijos">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_upcoming_bills_info" />
+        </receiver>
+        <receiver android:name=".widgets.glance.InvestmentsGatWidgetReceiver" android:exported="true" android:label="Inversiones GAT">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_investments_gat_info" />
+        </receiver>
+        <receiver android:name=".widgets.glance.DailyLedgerWidgetReceiver" android:exported="true" android:label="Pulso Diario &amp; Bitácora">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_daily_ledger_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_liquidity_desc">Disponible para usar (efectivo y débito) con separación clara de inversiones, metas y corte.</string>
+    <string name="widget_quick_capture_desc">Registro rápido 1-toque y plantillas favoritas sin abrir la app completa.</string>
+    <string name="widget_goal_desc">Progreso de tus metas de ahorro, ritmo sugerido y botones rápidos de abono.</string>
+    <string name="widget_budgets_desc">Control mensual de presupuestos con prorrateo exacto MSI y semáforos accesibles.</string>
+    <string name="widget_credit_desc">Pago para no generar intereses, días al vencimiento y barra de uso saludable.</string>
+    <string name="widget_bills_desc">Agenda de próximos pagos fijos y cortes de tarjeta con confirmación 1-toque.</string>
+    <string name="widget_investments_desc">Saldo de cajitas y CETES con proyección diaria/mensual y abono de rendimiento.</string>
+    <string name="widget_daily_ledger_desc">Gasto de hoy frente a tu margen diario e historial reciente desplazable.</string>
+</resources>
