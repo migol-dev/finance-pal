@@ -12,6 +12,13 @@
 #   public *;
 #}
 
+# Preserve Gson-serialized widget models and Glance receivers/actions
+-keepattributes Signature
+-keep class app.financepal.com.widgets.model.** { *; }
+-keep class app.financepal.com.widgets.bridge.FinanceWidgetsPlugin { *; }
+-keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { *; }
+
 # Uncomment this to preserve the line number information for
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable
