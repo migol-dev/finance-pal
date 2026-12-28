@@ -54,7 +54,8 @@ describe("Ajustes Modular Page", () => {
 
     const nav = screen.getByRole("navigation", { name: "Secciones de ajustes" });
     const buttons = nav.querySelectorAll("button");
-    expect(buttons).toHaveLength(8);
+    expect(buttons).toHaveLength(9);
+    expect(screen.getByText("Widgets de Inicio")).toBeInTheDocument();
     ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"].forEach((code) => {
       expect(screen.queryByText(code)).not.toBeInTheDocument();
     });

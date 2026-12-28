@@ -27,7 +27,7 @@ export const WIDGET_FAMILY_CATALOG: readonly WidgetFamilySpec[] = [
     code: "W1",
     title: "Disponible & Patrimonio",
     description:
-      "Muestra efectivo y débito sin mezclar inversiones ni deuda MSI. Incluye botón 👁 permanente.",
+      "Muestra efectivo y débito sin mezclar inversiones ni deuda MSI. Incluye botón de visibilidad permanente.",
     sizes: ["2x1", "2x2", "4x1", "4x2"],
     defaultSize: "4x2",
     supportsPrivacyToggle: true,

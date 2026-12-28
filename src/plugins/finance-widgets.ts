@@ -42,9 +42,36 @@ const webFallback: FinanceWidgetsPluginInterface = {
   addListener: async () => webFallbackHandle,
 };
 
-export const FinanceWidgets = registerPlugin<FinanceWidgetsPluginInterface>("FinanceWidgets", {
-  web: () => Promise.resolve(webFallback),
-});
+let cachedPlugin: FinanceWidgetsPluginInterface | null = null;
+
+function getPlugin(): FinanceWidgetsPluginInterface {
+  if (cachedPlugin) return cachedPlugin;
+  if (typeof registerPlugin !== "function") {
+    return webFallback;
+  }
+  cachedPlugin = registerPlugin<FinanceWidgetsPluginInterface>("FinanceWidgets", {
+    web: () => Promise.resolve(webFallback),
+  });
+  return cachedPlugin;
+}
+
+export const FinanceWidgets: FinanceWidgetsPluginInterface = {
+  syncSnapshot: (options) => getPlugin().syncSnapshot(options),
+  clearSnapshot: () => getPlugin().clearSnapshot(),
+  listActiveWidgets: () => getPlugin().listActiveWidgets(),
+  updateWidgetConfig: (options) => getPlugin().updateWidgetConfig(options),
+  requestPinWidget: (options) => getPlugin().requestPinWidget(options),
+  consumePendingActions: () => getPlugin().consumePendingActions(),
+  acknowledgeActions: (options) => getPlugin().acknowledgeActions(options),
+  addListener: ((
+    eventName: "widgetActionQueued" | "widgetConfigChanged",
+    listenerFunc: ((event: { count: number }) => void) | ((event: { appWidgetId: number }) => void),
+  ) =>
+    getPlugin().addListener(
+      eventName as "widgetActionQueued",
+      listenerFunc as (event: { count: number }) => void,
+    )) as FinanceWidgetsPluginInterface["addListener"],
+};
 
 export async function clearAndroidWidgetSnapshotSafe(): Promise<void> {
   try {

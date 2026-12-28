@@ -109,7 +109,7 @@ export function WidgetsSection({ onBack }: SectionProps) {
               Widgets de Inicio (Android)
             </h2>
             <p className="text-xs text-muted-foreground">
-              8 familias adaptativas con botón 👁 de privacidad permanente y edición en vivo.
+              8 familias adaptativas con botón de privacidad permanente y edición en vivo.
             </p>
           </div>
         </div>

@@ -186,7 +186,7 @@ function EditorBody({
               Ocultar montos (••••)
             </Label>
             <p className="text-xs text-muted-foreground">
-              Estado inicial del alternador permanente 👁 en este widget.
+              Estado inicial del alternador permanente de visibilidad en este widget.
             </p>
           </div>
           <Switch
