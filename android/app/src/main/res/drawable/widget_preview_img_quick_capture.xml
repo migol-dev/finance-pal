@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="124dp"
+    android:viewportWidth="240"
+    android:viewportHeight="124">
+    <path
+        android:fillColor="@color/fp_widget_surface"
+        android:strokeColor="@color/fp_widget_hairline"
+        android:strokeWidth="1.5"
+        android:pathData="M24,2 H216 A22,22 0 0 1 238,24 V100 A22,22 0 0 1 216,122 H24 A22,22 0 0 1 2,100 V24 A22,22 0 0 1 24,2 Z" />
+    <path
+        android:fillColor="@color/fp_widget_expense_bg"
+        android:pathData="M28,18 H49 A12,12 0 0 1 61,30 V44 A12,12 0 0 1 49,56 H28 A12,12 0 0 1 16,44 V30 A12,12 0 0 1 28,18 Z" />
+    <path
+        android:strokeColor="@color/fp_widget_expense"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M51,27 L36,42 M51,42 H36 V27" />
+    <path
+        android:fillColor="@color/fp_widget_expense"
+        android:pathData="M26,45 H50 A2,2 0 0 1 52,47 A2,2 0 0 1 50,49 H26 A2,2 0 0 1 24,47 A2,2 0 0 1 26,45 Z" />
+    <path
+        android:fillColor="@color/fp_widget_income_bg"
+        android:pathData="M79,18 H100 A12,12 0 0 1 112,30 V44 A12,12 0 0 1 100,56 H79 A12,12 0 0 1 67,44 V30 A12,12 0 0 1 79,18 Z" />
+    <path
+        android:strokeColor="@color/fp_widget_income"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M79,42 L94,27 M79,27 H94 V42" />
+    <path
+        android:fillColor="@color/fp_widget_income"
+        android:pathData="M78,45 H102 A2,2 0 0 1 104,47 A2,2 0 0 1 102,49 H78 A2,2 0 0 1 76,47 A2,2 0 0 1 78,45 Z" />
+    <path
+        android:fillColor="@color/fp_widget_transfer_bg"
+        android:pathData="M28,62 H100 A12,12 0 0 1 112,74 A12,12 0 0 1 100,90 H28 A12,12 0 0 1 16,74 A12,12 0 0 1 28,62 Z" />
+    <path
+        android:strokeColor="@color/fp_widget_transfer"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M40,70 L30,76 L40,82 M30,76 H58 M48,70 L58,76 L48,82" />
+    <path
+        android:fillColor="@color/fp_widget_transfer"
+        android:pathData="M69,70 H101 A3,3 0 0 1 104,73 A3,3 0 0 1 101,76 H69 A3,3 0 0 1 66,73 A3,3 0 0 1 69,70 Z" />
+    <path
+        android:fillColor="@color/fp_widget_transfer"
+        android:pathData="M69,79 H90 A2,2 0 0 1 92,81 A2,2 0 0 1 90,83 H69 A2,2 0 0 1 67,81 A2,2 0 0 1 69,79 Z" />
+    <path
+        android:fillColor="@color/fp_widget_hairline"
+        android:pathData="M124,18 H125 V106 H124 Z" />
+    <path
+        android:fillColor="@color/fp_widget_muted"
+        android:pathData="M141,19 H179 A3,3 0 0 1 182,22 A3,3 0 0 1 179,25 H141 A3,3 0 0 1 138,22 A3,3 0 0 1 141,19 Z" />
+    <path
+        android:fillColor="@color/fp_widget_expense_bg"
+        android:pathData="M148,34 H216 A10,10 0 0 1 226,44 A10,10 0 0 1 216,54 H148 A10,10 0 0 1 138,44 A10,10 0 0 1 148,34 Z" />
+    <path
+        android:strokeColor="@color/fp_widget_expense"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M161,42 L151,52 M161,52 H151 V42" />
+    <path
+        android:fillColor="@color/fp_widget_expense"
+        android:pathData="M171,45 H213 A2,2 0 0 1 215,47 A2,2 0 0 1 213,49 H171 A2,2 0 0 1 169,47 A2,2 0 0 1 171,45 Z" />
+    <path
+        android:fillColor="@color/fp_widget_expense_bg"
+        android:pathData="M148,68 H216 A10,10 0 0 1 226,78 A10,10 0 0 1 216,88 H148 A10,10 0 0 1 138,78 A10,10 0 0 1 148,68 Z" />
+    <path
+        android:strokeColor="@color/fp_widget_expense"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M161,76 L151,86 M161,86 H151 V76" />
+    <path
+        android:fillColor="@color/fp_widget_expense"
+        android:pathData="M171,79 H213 A2,2 0 0 1 215,81 A2,2 0 0 1 213,83 H171 A2,2 0 0 1 169,81 A2,2 0 0 1 171,79 Z" />
+</vector>
