@@ -82,4 +82,44 @@ describe("WidgetsSection", () => {
       );
     });
   });
+
+  it("renders QuickCapture 2x2 with Expense/Income/Transfer (no Recibo), icon-only eye button, and editable presets + accent", async () => {
+    render(<WidgetsSection onBack={vi.fn()} />);
+
+    // Privacy toggle button in preview must be icon-only (no visible Mostrar/Ocultar text)
+    const maskBtn = screen.getByRole("button", { name: /Ocultar cifras en vista previa/i });
+    expect(maskBtn.textContent?.trim() ?? "").toBe("");
+
+    // Select Registro Rápido 1-Toque (quick_capture)
+    fireEvent.click(screen.getByRole("button", { name: /Registro Rápido 1-Toque/i }));
+    // Select 2×2 size
+    fireEvent.click(screen.getByRole("button", { name: "2×2" }));
+
+    expect(screen.getAllByText("Gasto").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Ingreso").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Traspaso").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Recibo")).not.toBeInTheDocument();
+
+    // Change accent color and add a custom 1-tap preset
+    fireEvent.click(screen.getByRole("button", { name: /Acento Azul/i }));
+    const addPresetBtn = screen.getByRole("button", { name: /Añadir preset/i });
+    fireEvent.click(addPresetBtn);
+    expect(screen.getByText("3/4")).toBeInTheDocument();
+
+    // Pinning carries accentColor and updated presets
+    fireEvent.click(screen.getByRole("button", { name: /Fijar esta vista/i }));
+    await waitFor(() => {
+      expect(mockPinWidget).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          family: "quick_capture",
+          presetConfig: expect.objectContaining({
+            accentColor: "blue",
+            presets: expect.arrayContaining([
+              expect.objectContaining({ label: expect.any(String) }),
+            ]),
+          }),
+        }),
+      );
+    });
+  });
 });

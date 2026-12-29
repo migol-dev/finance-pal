@@ -191,4 +191,39 @@ describe("buildWidgetDomainSnapshot", () => {
     expect(snap.investments[0]?.annualRatePct).toBe(12.5);
     expect(snap.investments[0]?.suggestedYieldCents).toBeGreaterThan(0);
   });
+
+  it("includes deduplicated expenseCategories and incomeCategories with custom categories", () => {
+    const snap = buildWidgetDomainSnapshot({
+      accounts: makeAccounts(),
+      transactions: [],
+      fixedItems: [],
+      goals: [],
+      debts: [],
+      budgets: [],
+      currency: "MXN",
+      appTheme: "light",
+      appAccent: "emerald",
+      customCategories: [
+        { id: "cat-1", name: "Mascotas VIP", emoji: "🐶" },
+        { id: "cat-2", name: "Alimentación", emoji: "🍔" },
+        { id: "cat-3", name: "Freelance Diseño", emoji: "💻" },
+      ],
+      now: NOW,
+    });
+
+    expect(snap.expenseCategories).toBeDefined();
+    expect(snap.incomeCategories).toBeDefined();
+
+    // Canonical defaults present
+    expect(snap.expenseCategories).toContain("Alimentación");
+    expect(snap.expenseCategories).toContain("Transporte");
+    expect(snap.incomeCategories).toContain("Trabajo / Sueldo");
+    expect(snap.incomeCategories).toContain("Rendimientos");
+
+    // Custom categories appended without duplicates
+    expect(snap.expenseCategories).toContain("Mascotas VIP");
+    expect(snap.expenseCategories?.filter((c) => c === "Alimentación")).toHaveLength(1);
+    expect(snap.incomeCategories?.length).toBeLessThanOrEqual(24);
+    expect(snap.expenseCategories?.length).toBeLessThanOrEqual(24);
+  });
 });
