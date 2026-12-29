@@ -42,7 +42,7 @@ import { hasRemoteDataForUser } from '@/services/cloudSync.service';
 import { handleError } from '@/lib/app-error';
 import { migrateReceiptsToEncrypted } from '@/lib/encrypted-storage';
 import { encryptedQueryStorage } from '@/lib/query-cache-storage';
-import { parseWidgetDeepLink } from '@/lib/widgets/deep-links';
+import { consumePendingWidgetDeepLink, handleIncomingWidgetUrl } from '@/lib/widgets/deep-links';
 import { useQuickTxModal } from '@/store/ui-quick-tx-store';
 
 const persister = createAsyncStoragePersister({
@@ -311,18 +311,30 @@ function AuthGuard() {
     }
   }, [session, mfaRequired, isPasswordRecovery, navigate]);
 
+  const isReadyForWidgetDeepLink =
+    !isSupabaseEnabled || (!loading && Boolean(session) && !mfaRequired && !isPasswordRecovery);
+
   useEffect(() => {
+    if (!isReadyForWidgetDeepLink) return;
+    const applyTarget = (target: { to: string; quickTx?: 'expense' | 'income' | 'transfer' }) => {
+      navigate(target.to);
+      if (target.quickTx) {
+        useQuickTxModal.getState().openQuickTx(target.quickTx);
+      }
+    };
+    const pending = consumePendingWidgetDeepLink();
+    if (pending) {
+      applyTarget(pending);
+    }
     const handleWidgetRoute = (evt: Event) => {
       const detail = (evt as CustomEvent<{ to: string; quickTx?: 'expense' | 'income' | 'transfer' }>).detail;
-      if (!detail?.to) return;
-      navigate(detail.to);
-      if (detail.quickTx) {
-        useQuickTxModal.getState().openQuickTx(detail.quickTx);
-      }
+      const target = consumePendingWidgetDeepLink() ?? detail;
+      if (!target?.to) return;
+      applyTarget(target);
     };
     window.addEventListener('fp:widget-deeplink', handleWidgetRoute);
     return () => window.removeEventListener('fp:widget-deeplink', handleWidgetRoute);
-  }, [navigate]);
+  }, [isReadyForWidgetDeepLink, navigate]);
 
   if (isSupabaseEnabled) {
     if (loading) {
@@ -482,11 +494,17 @@ const App = () => {
     if (!Capacitor.isNativePlatform()) return;
 
     let handle: { remove: () => Promise<void> } | undefined;
+    CapApp.getLaunchUrl()
+      .then((launch) => {
+        if (launch?.url) handleIncomingWidgetUrl(launch.url);
+      })
+      .catch(() => {
+        // Ignore unavailable launch URL.
+      });
+
     CapApp.addListener('appUrlOpen', async (event) => {
       const url = event.url;
-      const widgetTarget = parseWidgetDeepLink(url);
-      if (widgetTarget) {
-        window.dispatchEvent(new CustomEvent('fp:widget-deeplink', { detail: widgetTarget }));
+      if (handleIncomingWidgetUrl(url)) {
         return;
       }
       if (!isAllowedAuthCallbackUrl(url) || containsImplicitTokens(url)) {

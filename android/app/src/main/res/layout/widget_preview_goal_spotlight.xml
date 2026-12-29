@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseAppTint"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:padding="14dp"
+    android:padding="12dp"
     android:background="@drawable/widget_preview_bg">
 
     <LinearLayout
@@ -13,79 +15,105 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Fondo de Emergencia"
-            android:textColor="#FF45423D"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:maxLines="1" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="$18,500"
-            android:textColor="#FF1A1A19"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="7dp"
-            android:layout_marginTop="6dp"
+            android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:background="@drawable/widget_preview_bar_track">
+            android:gravity="center_vertical">
 
-            <View
+            <TextView
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="74"
-                android:background="@drawable/widget_preview_bar_fill" />
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:text="Fondo de Emergencia"
+                android:textColor="@color/fp_widget_muted"
+                android:textSize="11sp"
+                android:textStyle="bold" />
 
-            <View
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="26" />
+            <FrameLayout
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/widget_preview_icon_btn">
+
+                <ImageView
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Ocultar saldos"
+                    android:src="@drawable/ic_fp_eye"
+                    android:tint="@color/fp_widget_muted" />
+            </FrameLayout>
         </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="3dp"
+            android:maxLines="1"
+            android:text="$18,500"
+            android:textColor="@color/fp_widget_ink"
+            android:textSize="21sp"
+            android:textStyle="bold" />
+
+        <ProgressBar
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="7dp"
+            android:layout_marginTop="5dp"
+            android:indeterminate="false"
+            android:max="100"
+            android:progress="74"
+            android:progressDrawable="@drawable/widget_preview_progress_ok" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:maxLines="1"
+            android:text="Meta $25,000 · 74%"
+            android:textColor="@color/fp_widget_muted"
+            android:textSize="9sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
             android:background="@drawable/widget_preview_pill_ok"
-            android:paddingLeft="8dp"
-            android:paddingRight="8dp"
+            android:maxLines="1"
+            android:paddingStart="8dp"
             android:paddingTop="3dp"
+            android:paddingEnd="8dp"
             android:paddingBottom="3dp"
             android:text="En ritmo · 74%"
-            android:textColor="#FF1F7A5B"
+            android:textColor="@color/fp_widget_primary"
             android:textSize="10sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <View
+    <ImageView
         android:layout_width="1dp"
         android:layout_height="96dp"
-        android:layout_marginLeft="10dp"
-        android:layout_marginRight="10dp"
-        android:background="#FFE8E3D9" />
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:contentDescription="@null"
+        android:src="@drawable/widget_preview_divider_v" />
 
     <LinearLayout
-        android:layout_width="86dp"
+        android:layout_width="104dp"
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
             android:background="@drawable/widget_preview_chip_subtle"
+            android:gravity="center"
+            android:maxLines="1"
             android:paddingTop="6dp"
             android:paddingBottom="6dp"
             android:text="+$200"
-            android:textColor="#FF1A1A19"
+            android:textColor="@color/fp_widget_ink"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -93,12 +121,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:gravity="center"
             android:background="@drawable/widget_preview_chip_subtle"
+            android:gravity="center"
+            android:maxLines="1"
             android:paddingTop="6dp"
             android:paddingBottom="6dp"
             android:text="+$500"
-            android:textColor="#FF1A1A19"
+            android:textColor="@color/fp_widget_ink"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -106,12 +135,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:gravity="center"
             android:background="@drawable/widget_preview_chip_primary"
+            android:gravity="center"
+            android:maxLines="1"
             android:paddingTop="6dp"
             android:paddingBottom="6dp"
             android:text="Otro…"
-            android:textColor="#FFFFFFFF"
+            android:textColor="@color/fp_widget_on_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>

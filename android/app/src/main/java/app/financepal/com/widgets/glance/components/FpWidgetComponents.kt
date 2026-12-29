@@ -4,18 +4,24 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.currentState
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
@@ -31,12 +37,14 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.financepal.com.MainActivity
+import app.financepal.com.R
 import app.financepal.com.widgets.bridge.WidgetUpdateDispatcher
 import app.financepal.com.widgets.glance.WidgetRegistry
 import app.financepal.com.widgets.model.PendingWidgetAction
@@ -60,6 +68,7 @@ val KEY_ACCOUNT_ID = ActionParameters.Key<String>("fp_account_id")
 val KEY_PRESET_CONCEPT = ActionParameters.Key<String>("fp_preset_concept")
 val KEY_PRESET_CATEGORY = ActionParameters.Key<String>("fp_preset_category")
 val KEY_PRESET_TYPE = ActionParameters.Key<String>("fp_preset_type")
+val KEY_TRANSFER_TO_ACCOUNT_ID = ActionParameters.Key<String>("fp_transfer_to_account_id")
 
 fun openAppAction(route: String, query: String? = null): Action {
     val uriStr = buildString {
@@ -84,7 +93,9 @@ fun openQuickCaptureAction(
     mode: String = "expense",
     goalId: String? = null,
     accountId: String? = null,
+    toAccountId: String? = null,
     category: String? = null,
+    concept: String? = null,
     amountCents: Long? = null,
 ): Action {
     val intent = Intent(context, WidgetQuickCaptureActivity::class.java).apply {
@@ -92,12 +103,23 @@ fun openQuickCaptureAction(
         putExtra(WidgetQuickCaptureActivity.EXTRA_MODE, mode)
         if (!goalId.isNullOrBlank()) putExtra(WidgetQuickCaptureActivity.EXTRA_GOAL_ID, goalId)
         if (!accountId.isNullOrBlank()) putExtra(WidgetQuickCaptureActivity.EXTRA_ACCOUNT_ID, accountId)
+        if (!toAccountId.isNullOrBlank()) putExtra(WidgetQuickCaptureActivity.EXTRA_TO_ACCOUNT_ID, toAccountId)
         if (!category.isNullOrBlank()) putExtra(WidgetQuickCaptureActivity.EXTRA_CATEGORY, category)
+        if (!concept.isNullOrBlank()) putExtra(WidgetQuickCaptureActivity.EXTRA_CONCEPT, concept)
         if (amountCents != null && amountCents > 0L) {
             putExtra(WidgetQuickCaptureActivity.EXTRA_AMOUNT_CENTS, amountCents)
         }
     }
     return actionStartActivity(intent)
+}
+
+abstract class FpBaseWidgetReceiver : GlanceAppWidgetReceiver() {
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        for (id in appWidgetIds) {
+            WidgetEncryptedStore.removeConfig(context, id)
+        }
+    }
 }
 
 class FpPrivacyToggleAction : ActionCallback {
@@ -192,6 +214,7 @@ class FpQuickPresetAction : ActionCallback {
         val category = parameters[KEY_PRESET_CATEGORY] ?: "Otros"
         val type = parameters[KEY_PRESET_TYPE] ?: "expense"
         val accountId = parameters[KEY_ACCOUNT_ID]
+        val transferToAccountId = parameters[KEY_TRANSFER_TO_ACCOUNT_ID]
         WidgetRegistry.install()
         val action = PendingWidgetAction(
             actionId = UUID.randomUUID().toString(),
@@ -203,6 +226,7 @@ class FpQuickPresetAction : ActionCallback {
                 concept = concept,
                 category = category,
                 accountId = accountId,
+                transferToAccountId = transferToAccountId,
             ),
         )
         WidgetEncryptedStore.enqueueAction(context, action)
@@ -216,28 +240,31 @@ fun FpWidgetSurface(
     palette: FpWidgetPalette,
     padding: Dp = 14.dp,
     verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
+    backgroundColor: Color = palette.surface,
     onClick: Action? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val baseMod = GlanceModifier
         .fillMaxSize()
         .cornerRadius(24.dp)
-        .background(palette.surface)
+        .background(backgroundColor)
         .padding(padding)
     val finalMod = if (onClick != null) baseMod.clickable(onClick) else baseMod
     Column(modifier = finalMod, verticalAlignment = verticalAlignment, content = content)
 }
 
 @Composable
-fun FpPrivacyToggleChip(
+fun FpPrivacyIconButton(
     config: WidgetInstanceConfig,
     palette: FpWidgetPalette,
+    size: Dp = 30.dp,
 ) {
-    val label = if (config.isMasked) "Mostrar" else "Ocultar"
-    val glyph = if (config.isMasked) "👁‍🗨" else "👁"
+    val iconRes = if (config.isMasked) R.drawable.ic_fp_eye_off else R.drawable.ic_fp_eye
+    val desc = if (config.isMasked) "Mostrar saldos" else "Ocultar saldos"
     Box(
         modifier = GlanceModifier
-            .cornerRadius(999.dp)
+            .size(size)
+            .cornerRadius(10.dp)
             .background(palette.surfaceSubtle)
             .clickable(
                 actionRunCallback<FpPrivacyToggleAction>(
@@ -246,14 +273,130 @@ fun FpPrivacyToggleChip(
                         KEY_FAMILY to config.family,
                     ),
                 ),
-            )
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "$glyph $label",
-            style = TextStyle(color = ColorProvider(palette.onSurfaceMuted), fontSize = 10.sp, fontWeight = FontWeight.Medium),
+        Image(
+            provider = ImageProvider(iconRes),
+            contentDescription = desc,
+            colorFilter = ColorFilter.tint(ColorProvider(palette.onSurfaceMuted)),
+            modifier = GlanceModifier.size(15.dp),
         )
+    }
+}
+
+@Composable
+fun FpPrivacyToggleChip(
+    config: WidgetInstanceConfig,
+    palette: FpWidgetPalette,
+) {
+    FpPrivacyIconButton(config = config, palette = palette)
+}
+
+@Composable
+fun FpCompactIconButton(
+    iconRes: Int,
+    contentDescription: String,
+    fg: Color,
+    bg: Color,
+    action: Action,
+    size: Dp = 32.dp,
+) {
+    Box(
+        modifier = GlanceModifier
+            .size(size)
+            .cornerRadius(10.dp)
+            .background(bg)
+            .clickable(action),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            provider = ImageProvider(iconRes),
+            contentDescription = contentDescription,
+            colorFilter = ColorFilter.tint(ColorProvider(fg)),
+            modifier = GlanceModifier.size(16.dp),
+        )
+    }
+}
+
+@Composable
+fun FpIconActionTile(
+    label: String,
+    subtitle: String? = null,
+    iconRes: Int,
+    fg: Color,
+    bg: Color,
+    action: Action,
+    horizontal: Boolean = false,
+    compact: Boolean = false,
+    modifier: GlanceModifier = GlanceModifier,
+) {
+    val tileMod = modifier
+        .cornerRadius(if (compact) 11.dp else 14.dp)
+        .background(bg)
+        .clickable(action)
+        .padding(
+            horizontal = if (compact) 4.dp else 10.dp,
+            vertical = if (compact) 5.dp else 8.dp,
+        )
+    val labelSize = if (compact) 9.sp else 11.sp
+    val subtitleSize = if (compact) 8.sp else 9.sp
+    val iconSize = if (compact) 14.dp else 16.dp
+
+    if (horizontal) {
+        Row(
+            modifier = tileMod,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(
+                provider = ImageProvider(iconRes),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(ColorProvider(fg)),
+                modifier = GlanceModifier.size(iconSize - 1.dp),
+            )
+            Spacer(GlanceModifier.width(if (compact) 4.dp else 6.dp))
+            Column {
+                Text(
+                    text = label,
+                    style = TextStyle(color = ColorProvider(fg), fontSize = labelSize, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = TextStyle(color = ColorProvider(fg), fontSize = subtitleSize, fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    } else {
+        Column(
+            modifier = tileMod,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(
+                provider = ImageProvider(iconRes),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(ColorProvider(fg)),
+                modifier = GlanceModifier.size(iconSize),
+            )
+            Spacer(GlanceModifier.height(if (compact) 2.dp else 3.dp))
+            Text(
+                text = label,
+                style = TextStyle(color = ColorProvider(fg), fontSize = labelSize, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = TextStyle(color = ColorProvider(fg), fontSize = subtitleSize, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -285,9 +428,12 @@ fun FpActionButton(
     action: Action,
     filled: Boolean = true,
     modifier: GlanceModifier = GlanceModifier,
+    bgColor: Color? = null,
+    fgColor: Color? = null,
+    iconRes: Int? = null,
 ) {
-    val bg = if (filled) palette.primary else palette.surfaceSubtle
-    val fg = if (filled) palette.onPrimary else palette.onSurface
+    val bg = bgColor ?: if (filled) palette.primary else palette.surfaceSubtle
+    val fg = fgColor ?: if (filled) palette.onPrimary else palette.onSurface
     Box(
         modifier = modifier
             .cornerRadius(12.dp)
@@ -296,41 +442,73 @@ fun FpActionButton(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = TextStyle(color = ColorProvider(fg), fontSize = 11.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (iconRes != null) {
+                Image(
+                    provider = ImageProvider(iconRes),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(ColorProvider(fg)),
+                    modifier = GlanceModifier.size(14.dp),
+                )
+                Spacer(GlanceModifier.width(5.dp))
+            }
+            Text(
+                text = text,
+                style = TextStyle(color = ColorProvider(fg), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+        }
     }
 }
 
 @Composable
-fun FpProgressBar(
+fun FpFluidProgressBar(
     pct: Double,
-    barWidthDp: Dp,
     palette: FpWidgetPalette,
     tone: String = "ok",
     height: Dp = 6.dp,
 ) {
     val (fg, _) = FpWidgetTheme.statusColors(palette, tone)
     val clamped = (pct.coerceIn(0.0, 100.0) / 100.0).toFloat()
-    val filledW = (barWidthDp.value * clamped).coerceAtLeast(6f).dp
+    LinearProgressIndicator(
+        progress = clamped,
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .height(height),
+        color = ColorProvider(fg),
+        backgroundColor = ColorProvider(palette.surfaceSubtle),
+    )
+}
+
+@Composable
+fun FpProgressBar(
+    pct: Double,
+    @Suppress("UNUSED_PARAMETER") barWidthDp: Dp,
+    palette: FpWidgetPalette,
+    tone: String = "ok",
+    height: Dp = 6.dp,
+) {
+    FpFluidProgressBar(pct = pct, palette = palette, tone = tone, height = height)
+}
+
+@Composable
+fun FpHorizontalDivider(palette: FpWidgetPalette) {
     Box(
         modifier = GlanceModifier
-            .width(barWidthDp)
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(palette.hairline),
+    ) {}
+}
+
+@Composable
+fun FpFluidVerticalDivider(palette: FpWidgetPalette, height: Dp = 120.dp) {
+    Box(
+        modifier = GlanceModifier
+            .width(1.dp)
             .height(height)
-            .cornerRadius(999.dp)
-            .background(palette.surfaceSubtle),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(
-            modifier = GlanceModifier
-                .width(filledW)
-                .height(height)
-                .cornerRadius(999.dp)
-                .background(fg),
-        ) {}
-    }
+            .background(palette.hairline),
+    ) {}
 }
 
 @Composable

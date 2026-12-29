@@ -85,3 +85,57 @@ export function parseWidgetDeepLink(rawUrl: string): ParsedWidgetDeepLink | null
     ...(quickTx ? { quickTx } : {}),
   };
 }
+
+const PENDING_DEEPLINK_KEY = "fp_pending_widget_deeplink";
+let pendingWidgetDeepLink: ParsedWidgetDeepLink | null = null;
+
+/**
+ * Queues a validated widget deep link in memory and sessionStorage so cold-start
+ * or auth-pending launches navigate as soon as the session is ready.
+ */
+export function queuePendingWidgetDeepLink(target: ParsedWidgetDeepLink): void {
+  pendingWidgetDeepLink = target;
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.setItem(PENDING_DEEPLINK_KEY, JSON.stringify(target));
+    }
+  } catch {
+    // Ignore private browsing storage errors.
+  }
+}
+
+/**
+ * Consumes and clears any queued widget deep link (one-shot).
+ */
+export function consumePendingWidgetDeepLink(): ParsedWidgetDeepLink | null {
+  let target = pendingWidgetDeepLink;
+  pendingWidgetDeepLink = null;
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      const raw = sessionStorage.getItem(PENDING_DEEPLINK_KEY);
+      sessionStorage.removeItem(PENDING_DEEPLINK_KEY);
+      if (!target && raw) {
+        const parsed = JSON.parse(raw) as ParsedWidgetDeepLink;
+        if (parsed && typeof parsed.to === "string" && parsed.to.startsWith("/")) {
+          target = parsed;
+        }
+      }
+    }
+  } catch {
+    // Ignore malformed or inaccessible storage.
+  }
+  return target;
+}
+
+/**
+ * Validates, queues, and broadcasts an incoming Android widget deep link URL.
+ */
+export function handleIncomingWidgetUrl(rawUrl: string): boolean {
+  const target = parseWidgetDeepLink(rawUrl);
+  if (!target) return false;
+  queuePendingWidgetDeepLink(target);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("fp:widget-deeplink", { detail: target }));
+  }
+  return true;
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fp_widget_surface">#FF141413</color>
+    <color name="fp_widget_subtle">#FF20201E</color>
+    <color name="fp_widget_ink">#FFEDEDEB</color>
+    <color name="fp_widget_muted">#FFB0ADA7</color>
+    <color name="fp_widget_hairline">#FF2A2A28</color>
+    <color name="fp_widget_primary">#FF35D49A</color>
+    <color name="fp_widget_primary_bg">#FF143026</color>
+    <color name="fp_widget_on_primary">#FF0D0D0C</color>
+    <color name="fp_widget_expense">#FFFB7188</color>
+    <color name="fp_widget_expense_bg">#FF36181E</color>
+    <color name="fp_widget_income">#FF35D49A</color>
+    <color name="fp_widget_income_bg">#FF143026</color>
+    <color name="fp_widget_transfer">#FF61A6FA</color>
+    <color name="fp_widget_transfer_bg">#FF16263A</color>
+    <color name="fp_widget_warning">#FFF5A518</color>
+    <color name="fp_widget_warning_bg">#FF332611</color>
+</resources>

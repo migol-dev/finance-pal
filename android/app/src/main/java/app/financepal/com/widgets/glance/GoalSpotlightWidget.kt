@@ -4,13 +4,15 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.provideContent
@@ -18,21 +20,27 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import app.financepal.com.R
 import app.financepal.com.widgets.glance.components.FpActionButton
+import app.financepal.com.widgets.glance.components.FpBaseWidgetReceiver
+import app.financepal.com.widgets.glance.components.FpCompactIconButton
 import app.financepal.com.widgets.glance.components.FpEmptyState
+import app.financepal.com.widgets.glance.components.FpFluidProgressBar
+import app.financepal.com.widgets.glance.components.FpFluidVerticalDivider
 import app.financepal.com.widgets.glance.components.FpHeaderRow
-import app.financepal.com.widgets.glance.components.FpPrivacyToggleChip
-import app.financepal.com.widgets.glance.components.FpProgressBar
+import app.financepal.com.widgets.glance.components.FpHorizontalDivider
+import app.financepal.com.widgets.glance.components.FpPrivacyIconButton
 import app.financepal.com.widgets.glance.components.FpQuickGoalContributeAction
 import app.financepal.com.widgets.glance.components.FpStatusPill
-import app.financepal.com.widgets.glance.components.FpVerticalDivider
 import app.financepal.com.widgets.glance.components.FpWidgetSurface
 import app.financepal.com.widgets.glance.components.KEY_AMOUNT_CENTS
 import app.financepal.com.widgets.glance.components.KEY_GOAL_ID
@@ -59,8 +67,9 @@ class GoalSpotlightWidget : GlanceAppWidget() {
             } else {
                 val targetId = config.targetGoalIds?.firstOrNull()
                 val primary = goals.find { it.id == targetId } ?: goals.first()
-                val sizeClass = WidgetSizeClassResolver.resolve(LocalSize.current.width.value, LocalSize.current.height.value)
-                GoalContent(context, primary, goals, snapshot.currency, config, palette, sizeClass)
+                val w = LocalSize.current.width.value
+                val h = LocalSize.current.height.value
+                GoalContent(context, primary, goals, snapshot.currency, config, palette, w, h)
             }
         }
     }
@@ -81,84 +90,236 @@ private fun GoalContent(
     currency: String,
     config: WidgetInstanceConfig,
     palette: FpWidgetPalette,
-    sizeClass: WidgetSizeClass,
+    widthDp: Float,
+    heightDp: Float,
 ) {
     val m = config.isMasked
-    val q1 = config.quickAmounts?.getOrNull(0) ?: 200
-    val q2 = config.quickAmounts?.getOrNull(1) ?: 500
+    val singleCell = WidgetSizeClassResolver.isSingleCell(widthDp, heightDp)
+    val sizeClass = WidgetSizeClassResolver.resolve(widthDp, heightDp)
     val pctLabel = "${primary.pct.toInt()}%"
+    val savedText = WidgetMoneyFormatter.formatCompactCents(primary.savedCents, currency, m)
+    val targetText = WidgetMoneyFormatter.formatCompactCents(primary.targetCents, currency, m)
 
-    when (sizeClass) {
-        WidgetSizeClass.MICRO_PILL, WidgetSizeClass.RIBBON_4X1 -> {
-            FpWidgetSurface(palette = palette, padding = 12.dp, onClick = openAppAction("/metas", "goalId=${primary.id}")) {
-                FpHeaderRow(primary.name, palette) {
-                    Text(pctLabel, style = TextStyle(color = ColorProvider(palette.primary), fontSize = 12.sp, fontWeight = FontWeight.Bold))
+    when {
+        singleCell -> {
+            FpWidgetSurface(palette = palette, padding = 8.dp, onClick = openAppAction("/metas", "goalId=${primary.id}")) {
+                Column(
+                    modifier = GlanceModifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_fp_target),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(ColorProvider(palette.primary)),
+                        modifier = GlanceModifier.size(16.dp),
+                    )
+                    Spacer(GlanceModifier.height(2.dp))
+                    Text(
+                        text = primary.name,
+                        style = TextStyle(color = ColorProvider(palette.onSurfaceMuted), fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = pctLabel,
+                        style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                    )
                 }
-                Spacer(GlanceModifier.height(6.dp))
-                FpProgressBar(primary.pct, if (sizeClass == WidgetSizeClass.RIBBON_4X1) 300.dp else 150.dp, palette, primary.paceStatus, 7.dp)
-                Spacer(GlanceModifier.height(4.dp))
-                Text("${WidgetMoneyFormatter.formatCompactCents(primary.savedCents, currency, m)} / ${WidgetMoneyFormatter.formatCompactCents(primary.targetCents, currency, m)}", style = TextStyle(color = ColorProvider(palette.onSurfaceMuted), fontSize = 10.sp))
             }
         }
-        WidgetSizeClass.SQUARE_2X2 -> {
-            FpWidgetSurface(palette = palette, onClick = openAppAction("/metas", "goalId=${primary.id}")) {
-                FpHeaderRow(primary.name, palette) { FpStatusPill(paceLabel(primary.paceStatus), palette, primary.paceStatus) }
-                Spacer(GlanceModifier.defaultWeight())
-                Text(WidgetMoneyFormatter.formatCompactCents(primary.savedCents, currency, m), style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = 22.sp, fontWeight = FontWeight.Bold))
-                Text("Meta ${WidgetMoneyFormatter.formatCompactCents(primary.targetCents, currency, m)} · $pctLabel", style = TextStyle(color = ColorProvider(palette.onSurfaceMuted), fontSize = 10.sp))
-                Spacer(GlanceModifier.height(6.dp))
-                FpProgressBar(primary.pct, 150.dp, palette, primary.paceStatus, 7.dp)
-                Spacer(GlanceModifier.height(8.dp))
-                FpActionButton("+ Abonar", palette, openQuickCaptureAction(context, "goal", goalId = primary.id), filled = false, modifier = GlanceModifier.fillMaxWidth())
+        sizeClass == WidgetSizeClass.MICRO_PILL -> {
+            FpWidgetSurface(palette = palette, padding = 8.dp, onClick = openAppAction("/metas", "goalId=${primary.id}")) {
+                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = primary.name,
+                        style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        modifier = GlanceModifier.defaultWeight(),
+                    )
+                    Spacer(GlanceModifier.width(4.dp))
+                    Text(
+                        text = pctLabel,
+                        style = TextStyle(color = ColorProvider(palette.primary), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                    )
+                }
+                Spacer(GlanceModifier.height(3.dp))
+                FpFluidProgressBar(pct = primary.pct, palette = palette, tone = primary.paceStatus, height = 6.dp)
+                Spacer(GlanceModifier.height(3.dp))
+                Text(
+                    text = "$savedText / $targetText",
+                    style = TextStyle(color = ColorProvider(palette.onSurfaceMuted), fontSize = 9.sp),
+                    maxLines = 1,
+                )
             }
         }
-        WidgetSizeClass.TOWER_2X3 -> {
-            FpWidgetSurface(palette = palette, onClick = openAppAction("/metas")) {
-                FpHeaderRow("Mis Metas", palette) { FpPrivacyToggleChip(config, palette) }
-                Spacer(GlanceModifier.height(8.dp))
-                for (g in allGoals.take(3)) {
-                    Column(modifier = GlanceModifier.fillMaxWidth()) {
-                        FpHeaderRow(g.name, palette) {
-                            Text("${g.pct.toInt()}%", style = TextStyle(color = ColorProvider(palette.primary), fontSize = 10.sp, fontWeight = FontWeight.Bold))
+        sizeClass == WidgetSizeClass.RIBBON_4X1 -> {
+            FpWidgetSurface(palette = palette, padding = 10.dp, onClick = openAppAction("/metas", "goalId=${primary.id}")) {
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = GlanceModifier.defaultWeight()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = primary.name,
+                                style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                modifier = GlanceModifier.defaultWeight(),
+                            )
+                            Spacer(GlanceModifier.width(6.dp))
+                            Text(
+                                text = "$savedText / $targetText",
+                                style = TextStyle(color = ColorProvider(palette.onSurfaceMuted), fontSize = 9.sp),
+                                maxLines = 1,
+                            )
                         }
                         Spacer(GlanceModifier.height(3.dp))
-                        FpProgressBar(g.pct, 150.dp, palette, g.paceStatus, 6.dp)
-                        Spacer(GlanceModifier.height(10.dp))
+                        FpFluidProgressBar(pct = primary.pct, palette = palette, tone = primary.paceStatus, height = 6.dp)
+                    }
+                    Spacer(GlanceModifier.width(8.dp))
+                    Text(
+                        text = pctLabel,
+                        style = TextStyle(color = ColorProvider(palette.primary), fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                    )
+                    if (config.showQuickActions) {
+                        Spacer(GlanceModifier.width(6.dp))
+                        FpCompactIconButton(
+                            iconRes = R.drawable.ic_fp_plus,
+                            contentDescription = "Abonar a ${primary.name}",
+                            fg = palette.primary,
+                            bg = palette.primaryContainer,
+                            action = openQuickCaptureAction(context, "goal", goalId = primary.id),
+                            size = 28.dp,
+                        )
+                    }
+                }
+            }
+        }
+        sizeClass == WidgetSizeClass.SQUARE_2X2 -> {
+            FpWidgetSurface(palette = palette, padding = 12.dp, onClick = openAppAction("/metas", "goalId=${primary.id}")) {
+                FpHeaderRow(primary.name, palette) {
+                    FpPrivacyIconButton(config, palette, size = 28.dp)
+                }
+                Spacer(GlanceModifier.height(4.dp))
+                Text(
+                    text = savedText,
+                    style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = 21.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                )
+                Text(
+                    text = "Meta $targetText · $pctLabel",
+                    style = TextStyle(color = ColorProvider(palette.onSurfaceMuted), fontSize = 10.sp),
+                    maxLines = 1,
+                )
+                Spacer(GlanceModifier.height(6.dp))
+                FpFluidProgressBar(pct = primary.pct, palette = palette, tone = primary.paceStatus, height = 7.dp)
+                Spacer(GlanceModifier.defaultWeight())
+                if (config.showQuickActions) {
+                    FpActionButton(
+                        text = "+ Abonar",
+                        palette = palette,
+                        action = openQuickCaptureAction(context, "goal", goalId = primary.id),
+                        filled = false,
+                        modifier = GlanceModifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+        sizeClass == WidgetSizeClass.TOWER_2X3 -> {
+            FpWidgetSurface(palette = palette, padding = 12.dp, onClick = openAppAction("/metas")) {
+                FpHeaderRow("Mis Metas", palette) {
+                    FpPrivacyIconButton(config, palette, size = 28.dp)
+                }
+                Spacer(GlanceModifier.height(6.dp))
+                for (g in allGoals.take(3)) {
+                    Column(modifier = GlanceModifier.fillMaxWidth()) {
+                        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = g.name,
+                                style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                modifier = GlanceModifier.defaultWeight(),
+                            )
+                            Spacer(GlanceModifier.width(6.dp))
+                            Text(
+                                text = "${g.pct.toInt()}%",
+                                style = TextStyle(color = ColorProvider(palette.primary), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                            )
+                        }
+                        Spacer(GlanceModifier.height(2.dp))
+                        FpFluidProgressBar(pct = g.pct, palette = palette, tone = g.paceStatus, height = 5.dp)
+                        Spacer(GlanceModifier.height(2.dp))
+                        Text(
+                            text = "${WidgetMoneyFormatter.formatCompactCents(g.savedCents, currency, m)} / ${WidgetMoneyFormatter.formatCompactCents(g.targetCents, currency, m)}",
+                            style = TextStyle(color = ColorProvider(palette.onSurfaceMuted), fontSize = 8.sp),
+                            maxLines = 1,
+                        )
+                        Spacer(GlanceModifier.height(7.dp))
                     }
                 }
                 Spacer(GlanceModifier.defaultWeight())
-                FpActionButton("+ Abonar ahorro", palette, openQuickCaptureAction(context, "goal", goalId = primary.id), modifier = GlanceModifier.fillMaxWidth())
+                if (config.showQuickActions) {
+                    FpActionButton(
+                        text = "+ Abonar ahorro",
+                        palette = palette,
+                        action = openQuickCaptureAction(context, "goal", goalId = primary.id),
+                        modifier = GlanceModifier.fillMaxWidth(),
+                    )
+                }
             }
         }
-        WidgetSizeClass.SPLIT_4X2, WidgetSizeClass.BOARD_4X3 -> {
-            FpWidgetSurface(palette = palette, padding = 16.dp, onClick = openAppAction("/metas", "goalId=${primary.id}")) {
-                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = GlanceModifier.defaultWeight()) {
-                        FpHeaderRow(primary.name, palette) { FpPrivacyToggleChip(config, palette) }
-                        Spacer(GlanceModifier.height(6.dp))
-                        Text(WidgetMoneyFormatter.formatCompactCents(primary.savedCents, currency, m), style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = 24.sp, fontWeight = FontWeight.Bold))
-                        Spacer(GlanceModifier.height(4.dp))
-                        FpProgressBar(primary.pct, 180.dp, palette, primary.paceStatus, 7.dp)
-                        Spacer(GlanceModifier.height(4.dp))
-                        FpStatusPill("${paceLabel(primary.paceStatus)} · $pctLabel", palette, primary.paceStatus)
-                    }
-                    Spacer(GlanceModifier.width(12.dp))
-                    FpVerticalDivider(palette, 120.dp)
-                    Spacer(GlanceModifier.width(12.dp))
-                    Column(modifier = GlanceModifier.width(110.dp)) {
-                        FpActionButton(
-                            "+ $$q1", palette,
-                            actionRunCallback<FpQuickGoalContributeAction>(actionParametersOf(KEY_GOAL_ID to primary.id, KEY_AMOUNT_CENTS to (q1 * 100L))),
-                            filled = false, modifier = GlanceModifier.fillMaxWidth(),
-                        )
-                        Spacer(GlanceModifier.height(6.dp))
-                        FpActionButton(
-                            "+ $$q2", palette,
-                            actionRunCallback<FpQuickGoalContributeAction>(actionParametersOf(KEY_GOAL_ID to primary.id, KEY_AMOUNT_CENTS to (q2 * 100L))),
-                            filled = false, modifier = GlanceModifier.fillMaxWidth(),
-                        )
-                        Spacer(GlanceModifier.height(6.dp))
-                        FpActionButton("Otro…", palette, openQuickCaptureAction(context, "goal", goalId = primary.id), filled = true, modifier = GlanceModifier.fillMaxWidth())
+        else -> {
+            // SPLIT_4X2 and BOARD_4X3
+            FpWidgetSurface(palette = palette, padding = 12.dp, onClick = openAppAction("/metas", "goalId=${primary.id}")) {
+                GoalSplitContent(
+                    context = context,
+                    primary = primary,
+                    currency = currency,
+                    config = config,
+                    palette = palette,
+                )
+                if (sizeClass == WidgetSizeClass.BOARD_4X3) {
+                    val secondary = allGoals.filter { it.id != primary.id }.take(2)
+                    if (secondary.isNotEmpty()) {
+                        Spacer(GlanceModifier.height(8.dp))
+                        FpHorizontalDivider(palette)
+                        Spacer(GlanceModifier.height(8.dp))
+                        for ((index, g) in secondary.withIndex()) {
+                            Row(
+                                modifier = GlanceModifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Image(
+                                    provider = ImageProvider(R.drawable.ic_fp_target),
+                                    contentDescription = null,
+                                    colorFilter = ColorFilter.tint(ColorProvider(palette.primary)),
+                                    modifier = GlanceModifier.size(14.dp),
+                                )
+                                Spacer(GlanceModifier.width(6.dp))
+                                Column(modifier = GlanceModifier.defaultWeight()) {
+                                    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = g.name,
+                                            style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                            maxLines = 1,
+                                            modifier = GlanceModifier.defaultWeight(),
+                                        )
+                                        Text(
+                                            text = "${g.pct.toInt()}%",
+                                            style = TextStyle(color = ColorProvider(palette.primary), fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                            maxLines = 1,
+                                        )
+                                    }
+                                    Spacer(GlanceModifier.height(2.dp))
+                                    FpFluidProgressBar(pct = g.pct, palette = palette, tone = g.paceStatus, height = 5.dp)
+                                }
+                            }
+                            if (index < secondary.lastIndex) Spacer(GlanceModifier.height(7.dp))
+                        }
                     }
                 }
             }
@@ -166,6 +327,118 @@ private fun GoalContent(
     }
 }
 
-class GoalSpotlightWidgetReceiver : GlanceAppWidgetReceiver() {
+@Composable
+private fun GoalSplitContent(
+    context: Context,
+    primary: WidgetSnapshotGoal,
+    currency: String,
+    config: WidgetInstanceConfig,
+    palette: FpWidgetPalette,
+) {
+    val m = config.isMasked
+    val q1 = config.quickAmounts?.getOrNull(0) ?: 200
+    val q2 = config.quickAmounts?.getOrNull(1) ?: 500
+    val pctLabel = "${primary.pct.toInt()}%"
+    val savedText = WidgetMoneyFormatter.formatCompactCents(primary.savedCents, currency, m)
+    val targetText = WidgetMoneyFormatter.formatCompactCents(primary.targetCents, currency, m)
+
+    if (!config.showQuickActions) {
+        Row(modifier = GlanceModifier.fillMaxWidth()) {
+            GoalPrimaryColumn(
+                primary = primary,
+                config = config,
+                palette = palette,
+                savedText = savedText,
+                targetText = targetText,
+                pctLabel = pctLabel,
+                modifier = GlanceModifier.defaultWeight(),
+            )
+        }
+    } else {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GoalPrimaryColumn(
+                primary = primary,
+                config = config,
+                palette = palette,
+                savedText = savedText,
+                targetText = targetText,
+                pctLabel = pctLabel,
+                modifier = GlanceModifier.defaultWeight(),
+            )
+            Spacer(GlanceModifier.width(10.dp))
+            FpFluidVerticalDivider(palette = palette, height = 118.dp)
+            Spacer(GlanceModifier.width(10.dp))
+            Column(modifier = GlanceModifier.width(108.dp)) {
+                FpActionButton(
+                    text = "+ \$$q1",
+                    palette = palette,
+                    action = actionRunCallback<FpQuickGoalContributeAction>(
+                        actionParametersOf(KEY_GOAL_ID to primary.id, KEY_AMOUNT_CENTS to (q1 * 100L)),
+                    ),
+                    filled = false,
+                    modifier = GlanceModifier.fillMaxWidth(),
+                )
+                Spacer(GlanceModifier.height(6.dp))
+                FpActionButton(
+                    text = "+ \$$q2",
+                    palette = palette,
+                    action = actionRunCallback<FpQuickGoalContributeAction>(
+                        actionParametersOf(KEY_GOAL_ID to primary.id, KEY_AMOUNT_CENTS to (q2 * 100L)),
+                    ),
+                    filled = false,
+                    modifier = GlanceModifier.fillMaxWidth(),
+                )
+                Spacer(GlanceModifier.height(6.dp))
+                FpActionButton(
+                    text = "Otro…",
+                    palette = palette,
+                    action = openQuickCaptureAction(context, "goal", goalId = primary.id),
+                    filled = true,
+                    modifier = GlanceModifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoalPrimaryColumn(
+    primary: WidgetSnapshotGoal,
+    config: WidgetInstanceConfig,
+    palette: FpWidgetPalette,
+    savedText: String,
+    targetText: String,
+    pctLabel: String,
+    modifier: GlanceModifier = GlanceModifier,
+) {
+    Column(modifier = modifier) {
+        FpHeaderRow(primary.name, palette) {
+            FpPrivacyIconButton(config, palette, size = 28.dp)
+        }
+        Spacer(GlanceModifier.height(3.dp))
+        Text(
+            text = savedText,
+            style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = 23.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+        )
+        Spacer(GlanceModifier.height(4.dp))
+        FpFluidProgressBar(pct = primary.pct, palette = palette, tone = primary.paceStatus, height = 7.dp)
+        Spacer(GlanceModifier.height(3.dp))
+        Text(
+            text = "Meta $targetText · $pctLabel",
+            style = TextStyle(color = ColorProvider(palette.onSurfaceMuted), fontSize = 9.sp),
+            maxLines = 1,
+        )
+        if (config.showTrendBadges) {
+            Spacer(GlanceModifier.height(5.dp))
+            FpStatusPill("${paceLabel(primary.paceStatus)} · $pctLabel", palette, primary.paceStatus)
+        }
+    }
+}
+
+class GoalSpotlightWidgetReceiver : FpBaseWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = GoalSpotlightWidget()
 }

@@ -164,6 +164,8 @@ export interface WidgetDomainSnapshot {
     safeDailyAllowanceCents: number;
     recentTransactions: WidgetSnapshotRecentTx[];
   };
+  expenseCategories?: string[];
+  incomeCategories?: string[];
 }
 
 export type PendingWidgetAction =
@@ -179,6 +181,9 @@ export type PendingWidgetAction =
         accountId?: string;
         transferToAccountId?: string;
         installmentMonths?: number;
+        paymentMethod?: PaymentMethod;
+        note?: string;
+        dateISO?: string;
       };
     }
   | {
@@ -189,6 +194,8 @@ export type PendingWidgetAction =
         goalId: string;
         amountCents: number;
         accountId?: string;
+        note?: string;
+        dateISO?: string;
       };
     }
   | {

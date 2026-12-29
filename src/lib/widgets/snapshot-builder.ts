@@ -34,6 +34,11 @@ import type {
   WidgetSnapshotRecentTx,
   WidgetSnapshotUpcomingBill,
 } from "./types";
+import {
+  buildSnapshotCategories,
+  EXPENSE_CATEGORY_ORDER,
+  INCOME_CATEGORY_ORDER,
+} from "./snapshot-categories";
 
 export interface BuildWidgetSnapshotInput {
   accounts: Account[];
@@ -90,6 +95,7 @@ function computeHeroMonthlyFlow(
   transactions: Transaction[],
   year: number,
   month: number,
+  netWorthCents: number,
 ): { incomeCents: number; expenseCents: number; netCents: number; trendPct: string; direction: "up" | "down" | "flat" } {
   let incomeCents = 0;
   let expenseCents = 0;
@@ -105,11 +111,15 @@ function computeHeroMonthlyFlow(
   }
 
   const netCents = incomeCents - expenseCents;
-  const pctNum = incomeCents > 0 ? Math.round((netCents / incomeCents) * 100) : 0;
-  const direction: "up" | "down" | "flat" =
-    netCents > 0 ? "up" : netCents < 0 ? "down" : "flat";
-  const sign = pctNum > 0 ? "+" : "";
-  return { incomeCents, expenseCents, netCents, trendPct: `${sign}${pctNum}`, direction };
+  const prevNetCents = netWorthCents - netCents;
+  const rawPct = prevNetCents !== 0
+    ? (netCents / Math.abs(prevNetCents)) * 100
+    : netCents > 0 ? 100 : netCents < 0 ? -100 : 0;
+  const clampedPct = Math.max(-999, Math.min(999, Math.round(rawPct * 10) / 10));
+  const formattedPct = Number.isInteger(clampedPct) ? String(clampedPct) : clampedPct.toFixed(1);
+  const direction: "up" | "down" | "flat" = netCents > 0 ? "up" : netCents < 0 ? "down" : "flat";
+  const sign = clampedPct > 0 ? "+" : "";
+  return { incomeCents, expenseCents, netCents, trendPct: `${sign}${formattedPct}`, direction };
 }
 
 function buildSnapshotGoals(
@@ -372,7 +382,9 @@ export function buildWidgetDomainSnapshot(input: BuildWidgetSnapshotInput): Widg
 
   const creditCards = buildSnapshotCreditCards(input.accounts, input.transactions, input.debts, now);
   const pillars = sumHeroPillars(input.accounts, balances, input.goals, creditCards);
-  const flow = computeHeroMonthlyFlow(input.transactions, year, month);
+  const totalCreditDebtCents = creditCards.reduce((sum, c) => sum + Math.max(0, c.creditLimitCents - c.availableCreditCents), 0);
+  const netWorthCents = pillars.availableMoneyCents + pillars.investmentsTotalCents - totalCreditDebtCents;
+  const flow = computeHeroMonthlyFlow(input.transactions, year, month, netWorthCents);
   const budgets = buildSnapshotBudgets(
     input.budgets,
     input.transactions,
@@ -409,5 +421,7 @@ export function buildWidgetDomainSnapshot(input: BuildWidgetSnapshotInput): Widg
       input.customCategories,
       now,
     ),
+    expenseCategories: buildSnapshotCategories(EXPENSE_CATEGORY_ORDER, input.customCategories),
+    incomeCategories: buildSnapshotCategories(INCOME_CATEGORY_ORDER, input.customCategories),
   };
 }

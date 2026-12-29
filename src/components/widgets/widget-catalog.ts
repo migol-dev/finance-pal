@@ -1,4 +1,41 @@
-import type { WidgetFamilyId, WidgetInstanceConfig } from "@/lib/widgets";
+import type {
+  QuickCapturePreset,
+  WidgetFamilyId,
+  WidgetInstanceConfig,
+} from "@/lib/widgets";
+import type { AccentColor } from "@/lib/finance/types";
+
+export interface WidgetAccentSwatch {
+  id: AccentColor;
+  label: string;
+  light: string;
+  dark: string;
+}
+
+export const WIDGET_ACCENT_SWATCHES: readonly WidgetAccentSwatch[] = [
+  { id: "emerald", label: "Esmeralda", light: "#1F7A5B", dark: "#35D49A" },
+  { id: "blue", label: "Azul", light: "#2081E2", dark: "#61A6FA" },
+  { id: "amber", label: "Ámbar", light: "#C97A00", dark: "#F5A518" },
+  { id: "rose", label: "Rosa", light: "#BA4961", dark: "#FB7188" },
+  { id: "violet", label: "Violeta", light: "#6247E6", dark: "#9E88FA" },
+] as const;
+
+export const DEFAULT_QUICK_CAPTURE_PRESETS: QuickCapturePreset[] = [
+  {
+    id: "default_cafe",
+    label: "Café",
+    type: "expense",
+    amount: 65,
+    category: "Alimentación",
+  },
+  {
+    id: "default_transporte",
+    label: "Transporte",
+    type: "expense",
+    amount: 20,
+    category: "Transporte",
+  },
+];
 
 export type WidgetPreviewSize = "1x1" | "2x1" | "4x1" | "2x2" | "4x2" | "2x3" | "4x3";
 
@@ -28,7 +65,7 @@ export const WIDGET_FAMILY_CATALOG: readonly WidgetFamilySpec[] = [
     title: "Disponible & Patrimonio",
     description:
       "Muestra efectivo y débito sin mezclar inversiones ni deuda MSI. Incluye botón de visibilidad permanente.",
-    sizes: ["2x1", "2x2", "4x1", "4x2"],
+    sizes: ["1x1", "2x1", "4x1", "2x2", "4x2", "2x3", "4x3"],
     defaultSize: "4x2",
     supportsPrivacyToggle: true,
     iconName: "wallet",
@@ -39,7 +76,7 @@ export const WIDGET_FAMILY_CATALOG: readonly WidgetFamilySpec[] = [
     title: "Registro Rápido 1-Toque",
     description:
       "Abre captura flotante instantánea o dispara tus plantillas favoritas en 1 solo toque.",
-    sizes: ["1x1", "2x1", "4x1", "4x2"],
+    sizes: ["1x1", "2x1", "4x1", "2x2", "4x2", "2x3", "4x3"],
     defaultSize: "4x2",
     supportsPrivacyToggle: false,
     iconName: "plus",
@@ -50,7 +87,7 @@ export const WIDGET_FAMILY_CATALOG: readonly WidgetFamilySpec[] = [
     title: "Metas de Ahorro",
     description:
       "Seguimiento de una meta o varias, estado de ritmo y chips rápidos de abono (+$200 / +$500).",
-    sizes: ["2x1", "2x2", "4x2", "2x3", "4x3"],
+    sizes: ["1x1", "2x1", "4x1", "2x2", "4x2", "2x3", "4x3"],
     defaultSize: "4x2",
     supportsPrivacyToggle: true,
     iconName: "target",
@@ -61,7 +98,7 @@ export const WIDGET_FAMILY_CATALOG: readonly WidgetFamilySpec[] = [
     title: "Presupuestos del Mes",
     description:
       "Prorrateo exacto MSI 1/N y semáforos accesibles con etiqueta textual y proyección.",
-    sizes: ["2x1", "2x2", "4x2", "4x3"],
+    sizes: ["1x1", "2x1", "4x1", "2x2", "4x2", "2x3", "4x3"],
     defaultSize: "4x2",
     supportsPrivacyToggle: true,
     iconName: "pie_chart",
@@ -72,7 +109,7 @@ export const WIDGET_FAMILY_CATALOG: readonly WidgetFamilySpec[] = [
     title: "Tarjetas & Corte Totalero",
     description:
       "Pago para no generar intereses, días al vencimiento y barra de uso saludable.",
-    sizes: ["4x1", "2x2", "4x2", "2x3"],
+    sizes: ["1x1", "2x1", "4x1", "2x2", "4x2", "2x3", "4x3"],
     defaultSize: "4x2",
     supportsPrivacyToggle: true,
     iconName: "credit_card",
@@ -83,7 +120,7 @@ export const WIDGET_FAMILY_CATALOG: readonly WidgetFamilySpec[] = [
     title: "Próximos Pagos & Fijos",
     description:
       "Agenda de 14 días con conceptos fijos y cortes de tarjeta. Marca pagado en 1 toque.",
-    sizes: ["2x2", "4x2", "4x3"],
+    sizes: ["1x1", "2x1", "4x1", "2x2", "4x2", "2x3", "4x3"],
     defaultSize: "4x2",
     supportsPrivacyToggle: true,
     iconName: "calendar",
@@ -94,7 +131,7 @@ export const WIDGET_FAMILY_CATALOG: readonly WidgetFamilySpec[] = [
     title: "Inversiones & Cajitas GAT",
     description:
       "Saldo separado de tus metas con ganancia diaria/mensual estimada y abono sugerido.",
-    sizes: ["2x2", "4x2"],
+    sizes: ["1x1", "2x1", "4x1", "2x2", "4x2", "2x3", "4x3"],
     defaultSize: "4x2",
     supportsPrivacyToggle: true,
     iconName: "trending_up",
@@ -105,7 +142,7 @@ export const WIDGET_FAMILY_CATALOG: readonly WidgetFamilySpec[] = [
     title: "Pulso Diario & Bitácora",
     description:
       "Cuánto llevas gastado hoy vs tu margen diario o historial reciente desplazable.",
-    sizes: ["2x2", "4x3"],
+    sizes: ["1x1", "2x1", "4x1", "2x2", "4x2", "2x3", "4x3"],
     defaultSize: "4x3",
     supportsPrivacyToggle: true,
     iconName: "receipt",

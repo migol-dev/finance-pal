@@ -134,4 +134,160 @@ describe("reconcilePendingWidgetActions", () => {
     expect(addTx).toHaveBeenCalledTimes(3);
     expect(contributeGoal).toHaveBeenCalledTimes(1);
   });
+
+  it("reconciles transfers with destination, resolved method, note, and dateISO, and skips invalid transfers", async () => {
+    const addTx = vi.fn().mockResolvedValue("tx-tr");
+    const contributeGoal = vi.fn().mockResolvedValue(undefined);
+    const updateAccount = vi.fn().mockResolvedValue(undefined);
+
+    const accountsWithCash: Account[] = [
+      ...ACCOUNTS,
+      { id: "cash-1", name: "Efectivo", type: "cash", initialBalance: 1000 },
+    ];
+
+    const actions: PendingWidgetAction[] = [
+      {
+        actionId: "tr-bank-to-cc",
+        createdAt: "2026-12-28T10:00:00.000Z",
+        kind: "create_transaction",
+        payload: {
+          type: "transfer",
+          amountCents: 485000,
+          concept: "Pago Nu",
+          category: "Traspaso",
+          accountId: "bank-1",
+          transferToAccountId: "cc-1",
+          note: "Corte diciembre",
+          dateISO: "2026-12-26",
+        },
+      },
+      {
+        actionId: "tr-cash-to-bank",
+        createdAt: "2026-12-28T10:05:00.000Z",
+        kind: "create_transaction",
+        payload: {
+          type: "transfer",
+          amountCents: 50000,
+          concept: "Depósito efectivo",
+          category: "Traspaso",
+          accountId: "cash-1",
+          transferToAccountId: "bank-1",
+          paymentMethod: "card",
+          dateISO: "2026-12-27",
+        },
+      },
+      {
+        actionId: "tr-invalid-same",
+        createdAt: "2026-12-28T10:10:00.000Z",
+        kind: "create_transaction",
+        payload: {
+          type: "transfer",
+          amountCents: 10000,
+          concept: "Inválido",
+          category: "Traspaso",
+          accountId: "bank-1",
+          transferToAccountId: "bank-1",
+        },
+      },
+      {
+        actionId: "tr-invalid-cc-source",
+        createdAt: "2026-12-28T10:15:00.000Z",
+        kind: "create_transaction",
+        payload: {
+          type: "transfer",
+          amountCents: 10000,
+          concept: "Inválido desde TDC",
+          category: "Traspaso",
+          accountId: "cc-1",
+          transferToAccountId: "bank-1",
+        },
+      },
+    ];
+
+    const res = await reconcilePendingWidgetActions(actions, {
+      accounts: accountsWithCash,
+      fixedItems: FIXED_ITEMS,
+      addTx,
+      contributeGoal,
+      updateAccount,
+    });
+
+    expect(res.failedIds).toHaveLength(0);
+    expect(addTx).toHaveBeenCalledTimes(2);
+    expect(addTx).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        type: "transfer",
+        accountId: "bank-1",
+        transferToAccountId: "cc-1",
+        paymentMethod: "transfer",
+        note: "Corte diciembre",
+        date: "2026-12-26T12:00:00",
+      }),
+    );
+    expect(addTx).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        type: "transfer",
+        accountId: "cash-1",
+        transferToAccountId: "bank-1",
+        paymentMethod: "cash",
+        date: "2026-12-27T12:00:00",
+      }),
+    );
+  });
+
+  it("propagates explicit paymentMethod, note, and dateISO for expense and goal contributions", async () => {
+    const addTx = vi.fn().mockResolvedValue("tx-exp");
+    const contributeGoal = vi.fn().mockResolvedValue(undefined);
+    const updateAccount = vi.fn().mockResolvedValue(undefined);
+
+    const actions: PendingWidgetAction[] = [
+      {
+        actionId: "exp-details",
+        createdAt: "2026-12-28T12:00:00.000Z",
+        kind: "create_transaction",
+        payload: {
+          type: "expense",
+          amountCents: 15000,
+          concept: "Comida",
+          category: "Alimentación",
+          accountId: "bank-1",
+          paymentMethod: "transfer",
+          note: "Con equipo",
+          dateISO: "2026-12-25",
+        },
+      },
+      {
+        actionId: "goal-details",
+        createdAt: "2026-12-28T12:05:00.000Z",
+        kind: "contribute_goal",
+        payload: {
+          goalId: "goal-99",
+          amountCents: 30000,
+          accountId: "bank-1",
+          dateISO: "2026-12-24",
+          note: "Aporte extra",
+        },
+      },
+    ];
+
+    const res = await reconcilePendingWidgetActions(actions, {
+      accounts: ACCOUNTS,
+      fixedItems: FIXED_ITEMS,
+      addTx,
+      contributeGoal,
+      updateAccount,
+    });
+
+    expect(res.appliedCount).toBe(2);
+    expect(addTx).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentMethod: "transfer",
+        note: "Con equipo",
+        date: "2026-12-25T12:00:00",
+      }),
+    );
+    expect(contributeGoal).toHaveBeenCalledWith("goal-99", 300, "2026-12-24T12:00:00", "bank-1");
+  });
 });
