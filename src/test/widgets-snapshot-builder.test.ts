@@ -226,4 +226,51 @@ describe("buildWidgetDomainSnapshot", () => {
     expect(snap.incomeCategories?.length).toBeLessThanOrEqual(24);
     expect(snap.expenseCategories?.length).toBeLessThanOrEqual(24);
   });
+
+  it("uses net-worth baseline for hero.trendPct instead of exploding on tiny income", () => {
+    const accounts: Account[] = [
+      { id: "bank-base", name: "BBVA Nómina", type: "bank", initialBalance: 25930 },
+    ];
+    const transactions: Transaction[] = [
+      {
+        id: "tx-small-inc",
+        type: "income",
+        category: "Rendimientos",
+        concept: "Interés",
+        amount: 20,
+        date: "2026-12-10T12:00:00.000Z",
+        accountId: "bank-base",
+        paymentMethod: "transfer",
+      },
+      {
+        id: "tx-rent",
+        type: "expense",
+        category: "Vivienda",
+        concept: "Renta",
+        amount: 801,
+        date: "2026-12-12T12:00:00.000Z",
+        accountId: "bank-base",
+        paymentMethod: "transfer",
+      },
+    ];
+
+    const snap = buildWidgetDomainSnapshot({
+      accounts,
+      transactions,
+      fixedItems: [],
+      goals: [],
+      debts: [],
+      budgets: [],
+      currency: "MXN",
+      appTheme: "dark",
+      appAccent: "emerald",
+      now: NOW,
+    });
+
+    const pct = Number(snap.hero.trendPct);
+    expect(Number.isFinite(pct)).toBe(true);
+    expect(pct).toBeGreaterThan(-5);
+    expect(pct).toBeLessThan(-1);
+    expect(snap.hero.trendDirection).toBe("down");
+  });
 });
