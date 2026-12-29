@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { parseWidgetDeepLink } from "@/lib/widgets";
+import { describe, expect, it, vi } from "vitest";
+import {
+  consumePendingWidgetDeepLink,
+  handleIncomingWidgetUrl,
+  parseWidgetDeepLink,
+} from "@/lib/widgets";
 
 describe("parseWidgetDeepLink", () => {
   it("accepts allowlisted widget routes and safe query params", () => {
@@ -14,6 +18,18 @@ describe("parseWidgetDeepLink", () => {
     expect(
       parseWidgetDeepLink(
         "app.financepal.com://widget/open?route=/ajustes&seccion=widgets",
+      ),
+    ).toEqual({ to: "/ajustes?seccion=widgets" });
+
+    expect(
+      parseWidgetDeepLink(
+        "app.financepal.com://widget/open?route=/ajustes?seccion=widgets",
+      ),
+    ).toEqual({ to: "/ajustes?seccion=widgets" });
+
+    expect(
+      parseWidgetDeepLink(
+        "app.financepal.com://widget/open?route=%2Fajustes%3Fseccion%3Dwidgets",
       ),
     ).toEqual({ to: "/ajustes?seccion=widgets" });
 
@@ -38,5 +54,27 @@ describe("parseWidgetDeepLink", () => {
         "app.financepal.com://widget/open?route=/cuentas&grupo=evil&goalId=../bad&token=secret",
       ),
     ).toEqual({ to: "/cuentas" });
+  });
+
+  it("queues one-shot pending deep links and dispatches fp:widget-deeplink", () => {
+    const listener = vi.fn();
+    window.addEventListener("fp:widget-deeplink", listener);
+
+    expect(handleIncomingWidgetUrl("https://evil.com/widget/open?route=/ajustes")).toBe(false);
+    expect(consumePendingWidgetDeepLink()).toBeNull();
+
+    const accepted = handleIncomingWidgetUrl(
+      "app.financepal.com://widget/open?route=/ajustes&seccion=widgets",
+    );
+    expect(accepted).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({
+      to: "/ajustes?seccion=widgets",
+    });
+
+    expect(consumePendingWidgetDeepLink()).toEqual({ to: "/ajustes?seccion=widgets" });
+    expect(consumePendingWidgetDeepLink()).toBeNull();
+
+    window.removeEventListener("fp:widget-deeplink", listener);
   });
 });
