@@ -36,6 +36,15 @@ object WidgetEncryptedStore {
     private val gson = Gson()
     private val lock = Any()
 
+    @Volatile
+    private var cachedSnapshot: WidgetDomainSnapshot? = null
+
+    @Volatile
+    private var snapshotLoaded = false
+
+    @Volatile
+    private var cachedConfigs: Map<Int, WidgetInstanceConfig>? = null
+
     private fun getOrCreateKey(): SecretKey {
         val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         val existing = ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
@@ -90,15 +99,26 @@ object WidgetEncryptedStore {
 
     fun saveSnapshot(context: Context, snapshot: WidgetDomainSnapshot) = synchronized(lock) {
         writeEncrypted(context, FILE_SNAPSHOT, gson.toJson(snapshot))
+        cachedSnapshot = snapshot
+        snapshotLoaded = true
     }
 
-    fun loadSnapshot(context: Context): WidgetDomainSnapshot? = synchronized(lock) {
-        val json = readEncrypted(context, FILE_SNAPSHOT) ?: return null
-        return try {
-            gson.fromJson(json, WidgetDomainSnapshot::class.java)
-        } catch (err: Exception) {
-            Log.e("WidgetEncryptedStore", "loadSnapshot Gson failed", err)
-            null
+    fun loadSnapshot(context: Context): WidgetDomainSnapshot? {
+        if (snapshotLoaded) return cachedSnapshot
+        return synchronized(lock) {
+            if (snapshotLoaded) return@synchronized cachedSnapshot
+            val json = readEncrypted(context, FILE_SNAPSHOT)
+            val parsed = if (json != null) {
+                try {
+                    gson.fromJson(json, WidgetDomainSnapshot::class.java)
+                } catch (err: Exception) {
+                    Log.e("WidgetEncryptedStore", "loadSnapshot Gson failed", err)
+                    null
+                }
+            } else null
+            cachedSnapshot = parsed
+            snapshotLoaded = true
+            parsed
         }
     }
 
@@ -106,16 +126,26 @@ object WidgetEncryptedStore {
         File(context.filesDir, FILE_SNAPSHOT).delete()
         File(context.filesDir, FILE_QUEUE).delete()
         File(context.filesDir, FILE_PENDING_PIN_CONFIG).delete()
+        cachedSnapshot = null
+        snapshotLoaded = true
     }
 
-    fun loadAllConfigs(context: Context): Map<Int, WidgetInstanceConfig> = synchronized(lock) {
-        val json = readEncrypted(context, FILE_CONFIGS) ?: return emptyMap()
-        return try {
-            val type = object : TypeToken<Map<String, WidgetInstanceConfig>>() {}.type
-            val raw: Map<String, WidgetInstanceConfig> = gson.fromJson(json, type) ?: emptyMap()
-            raw.mapNotNull { (k, v) -> k.toIntOrNull()?.let { it to v } }.toMap()
-        } catch (_: Exception) {
-            emptyMap()
+    fun loadAllConfigs(context: Context): Map<Int, WidgetInstanceConfig> {
+        cachedConfigs?.let { return it }
+        return synchronized(lock) {
+            cachedConfigs?.let { return@synchronized it }
+            val json = readEncrypted(context, FILE_CONFIGS)
+            val parsed = if (json != null) {
+                try {
+                    val type = object : TypeToken<Map<String, WidgetInstanceConfig>>() {}.type
+                    val raw: Map<String, WidgetInstanceConfig> = gson.fromJson(json, type) ?: emptyMap()
+                    raw.mapNotNull { (k, v) -> k.toIntOrNull()?.let { it to v } }.toMap()
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+            } else emptyMap()
+            cachedConfigs = parsed
+            parsed
         }
     }
 
@@ -130,6 +160,7 @@ object WidgetEncryptedStore {
         map[config.appWidgetId] = config
         val strMap = map.mapKeys { it.key.toString() }
         writeEncrypted(context, FILE_CONFIGS, gson.toJson(strMap))
+        cachedConfigs = map.toMap()
     }
 
     fun removeConfig(context: Context, appWidgetId: Int) = synchronized(lock) {
@@ -137,6 +168,7 @@ object WidgetEncryptedStore {
         map.remove(appWidgetId)
         val strMap = map.mapKeys { it.key.toString() }
         writeEncrypted(context, FILE_CONFIGS, gson.toJson(strMap))
+        cachedConfigs = map.toMap()
     }
 
     fun togglePrivacyMask(context: Context, appWidgetId: Int, defaultFamily: String): WidgetInstanceConfig {

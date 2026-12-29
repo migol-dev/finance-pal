@@ -86,7 +86,9 @@ class WidgetQuickCaptureActivity : ComponentActivity() {
         const val EXTRA_MODE = "fp_mode"
         const val EXTRA_GOAL_ID = "fp_goal_id"
         const val EXTRA_ACCOUNT_ID = "fp_account_id"
+        const val EXTRA_TO_ACCOUNT_ID = "fp_to_account_id"
         const val EXTRA_CATEGORY = "fp_category"
+        const val EXTRA_CONCEPT = "fp_concept"
         const val EXTRA_AMOUNT_CENTS = "fp_amount_cents"
     }
 }
