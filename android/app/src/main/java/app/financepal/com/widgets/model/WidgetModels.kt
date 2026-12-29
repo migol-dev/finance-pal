@@ -154,6 +154,8 @@ data class WidgetDomainSnapshot(
     val upcomingBills: List<WidgetSnapshotUpcomingBill> = emptyList(),
     val investments: List<WidgetSnapshotInvestment> = emptyList(),
     val dailyPulse: WidgetDailyPulse = WidgetDailyPulse(),
+    val expenseCategories: List<String>? = null,
+    val incomeCategories: List<String>? = null,
 )
 
 data class PendingWidgetActionPayload(
@@ -167,6 +169,9 @@ data class PendingWidgetActionPayload(
     val goalId: String? = null,
     val fixedId: String? = null,
     val dueISO: String? = null,
+    val paymentMethod: String? = null,
+    val note: String? = null,
+    val dateISO: String? = null,
 )
 
 data class PendingWidgetAction(

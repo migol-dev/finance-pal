@@ -7,11 +7,17 @@ import {
   type InstallmentMeta,
   type Transaction,
 } from "@/lib/finance";
-import { resolvePaymentMethodForAccount, resolveTransferPaymentMethod } from "@/lib/payment-method-rules";
+import {
+  allowedMethodsForAccount,
+  resolvePaymentMethodForAccount,
+  resolveTransferPaymentMethod,
+  validateTransferAccounts,
+} from "@/lib/payment-method-rules";
 import type { PendingWidgetAction } from "./types";
 
 const PROCESSED_IDS_STORAGE_KEY = "fp_widget_processed_action_ids_v1";
 const MAX_STORED_ACTION_IDS = 200;
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface WidgetActionHandlers {
   accounts: Account[];
@@ -56,6 +62,22 @@ export function clearProcessedWidgetActionIds(): void {
   }
 }
 
+function resolveActionDateISO(dateISO: string | undefined, fallback: string): string {
+  const raw = dateISO?.trim();
+  if (raw && YMD_RE.test(raw)) {
+    const [y, m, d] = raw.split("-").map(Number);
+    const parsed = new Date(y, m - 1, d);
+    if (
+      parsed.getFullYear() === y &&
+      parsed.getMonth() === m - 1 &&
+      parsed.getDate() === d
+    ) {
+      return `${raw}T12:00:00`;
+    }
+  }
+  return fallback;
+}
+
 function buildInstallmentsMeta(
   account: Account | undefined,
   months: number | undefined,
@@ -78,19 +100,30 @@ async function applyCreateTransaction(
   const amount = fromCents(Math.max(0, Math.round(payload.amountCents)));
   if (amount <= 0) return;
 
-  const fromAcc = payload.accountId ? handlers.accounts.find((a) => a.id === payload.accountId) : handlers.accounts[0];
-  const toAcc = payload.transferToAccountId
+  let fromAcc = payload.accountId ? handlers.accounts.find((a) => a.id === payload.accountId) : handlers.accounts[0];
+  let toAcc = payload.transferToAccountId
     ? handlers.accounts.find((a) => a.id === payload.transferToAccountId)
     : undefined;
+
+  if (payload.type === "transfer") {
+    const transferCheck = validateTransferAccounts(handlers.accounts, fromAcc?.id, toAcc?.id);
+    if (!transferCheck.valid) return;
+    fromAcc = transferCheck.from;
+    toAcc = transferCheck.to;
+  }
 
   const paymentMethod =
     payload.type === "transfer" && fromAcc && toAcc
       ? resolveTransferPaymentMethod(fromAcc, toAcc)
-      : resolvePaymentMethodForAccount(fromAcc);
+      : payload.paymentMethod && allowedMethodsForAccount(fromAcc).includes(payload.paymentMethod)
+        ? payload.paymentMethod
+        : resolvePaymentMethodForAccount(fromAcc);
+
+  const txDate = resolveActionDateISO(payload.dateISO, createdAt);
 
   const installments =
     payload.type === "expense"
-      ? buildInstallmentsMeta(fromAcc, payload.installmentMonths, amount, createdAt)
+      ? buildInstallmentsMeta(fromAcc, payload.installmentMonths, amount, txDate)
       : undefined;
 
   await handlers.addTx({
@@ -98,11 +131,12 @@ async function applyCreateTransaction(
     amount,
     concept: payload.concept.trim() || "Movimiento rápido",
     category: payload.type === "transfer" ? "Traspaso" : payload.category || "Otros",
-    date: createdAt,
+    date: txDate,
     accountId: fromAcc?.id,
     ...(payload.type === "transfer" && toAcc ? { transferToAccountId: toAcc.id } : {}),
     paymentMethod,
     ...(installments ? { installments } : {}),
+    note: payload.note?.trim() || undefined,
   });
 }
 
@@ -167,7 +201,8 @@ async function dispatchAction(
     case "contribute_goal": {
       const amount = fromCents(Math.max(0, Math.round(action.payload.amountCents)));
       if (amount > 0) {
-        await handlers.contributeGoal(action.payload.goalId, amount, action.createdAt, action.payload.accountId);
+        const contributionDate = resolveActionDateISO(action.payload.dateISO, action.createdAt);
+        await handlers.contributeGoal(action.payload.goalId, amount, contributionDate, action.payload.accountId);
       }
       return;
     }

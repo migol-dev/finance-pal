@@ -32,13 +32,16 @@ object OptimisticSnapshotPatcher {
         val type = p.type ?: "expense"
         val account = snapshot.accounts.find { it.id == p.accountId }
         val isLiquid = account == null || account.type == "cash" || account.type == "bank" || account.type == "other"
+        val transferDest = if (type == "transfer") {
+            snapshot.accounts.find { it.id == p.transferToAccountId }
+        } else null
+        val isLiquidOutflowTransfer = type == "transfer" && account?.type != "credit_card"
+        val transferToCreditCard = isLiquidOutflowTransfer && transferDest?.type == "credit_card"
+        val transferToInvestment = isLiquidOutflowTransfer && transferDest?.type == "investment"
         val deltaHero = when {
             type == "expense" && isLiquid -> -amount
             type == "income" && isLiquid -> amount
-            type == "transfer" && account?.type != "credit_card" -> {
-                val dest = snapshot.accounts.find { it.id == p.transferToAccountId }
-                if (dest?.type == "credit_card" || dest?.type == "investment") -amount else 0L
-            }
+            transferToCreditCard || transferToInvestment -> -amount
             else -> 0L
         }
 
@@ -60,6 +63,26 @@ object OptimisticSnapshotPatcher {
             }
         } else snapshot.budgets
 
+        val updatedCreditCards = if (transferToCreditCard) {
+            snapshot.creditCards.map { card ->
+                if (card.accountId == transferDest.id) {
+                    card.copy(
+                        paymentToAvoidInterestCents = (card.paymentToAvoidInterestCents - amount).coerceAtLeast(0L),
+                    )
+                } else card
+            }
+        } else snapshot.creditCards
+
+        val updatedInvestments = if (transferToInvestment) {
+            snapshot.investments.map { inv ->
+                if (inv.accountId == transferDest.id) {
+                    inv.copy(balanceCents = inv.balanceCents + amount)
+                } else inv
+            }
+        } else snapshot.investments
+
+        val txDateISO = p.dateISO?.take(10)?.takeIf { it.isNotBlank() } ?: action.createdAt.take(10)
+
         val updatedRecent = listOf(
             WidgetSnapshotRecentTx(
                 id = action.actionId,
@@ -68,7 +91,7 @@ object OptimisticSnapshotPatcher {
                 iconId = "tag",
                 type = type,
                 amountCents = amount,
-                dateISO = action.createdAt.take(10),
+                dateISO = txDateISO,
                 accountName = account?.name ?: "General",
                 msiLabel = if (months > 1) "$months MSI" else null,
             ),
@@ -78,11 +101,23 @@ object OptimisticSnapshotPatcher {
             snapshot.dailyPulse.spentTodayCents + amount
         } else snapshot.dailyPulse.spentTodayCents
 
+        val nextAvailableMoney = (snapshot.hero.availableMoneyCents + deltaHero).coerceAtLeast(0L)
+        val nextCreditDue = if (transferToCreditCard) {
+            (snapshot.hero.creditDueThisCycleCents - amount).coerceAtLeast(0L)
+        } else snapshot.hero.creditDueThisCycleCents
+        val nextInvestmentsTotal = if (transferToInvestment) {
+            snapshot.hero.investmentsTotalCents + amount
+        } else snapshot.hero.investmentsTotalCents
+
         return snapshot.copy(
             hero = snapshot.hero.copy(
-                availableMoneyCents = (snapshot.hero.availableMoneyCents + deltaHero).coerceAtLeast(0L),
+                availableMoneyCents = nextAvailableMoney,
+                creditDueThisCycleCents = nextCreditDue,
+                investmentsTotalCents = nextInvestmentsTotal,
             ),
             budgets = updatedBudgets,
+            creditCards = updatedCreditCards,
+            investments = updatedInvestments,
             dailyPulse = snapshot.dailyPulse.copy(
                 spentTodayCents = spentToday,
                 recentTransactions = updatedRecent,
