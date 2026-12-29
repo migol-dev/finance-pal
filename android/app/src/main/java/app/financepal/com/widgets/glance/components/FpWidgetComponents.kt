@@ -68,6 +68,7 @@ val KEY_ACCOUNT_ID = ActionParameters.Key<String>("fp_account_id")
 val KEY_PRESET_CONCEPT = ActionParameters.Key<String>("fp_preset_concept")
 val KEY_PRESET_CATEGORY = ActionParameters.Key<String>("fp_preset_category")
 val KEY_PRESET_TYPE = ActionParameters.Key<String>("fp_preset_type")
+val KEY_TRANSFER_TO_ACCOUNT_ID = ActionParameters.Key<String>("fp_transfer_to_account_id")
 
 fun openAppAction(route: String, query: String? = null): Action {
     val uriStr = buildString {
@@ -213,6 +214,7 @@ class FpQuickPresetAction : ActionCallback {
         val category = parameters[KEY_PRESET_CATEGORY] ?: "Otros"
         val type = parameters[KEY_PRESET_TYPE] ?: "expense"
         val accountId = parameters[KEY_ACCOUNT_ID]
+        val transferToAccountId = parameters[KEY_TRANSFER_TO_ACCOUNT_ID]
         WidgetRegistry.install()
         val action = PendingWidgetAction(
             actionId = UUID.randomUUID().toString(),
@@ -224,6 +226,7 @@ class FpQuickPresetAction : ActionCallback {
                 concept = concept,
                 category = category,
                 accountId = accountId,
+                transferToAccountId = transferToAccountId,
             ),
         )
         WidgetEncryptedStore.enqueueAction(context, action)
@@ -237,13 +240,14 @@ fun FpWidgetSurface(
     palette: FpWidgetPalette,
     padding: Dp = 14.dp,
     verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
+    backgroundColor: Color = palette.surface,
     onClick: Action? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val baseMod = GlanceModifier
         .fillMaxSize()
         .cornerRadius(24.dp)
-        .background(palette.surface)
+        .background(backgroundColor)
         .padding(padding)
     val finalMod = if (onClick != null) baseMod.clickable(onClick) else baseMod
     Column(modifier = finalMod, verticalAlignment = verticalAlignment, content = content)
@@ -324,13 +328,20 @@ fun FpIconActionTile(
     bg: Color,
     action: Action,
     horizontal: Boolean = false,
+    compact: Boolean = false,
     modifier: GlanceModifier = GlanceModifier,
 ) {
     val tileMod = modifier
-        .cornerRadius(14.dp)
+        .cornerRadius(if (compact) 11.dp else 14.dp)
         .background(bg)
         .clickable(action)
-        .padding(horizontal = 10.dp, vertical = 8.dp)
+        .padding(
+            horizontal = if (compact) 4.dp else 10.dp,
+            vertical = if (compact) 5.dp else 8.dp,
+        )
+    val labelSize = if (compact) 9.sp else 11.sp
+    val subtitleSize = if (compact) 8.sp else 9.sp
+    val iconSize = if (compact) 14.dp else 16.dp
 
     if (horizontal) {
         Row(
@@ -342,19 +353,19 @@ fun FpIconActionTile(
                 provider = ImageProvider(iconRes),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(ColorProvider(fg)),
-                modifier = GlanceModifier.size(15.dp),
+                modifier = GlanceModifier.size(iconSize - 1.dp),
             )
-            Spacer(GlanceModifier.width(6.dp))
+            Spacer(GlanceModifier.width(if (compact) 4.dp else 6.dp))
             Column {
                 Text(
                     text = label,
-                    style = TextStyle(color = ColorProvider(fg), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = ColorProvider(fg), fontSize = labelSize, fontWeight = FontWeight.Bold),
                     maxLines = 1,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        style = TextStyle(color = ColorProvider(fg), fontSize = 9.sp, fontWeight = FontWeight.Medium),
+                        style = TextStyle(color = ColorProvider(fg), fontSize = subtitleSize, fontWeight = FontWeight.Medium),
                         maxLines = 1,
                     )
                 }
@@ -370,18 +381,18 @@ fun FpIconActionTile(
                 provider = ImageProvider(iconRes),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(ColorProvider(fg)),
-                modifier = GlanceModifier.size(16.dp),
+                modifier = GlanceModifier.size(iconSize),
             )
-            Spacer(GlanceModifier.height(3.dp))
+            Spacer(GlanceModifier.height(if (compact) 2.dp else 3.dp))
             Text(
                 text = label,
-                style = TextStyle(color = ColorProvider(fg), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = ColorProvider(fg), fontSize = labelSize, fontWeight = FontWeight.Bold),
                 maxLines = 1,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
-                    style = TextStyle(color = ColorProvider(fg), fontSize = 9.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(color = ColorProvider(fg), fontSize = subtitleSize, fontWeight = FontWeight.Medium),
                     maxLines = 1,
                 )
             }
@@ -417,9 +428,12 @@ fun FpActionButton(
     action: Action,
     filled: Boolean = true,
     modifier: GlanceModifier = GlanceModifier,
+    bgColor: Color? = null,
+    fgColor: Color? = null,
+    iconRes: Int? = null,
 ) {
-    val bg = if (filled) palette.primary else palette.surfaceSubtle
-    val fg = if (filled) palette.onPrimary else palette.onSurface
+    val bg = bgColor ?: if (filled) palette.primary else palette.surfaceSubtle
+    val fg = fgColor ?: if (filled) palette.onPrimary else palette.onSurface
     Box(
         modifier = modifier
             .cornerRadius(12.dp)
@@ -428,11 +442,22 @@ fun FpActionButton(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = TextStyle(color = ColorProvider(fg), fontSize = 11.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (iconRes != null) {
+                Image(
+                    provider = ImageProvider(iconRes),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(ColorProvider(fg)),
+                    modifier = GlanceModifier.size(14.dp),
+                )
+                Spacer(GlanceModifier.width(5.dp))
+            }
+            Text(
+                text = text,
+                style = TextStyle(color = ColorProvider(fg), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+        }
     }
 }
 
