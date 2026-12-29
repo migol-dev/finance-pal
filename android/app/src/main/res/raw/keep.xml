@@ -1,3 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_stat_notification,@xml/config,@xml/file_paths,@xml/image_share_filepaths" />
+    tools:keep="@drawable/ic_stat_notification,@xml/config,@xml/file_paths,@xml/image_share_filepaths,@drawable/ic_fp_eye,@drawable/ic_fp_eye_off,@drawable/ic_fp_arrow_down_left,@drawable/ic_fp_arrow_up_right,@drawable/ic_fp_arrow_left_right,@drawable/ic_fp_plus,@drawable/ic_fp_check,@drawable/ic_fp_close,@drawable/ic_fp_wallet,@drawable/ic_fp_target,@drawable/ic_fp_pie_chart,@drawable/ic_fp_credit_card,@drawable/ic_fp_calendar,@drawable/ic_fp_trending_up,@drawable/ic_fp_receipt,@drawable/fp_widget_surface_light,@drawable/fp_widget_surface_dark,@drawable/fp_widget_icon_btn_light,@drawable/fp_widget_icon_btn_dark" />
