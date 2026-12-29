@@ -92,35 +92,59 @@ function buildInstallmentsMeta(
   };
 }
 
+type CreateTransactionAction = Extract<PendingWidgetAction, { kind: "create_transaction" }>;
+type CreateTransactionPayload = CreateTransactionAction["payload"];
+
+function resolveTransactionAccounts(
+  accounts: Account[],
+  payload: CreateTransactionPayload,
+): { fromAcc: Account | undefined; toAcc: Account | undefined } | null {
+  let fromAcc = payload.accountId
+    ? accounts.find((a) => a.id === payload.accountId)
+    : accounts[0];
+  let toAcc = payload.transferToAccountId
+    ? accounts.find((a) => a.id === payload.transferToAccountId)
+    : undefined;
+  if (payload.type === "transfer") {
+    const transferCheck = validateTransferAccounts(accounts, fromAcc?.id, toAcc?.id);
+    if (!transferCheck.valid) return null;
+    fromAcc = transferCheck.from;
+    toAcc = transferCheck.to;
+  }
+  return { fromAcc, toAcc };
+}
+
+function resolveCreatePaymentMethod(
+  payload: CreateTransactionPayload,
+  fromAcc: Account | undefined,
+  toAcc: Account | undefined,
+) {
+  if (payload.type === "transfer" && fromAcc && toAcc) {
+    return resolveTransferPaymentMethod(fromAcc, toAcc);
+  }
+  if (payload.paymentMethod && allowedMethodsForAccount(fromAcc).includes(payload.paymentMethod)) {
+    return payload.paymentMethod;
+  }
+  return resolvePaymentMethodForAccount(fromAcc);
+}
+
+function categoryForCreate(payload: CreateTransactionPayload): string {
+  return payload.type === "transfer" ? "Traspaso" : payload.category || "Otros";
+}
+
 async function applyCreateTransaction(
-  action: Extract<PendingWidgetAction, { kind: "create_transaction" }>,
+  action: CreateTransactionAction,
   handlers: WidgetActionHandlers,
 ): Promise<void> {
   const { payload, createdAt } = action;
   const amount = fromCents(Math.max(0, Math.round(payload.amountCents)));
   if (amount <= 0) return;
 
-  let fromAcc = payload.accountId ? handlers.accounts.find((a) => a.id === payload.accountId) : handlers.accounts[0];
-  let toAcc = payload.transferToAccountId
-    ? handlers.accounts.find((a) => a.id === payload.transferToAccountId)
-    : undefined;
-
-  if (payload.type === "transfer") {
-    const transferCheck = validateTransferAccounts(handlers.accounts, fromAcc?.id, toAcc?.id);
-    if (!transferCheck.valid) return;
-    fromAcc = transferCheck.from;
-    toAcc = transferCheck.to;
-  }
-
-  const paymentMethod =
-    payload.type === "transfer" && fromAcc && toAcc
-      ? resolveTransferPaymentMethod(fromAcc, toAcc)
-      : payload.paymentMethod && allowedMethodsForAccount(fromAcc).includes(payload.paymentMethod)
-        ? payload.paymentMethod
-        : resolvePaymentMethodForAccount(fromAcc);
-
+  const resolved = resolveTransactionAccounts(handlers.accounts, payload);
+  if (!resolved) return;
+  const { fromAcc, toAcc } = resolved;
+  const paymentMethod = resolveCreatePaymentMethod(payload, fromAcc, toAcc);
   const txDate = resolveActionDateISO(payload.dateISO, createdAt);
-
   const installments =
     payload.type === "expense"
       ? buildInstallmentsMeta(fromAcc, payload.installmentMonths, amount, txDate)
@@ -130,7 +154,7 @@ async function applyCreateTransaction(
     type: payload.type,
     amount,
     concept: payload.concept.trim() || "Movimiento rápido",
-    category: payload.type === "transfer" ? "Traspaso" : payload.category || "Otros",
+    category: categoryForCreate(payload),
     date: txDate,
     accountId: fromAcc?.id,
     ...(payload.type === "transfer" && toAcc ? { transferToAccountId: toAcc.id } : {}),

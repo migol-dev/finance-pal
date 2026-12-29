@@ -5,10 +5,17 @@ import { Button } from "@/components/ui/button";
 import { useFinanceData } from "@/hooks/useFinanceData";
 import { useSystemTheme } from "@/hooks/useSystemTheme";
 import { isAndroidWidgetBridgeActive } from "@/hooks/useAndroidWidgetSync";
-import { buildWidgetDomainSnapshot, type WidgetInstanceConfig, type WidgetThemeStyle } from "@/lib/widgets";
+import type { AccentColor } from "@/lib/finance/types";
+import {
+  buildWidgetDomainSnapshot,
+  type QuickCapturePreset,
+  type WidgetInstanceConfig,
+  type WidgetThemeStyle,
+} from "@/lib/widgets";
 import { FinanceWidgets } from "@/plugins/finance-widgets";
 import { cn } from "@/lib/utils";
 import {
+  DEFAULT_QUICK_CAPTURE_PRESETS,
   WIDGET_FAMILY_CATALOG,
   WIDGET_SIZE_DIMENSIONS,
   findWidgetFamilySpec,
@@ -16,7 +23,8 @@ import {
   type WidgetPreviewSize,
 } from "@/components/widgets/widget-catalog";
 import { WidgetLivePreview } from "@/components/widgets/WidgetLivePreview";
-import { WidgetInstanceEditorSheet } from "@/components/widgets/WidgetInstanceEditorSheet";
+import { WidgetAccentSelector, WidgetInstanceEditorSheet } from "@/components/widgets/WidgetInstanceEditorSheet";
+import { QuickCapturePresetsEditor } from "@/components/widgets/QuickCapturePresetsEditor";
 import { PinToHomeButton } from "@/components/widgets/PinToHomeButton";
 import type { SectionProps } from "../types";
 
@@ -30,7 +38,11 @@ export function WidgetsSection({ onBack }: SectionProps) {
   const [previewFamilyIdx, setPreviewFamilyIdx] = useState(0);
   const [previewSize, setPreviewSize] = useState<WidgetPreviewSize>("4x2");
   const [previewTheme, setPreviewTheme] = useState<WidgetThemeStyle>("editorial_light");
+  const [previewAccent, setPreviewAccent] = useState<AccentColor>("emerald");
   const [previewMasked, setPreviewMasked] = useState(false);
+  const [previewPresets, setPreviewPresets] = useState<QuickCapturePreset[]>(() =>
+    DEFAULT_QUICK_CAPTURE_PRESETS.map((preset) => ({ ...preset })),
+  );
 
   const selectedSpec = WIDGET_FAMILY_CATALOG[previewFamilyIdx] ?? WIDGET_FAMILY_CATALOG[0];
 
@@ -90,6 +102,18 @@ export function WidgetsSection({ onBack }: SectionProps) {
       prev.map((w) => (w.appWidgetId === next.appWidgetId ? next : w)),
     );
     toast.success("Widget actualizado en tu pantalla principal.");
+  };
+
+  const presetConfig: Partial<WidgetInstanceConfig> = {
+    themeStyle: previewTheme,
+    isMasked: previewMasked,
+    widthDp: WIDGET_SIZE_DIMENSIONS[previewSize].widthDp,
+    heightDp: WIDGET_SIZE_DIMENSIONS[previewSize].heightDp,
+    ...(selectedSpec.id === "quick_capture" ? { presets: previewPresets } : {}),
+  };
+  const previewPresetConfig: Partial<WidgetInstanceConfig> = {
+    ...presetConfig,
+    accentColor: previewAccent,
   };
 
   return (
@@ -199,12 +223,31 @@ export function WidgetsSection({ onBack }: SectionProps) {
             opacityPct={100}
             isMasked={previewMasked}
             snapshot={snapshot}
+            accentColor={previewAccent}
+            presets={selectedSpec.id === "quick_capture" ? previewPresets : undefined}
             onToggleMask={
               selectedSpec.supportsPrivacyToggle
                 ? () => setPreviewMasked((prev) => !prev)
                 : undefined
             }
           />
+          <div className="border-t border-border-subtle pt-3">
+            <WidgetAccentSelector
+              value={previewAccent}
+              onChange={setPreviewAccent}
+              isDark={previewTheme === "obsidian_dark"}
+              label="Acento del widget"
+            />
+          </div>
+          {selectedSpec.id === "quick_capture" && (
+            <div className="border-t border-border-subtle pt-3">
+              <QuickCapturePresetsEditor
+                presets={previewPresets}
+                snapshot={snapshot}
+                onChange={setPreviewPresets}
+              />
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border-subtle">
             <div className="flex flex-wrap gap-1.5">
               {selectedSpec.sizes.map((s) => (
@@ -226,12 +269,7 @@ export function WidgetsSection({ onBack }: SectionProps) {
             </div>
             <PinToHomeButton
               family={selectedSpec.id}
-              presetConfig={{
-                themeStyle: previewTheme,
-                isMasked: previewMasked,
-                widthDp: WIDGET_SIZE_DIMENSIONS[previewSize].widthDp,
-                heightDp: WIDGET_SIZE_DIMENSIONS[previewSize].heightDp,
-              }}
+              presetConfig={previewPresetConfig}
               label="Fijar esta vista"
             />
           </div>
