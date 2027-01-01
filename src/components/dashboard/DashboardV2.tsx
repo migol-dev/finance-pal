@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Eye, EyeOff, BarChart3 } from "lucide-react";
 import { MONTHS } from "@/lib/finance";
 import { PageHeader } from "@/components/app/PageHeader";
+import { PageSkeleton } from "@/components/app/PageSkeleton";
 import { useDashboardMetrics } from "./hooks/useDashboardMetrics";
 import { BalanceHeroCard } from "./BalanceHeroCard";
 import { MonthlyStatsGrid } from "./MonthlyStatsGrid";
@@ -14,6 +15,7 @@ const ACTION_BUTTON_CLASS =
 
 export function DashboardV2() {
   const {
+    isInitialDataReady,
     activeYear,
     activeMonth,
     profile,
@@ -33,6 +35,10 @@ export function DashboardV2() {
     trend,
     formattedPercent,
   } = useDashboardMetrics();
+
+  if (isInitialDataReady === false) {
+    return <PageSkeleton />;
+  }
 
   const greet = profile.name ? `Hola, ${profile.name.split(" ")[0]}` : "Bienvenido";
   const subtitle = `Resumen de tus cuentas en ${MONTHS[activeMonth]} ${activeYear}`;

@@ -48,23 +48,25 @@ function MetasHeader({
         </span>
       }
       actions={
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap shrink-0">
           <Button
             onClick={onNewFolder}
             variant="outline"
-            className="min-h-[48px] sm:min-h-[40px] rounded-lg px-2.5 sm:px-3 text-xs sm:text-sm font-medium border-border-subtle gap-1.5"
+            aria-label="Nueva carpeta"
+            title="Nueva carpeta"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 rounded-lg px-2.5 sm:px-3 text-xs sm:text-sm font-medium border-border-subtle gap-1.5 shrink-0"
           >
-            <FolderPlus className="size-3.5 sm:size-4" strokeWidth={1.75} aria-hidden="true" />
+            <FolderPlus className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="hidden sm:inline">Nueva Carpeta</span>
-            <span className="sm:hidden">Carpeta</span>
           </Button>
           <Button
             onClick={onNewGoal}
-            className="min-h-[48px] sm:min-h-[40px] rounded-lg text-xs sm:text-sm px-2.5 sm:px-4 font-medium gap-1.5"
+            aria-label="Nueva meta"
+            title="Nueva meta"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 rounded-lg text-xs sm:text-sm px-2.5 sm:px-4 font-medium gap-1.5 shrink-0"
           >
-            <Plus className="size-3.5 sm:size-4" strokeWidth={1.75} aria-hidden="true" />
+            <Plus className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="hidden sm:inline">Nueva Meta</span>
-            <span className="sm:hidden">Meta</span>
           </Button>
         </div>
       }

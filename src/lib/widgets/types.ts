@@ -173,7 +173,9 @@ export type PendingWidgetAction =
       actionId: string;
       createdAt: string;
       kind: "create_transaction";
+      syncedToCloud?: boolean;
       payload: {
+        txId?: string;
         type: "expense" | "income" | "transfer";
         amountCents: number;
         concept: string;
@@ -190,6 +192,7 @@ export type PendingWidgetAction =
       actionId: string;
       createdAt: string;
       kind: "contribute_goal";
+      syncedToCloud?: boolean;
       payload: {
         goalId: string;
         amountCents: number;
@@ -202,6 +205,7 @@ export type PendingWidgetAction =
       actionId: string;
       createdAt: string;
       kind: "record_fixed_item";
+      syncedToCloud?: boolean;
       payload: {
         fixedId: string;
         dueISO: string;
@@ -211,11 +215,20 @@ export type PendingWidgetAction =
       actionId: string;
       createdAt: string;
       kind: "credit_investment_yield";
+      syncedToCloud?: boolean;
       payload: {
         accountId: string;
         amountCents: number;
       };
     };
+
+export interface WidgetCloudAuthPayload {
+  supabaseUrl: string;
+  anonKey: string;
+  userId: string;
+  accessToken: string;
+  expiresAtEpochSec: number;
+}
 
 export const ALL_WIDGET_FAMILY_IDS: readonly WidgetFamilyId[] = [
   "liquidity_pulse",

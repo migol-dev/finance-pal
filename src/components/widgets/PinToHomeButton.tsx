@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Smartphone } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isAndroidWidgetBridgeActive } from "@/hooks/useAndroidWidgetSync";
 import type { WidgetFamilyId, WidgetInstanceConfig } from "@/lib/widgets";
@@ -13,6 +13,7 @@ export interface PinToHomeButtonProps {
   label?: string;
   size?: "sm" | "default";
   variant?: "outline" | "secondary" | "ghost";
+  hideWhenUnsupported?: boolean;
   className?: string;
 }
 
@@ -22,9 +23,14 @@ export function PinToHomeButton({
   label = "Fijar en inicio",
   size = "sm",
   variant = "outline",
+  hideWhenUnsupported = false,
   className,
 }: PinToHomeButtonProps) {
   const [requesting, setRequesting] = useState(false);
+
+  if (hideWhenUnsupported && !isAndroidWidgetBridgeActive()) {
+    return null;
+  }
 
   const handlePin = async () => {
     if (!isAndroidWidgetBridgeActive()) {
@@ -55,14 +61,16 @@ export function PinToHomeButton({
       size={size}
       variant={variant}
       disabled={requesting}
+      aria-label={label}
+      title={label}
       onClick={() => void handlePin()}
       className={cn(
-        "min-h-[48px] sm:min-h-[36px] rounded-lg gap-1.5 text-xs font-medium",
+        "min-h-[44px] sm:min-h-[36px] rounded-lg gap-1.5 text-xs font-medium shrink-0 whitespace-nowrap",
         className,
       )}
     >
-      <Smartphone className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-      <span>{requesting ? "Solicitando…" : label}</span>
+      <LayoutGrid className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      <span className="hidden min-[400px]:inline">{requesting ? "Solicitando…" : label}</span>
     </Button>
   );
 }

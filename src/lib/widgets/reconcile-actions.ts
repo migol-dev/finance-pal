@@ -23,6 +23,8 @@ export interface WidgetActionHandlers {
   accounts: Account[];
   fixedItems: FixedItem[];
   addTx: (tx: Omit<Transaction, "id"> & { id?: string }) => Promise<string>;
+  /** Mirror a transaction that was already uploaded by native background sync without re-POSTing. */
+  mirrorSyncedTx?: (tx: Transaction) => void;
   contributeGoal: (id: string, amount: number, date?: string, accountId?: string) => Promise<unknown>;
   updateAccount: (id: string, patch: Partial<Account>) => Promise<unknown>;
 }
@@ -132,25 +134,27 @@ function categoryForCreate(payload: CreateTransactionPayload): string {
   return payload.type === "transfer" ? "Traspaso" : payload.category || "Otros";
 }
 
-async function applyCreateTransaction(
-  action: CreateTransactionAction,
-  handlers: WidgetActionHandlers,
-): Promise<void> {
-  const { payload, createdAt } = action;
-  const amount = fromCents(Math.max(0, Math.round(payload.amountCents)));
-  if (amount <= 0) return;
+function resolveDeterministicTxId(action: CreateTransactionAction): string | undefined {
+  return action.payload.txId?.trim() || action.actionId || undefined;
+}
 
-  const resolved = resolveTransactionAccounts(handlers.accounts, payload);
-  if (!resolved) return;
-  const { fromAcc, toAcc } = resolved;
+function buildCreateTxRecord(
+  action: CreateTransactionAction,
+  amount: number,
+  fromAcc: Account | undefined,
+  toAcc: Account | undefined,
+): Omit<Transaction, "id"> & { id?: string } {
+  const { payload, createdAt } = action;
   const paymentMethod = resolveCreatePaymentMethod(payload, fromAcc, toAcc);
   const txDate = resolveActionDateISO(payload.dateISO, createdAt);
   const installments =
     payload.type === "expense"
       ? buildInstallmentsMeta(fromAcc, payload.installmentMonths, amount, txDate)
       : undefined;
+  const deterministicId = resolveDeterministicTxId(action);
 
-  await handlers.addTx({
+  return {
+    ...(deterministicId ? { id: deterministicId } : {}),
     type: payload.type,
     amount,
     concept: payload.concept.trim() || "Movimiento rápido",
@@ -161,15 +165,56 @@ async function applyCreateTransaction(
     paymentMethod,
     ...(installments ? { installments } : {}),
     note: payload.note?.trim() || undefined,
-  });
+  };
+}
+
+type ActionHandler<K extends PendingWidgetAction["kind"]> = (
+  action: Extract<PendingWidgetAction, { kind: K }>,
+  handlers: WidgetActionHandlers,
+) => Promise<boolean>;
+
+async function applyCreateTransaction(
+  action: CreateTransactionAction,
+  handlers: WidgetActionHandlers,
+): Promise<boolean> {
+  const amount = fromCents(Math.max(0, Math.round(action.payload.amountCents)));
+  if (amount <= 0) return true;
+
+  if (action.payload.type === "transfer" && handlers.accounts.length === 0) {
+    return false;
+  }
+
+  const resolved = resolveTransactionAccounts(handlers.accounts, action.payload);
+  if (!resolved) return true;
+
+  const txRecord = buildCreateTxRecord(action, amount, resolved.fromAcc, resolved.toAcc);
+  if (action.syncedToCloud && txRecord.id && handlers.mirrorSyncedTx) {
+    handlers.mirrorSyncedTx({ ...txRecord, id: txRecord.id });
+    return true;
+  }
+
+  await handlers.addTx(txRecord);
+  return true;
+}
+
+async function applyContributeGoal(
+  action: Extract<PendingWidgetAction, { kind: "contribute_goal" }>,
+  handlers: WidgetActionHandlers,
+): Promise<boolean> {
+  const amount = fromCents(Math.max(0, Math.round(action.payload.amountCents)));
+  if (amount <= 0) return true;
+
+  const contributionDate = resolveActionDateISO(action.payload.dateISO, action.createdAt);
+  await handlers.contributeGoal(action.payload.goalId, amount, contributionDate, action.payload.accountId);
+  return true;
 }
 
 async function applyRecordFixedItem(
   action: Extract<PendingWidgetAction, { kind: "record_fixed_item" }>,
   handlers: WidgetActionHandlers,
-): Promise<void> {
+): Promise<boolean> {
   const fixed = handlers.fixedItems.find((f) => f.id === action.payload.fixedId);
-  if (!fixed) return;
+  if (!fixed) return handlers.fixedItems.length > 0;
 
   const txType: Transaction["type"] =
     fixed.type === "income_fixed" ? "income" : fixed.type === "saving_fixed" ? "saving" : "expense";
@@ -186,15 +231,17 @@ async function applyRecordFixedItem(
     accountId: fixed.accountId,
     paymentMethod: fixed.paymentMethod,
   });
+  return true;
 }
 
 async function applyCreditInvestmentYield(
   action: Extract<PendingWidgetAction, { kind: "credit_investment_yield" }>,
   handlers: WidgetActionHandlers,
-): Promise<void> {
+): Promise<boolean> {
   const acc = handlers.accounts.find((a) => a.id === action.payload.accountId);
   const amount = fromCents(Math.max(0, Math.round(action.payload.amountCents)));
-  if (!acc || amount <= 0) return;
+  if (amount <= 0) return true;
+  if (!acc) return handlers.accounts.length > 0;
 
   await handlers.addTx({
     type: "income",
@@ -212,31 +259,22 @@ async function applyCreditInvestmentYield(
       investment: { ...acc.investment, lastYieldCreditedAt: action.createdAt },
     });
   }
+  return true;
 }
+
+const WIDGET_ACTION_HANDLERS: { [K in PendingWidgetAction["kind"]]: ActionHandler<K> } = {
+  create_transaction: applyCreateTransaction,
+  contribute_goal: applyContributeGoal,
+  record_fixed_item: applyRecordFixedItem,
+  credit_investment_yield: applyCreditInvestmentYield,
+};
 
 async function dispatchAction(
   action: PendingWidgetAction,
   handlers: WidgetActionHandlers,
-): Promise<void> {
-  switch (action.kind) {
-    case "create_transaction":
-      await applyCreateTransaction(action, handlers);
-      return;
-    case "contribute_goal": {
-      const amount = fromCents(Math.max(0, Math.round(action.payload.amountCents)));
-      if (amount > 0) {
-        const contributionDate = resolveActionDateISO(action.payload.dateISO, action.createdAt);
-        await handlers.contributeGoal(action.payload.goalId, amount, contributionDate, action.payload.accountId);
-      }
-      return;
-    }
-    case "record_fixed_item":
-      await applyRecordFixedItem(action, handlers);
-      return;
-    case "credit_investment_yield":
-      await applyCreditInvestmentYield(action, handlers);
-      return;
-  }
+): Promise<boolean> {
+  const handler = WIDGET_ACTION_HANDLERS[action.kind] as ActionHandler<PendingWidgetAction["kind"]>;
+  return handler(action, handlers);
 }
 
 /**
@@ -263,7 +301,12 @@ export async function reconcilePendingWidgetActions(
       continue;
     }
     try {
-      await dispatchAction(action, handlers);
+      const settled = await dispatchAction(action, handlers);
+      if (!settled) {
+        // Required entities are not hydrated yet; keep queued without ack so next pass retries.
+        skippedCount += 1;
+        continue;
+      }
       processed.add(action.actionId);
       processedIds.push(action.actionId);
       appliedCount += 1;

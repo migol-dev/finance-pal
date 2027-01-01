@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useIsRestoring } from '@tanstack/react-query';
 import { useShallow } from 'zustand/react/shallow';
 import { generateSecureId } from '@/lib/sanitizers';
-import { useFinance } from '@/store/finance-store';
+import { useFinance, useFinanceHydrated } from '@/store/finance-store';
 import type { ExportScopes } from '@/store/finance-store';
 import { isSupabaseEnabled } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -204,41 +205,61 @@ export function useFinanceData() {
     }).catch(() => {});
   }, [userId, ui.theme, ui.profile, ui.appSettings?.notifications]);
 
-  // --- Datos: React Query es la fuente de verdad cuando hay sesión ---
+  // --- Datos: Coherencia contable atómica (sin lecturas desgarradas entre entidades) ---
+  const isRestoring = useIsRestoring();
+  const isStoreHydrated = useFinanceHydrated();
+  const hasCoherentCloudSnapshot =
+    accountsQuery.data !== undefined &&
+    transactionsQuery.data !== undefined &&
+    fixedItemsQuery.data !== undefined &&
+    goalsQuery.data !== undefined &&
+    debtsQuery.data !== undefined;
+
+  const useCloudBlock = isSupabase && hasCoherentCloudSnapshot;
+
   const accounts = useMemo((): Account[] => {
-    if (isSupabase && accountsQuery.data) return accountsQuery.data;
+    if (useCloudBlock && accountsQuery.data) return accountsQuery.data;
     return ui.accounts;
-  }, [isSupabase, accountsQuery.data, ui.accounts]);
+  }, [useCloudBlock, accountsQuery.data, ui.accounts]);
 
   const transactions = useMemo((): Transaction[] => {
-    if (isSupabase && transactionsQuery.data) return transactionsQuery.data;
+    if (useCloudBlock && transactionsQuery.data) return transactionsQuery.data;
     return ui.transactions;
-  }, [isSupabase, transactionsQuery.data, ui.transactions]);
+  }, [useCloudBlock, transactionsQuery.data, ui.transactions]);
 
   const fixedItems = useMemo((): FixedItem[] => {
-    if (isSupabase && fixedItemsQuery.data) return fixedItemsQuery.data;
+    if (useCloudBlock && fixedItemsQuery.data) return fixedItemsQuery.data;
     return ui.fixedItems;
-  }, [isSupabase, fixedItemsQuery.data, ui.fixedItems]);
+  }, [useCloudBlock, fixedItemsQuery.data, ui.fixedItems]);
 
   const goals = useMemo((): Goal[] => {
-    if (isSupabase && goalsQuery.data) return goalsQuery.data;
+    if (useCloudBlock && goalsQuery.data) return goalsQuery.data;
     return ui.goals;
-  }, [isSupabase, goalsQuery.data, ui.goals]);
+  }, [useCloudBlock, goalsQuery.data, ui.goals]);
 
   const goalFolders = useMemo((): GoalFolder[] => {
-    if (isSupabase && goalFoldersQuery.data) return goalFoldersQuery.data;
+    if (useCloudBlock && goalFoldersQuery.data) return goalFoldersQuery.data;
     return ui.goalFolders;
-  }, [isSupabase, goalFoldersQuery.data, ui.goalFolders]);
+  }, [useCloudBlock, goalFoldersQuery.data, ui.goalFolders]);
 
   const debts = useMemo((): Debt[] => {
-    if (isSupabase && debtsQuery.data) return debtsQuery.data;
+    if (useCloudBlock && debtsQuery.data) return debtsQuery.data;
     return ui.debts;
-  }, [isSupabase, debtsQuery.data, ui.debts]);
+  }, [useCloudBlock, debtsQuery.data, ui.debts]);
 
   const budgets = useMemo((): Budget[] => {
-    if (isSupabase && budgetsQuery.data) return budgetsQuery.data;
+    if (useCloudBlock && budgetsQuery.data) return budgetsQuery.data;
     return ui.budgets;
-  }, [isSupabase, budgetsQuery.data, ui.budgets]);
+  }, [useCloudBlock, budgetsQuery.data, ui.budgets]);
+
+  // Flag ensuring Dashboard never renders partial/intermediate balances before coherent hydration
+  const hasLocalBalanceSnapshot =
+    isStoreHydrated &&
+    Boolean(ui.appSettings?.conflictResolved) &&
+    (ui.accounts.length > 0 || ui.transactions.length > 0);
+  const isInitialDataReady = !isSupabase
+    ? isStoreHydrated
+    : useCloudBlock || (!isRestoring && hasLocalBalanceSnapshot);
 
   // --- Reconciliación de transacciones programadas (Zustand + Supabase) ---
   const reconcileScheduledTransactions = useCallback(() => {
@@ -351,6 +372,7 @@ export function useFinanceData() {
 
     // --- Estado de carga del servidor ---
     isLoading,
+    isInitialDataReady,
     isError,
     error,
     refetchAll,

@@ -8,6 +8,8 @@ export type SoftDeleteEntityType =
   | 'debt'
   | 'debt_payment';
 
+export type McpInactivityTimeoutDays = 1 | 7 | 30;
+
 export interface McpOAuthGrant {
   id: string;
   user_id: string;
@@ -17,6 +19,7 @@ export interface McpOAuthGrant {
   read_only: boolean;
   resource: string;
   aal2_verified_at: string | null;
+  inactivity_timeout_days: McpInactivityTimeoutDays;
   last_used_at: string | null;
   revoked_at: string | null;
   created_at: string;
@@ -50,20 +53,34 @@ export async function listActiveMcpGrants(userId: string): Promise<McpOAuthGrant
   const { data, error } = await supabase
     .from('mcp_oauth_grants')
     .select(
-      'id, user_id, client_id, client_name, scopes, read_only, resource, aal2_verified_at, last_used_at, revoked_at, created_at, updated_at',
+      'id, user_id, client_id, client_name, scopes, read_only, resource, aal2_verified_at, inactivity_timeout_days, last_used_at, revoked_at, created_at, updated_at',
     )
     .eq('user_id', userId)
     .is('revoked_at', null)
     .order('created_at', { ascending: false });
 
   if (error) throw new Error(error.message);
-  return (data ?? []) as McpOAuthGrant[];
+  const nowMs = Date.now();
+  return ((data ?? []) as Array<Partial<McpOAuthGrant>>)
+    .map((g) => ({
+      ...g,
+      inactivity_timeout_days:
+        g.inactivity_timeout_days === 1 || g.inactivity_timeout_days === 7 || g.inactivity_timeout_days === 30
+          ? g.inactivity_timeout_days
+          : 30,
+    }))
+    .filter((g) => {
+      const ref = g.last_used_at ?? g.created_at;
+      const refMs = ref ? Date.parse(ref) : NaN;
+      if (!Number.isFinite(refMs)) return true;
+      return refMs + g.inactivity_timeout_days * 86_400_000 > nowMs;
+    }) as McpOAuthGrant[];
 }
 
 export async function updateMcpGrantPermissions(
   grantId: string,
   userId: string,
-  updates: { read_only?: boolean; scopes?: string[] },
+  updates: { read_only?: boolean; scopes?: string[]; inactivity_timeout_days?: McpInactivityTimeoutDays },
 ): Promise<void> {
   const { error } = await supabase
     .from('mcp_oauth_grants')

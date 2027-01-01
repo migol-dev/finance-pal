@@ -4,6 +4,7 @@ import {
   Activity,
   Bot,
   Check,
+  Clock,
   Copy,
   Eye,
   Lock,
@@ -32,10 +33,12 @@ import {
   setMcpKillSwitchState,
   updateMcpGrantPermissions,
   type McpAuditLogEntry,
+  type McpInactivityTimeoutDays,
   type McpOAuthGrant,
   type SoftDeletedItem,
   type SoftDeleteEntityType,
 } from '@/services/mcpConnectors.service';
+import { formatInactivityExpiry, MCP_INACTIVITY_LABELS } from '@/lib/mcp-inactivity';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { AjustesHeader } from '../AjustesHeader';
@@ -212,6 +215,31 @@ export const ConectoresSection = memo(function ConectoresSection({ onBack }: Sec
       );
     } catch {
       toast.error('No se pudo actualizar el permiso de papelera.');
+    } finally {
+      setBusyGrantId(null);
+    }
+  };
+
+  const handleChangeGrantInactivity = async (
+    grant: McpOAuthGrant,
+    nextDays: McpInactivityTimeoutDays,
+  ) => {
+    if (!userId || grant.inactivity_timeout_days === nextDays) return;
+    setBusyGrantId(grant.id);
+    try {
+      await updateMcpGrantPermissions(grant.id, userId, {
+        inactivity_timeout_days: nextDays,
+      });
+      setGrants((prev) =>
+        prev.map((g) =>
+          g.id === grant.id ? { ...g, inactivity_timeout_days: nextDays } : g,
+        ),
+      );
+      toast.success(
+        `Expiración de ${grant.client_name} actualizada a ${MCP_INACTIVITY_LABELS[nextDays]} sin uso`,
+      );
+    } catch {
+      toast.error('No se pudo actualizar el tiempo de expiración.');
     } finally {
       setBusyGrantId(null);
     }
@@ -474,6 +502,10 @@ export const ConectoresSection = memo(function ConectoresSection({ onBack }: Sec
                             Último uso: {formatDateTime(grant.last_used_at)} · {grant.scopes.length}{' '}
                             permisos
                           </p>
+                          <p className="text-[11px] text-muted-foreground font-mono-tabular flex items-center gap-1.5">
+                            <Clock className="w-3 h-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                            <span>Expira por inactividad: {formatInactivityExpiry(grant)}</span>
+                          </p>
                         </div>
 
                         <Button
@@ -517,6 +549,34 @@ export const ConectoresSection = memo(function ConectoresSection({ onBack }: Sec
                               void handleToggleDeleteScope(grant, checked)
                             }
                           />
+                        </div>
+
+                        <div
+                          role="radiogroup"
+                          aria-label={`Expiración por inactividad para ${grant.client_name}`}
+                          className="flex items-center gap-1"
+                        >
+                          <Clock className="w-3.5 h-3.5 text-muted-foreground mr-1" strokeWidth={1.5} aria-hidden="true" />
+                          {([1, 7, 30] as McpInactivityTimeoutDays[]).map((days) => {
+                            const active = grant.inactivity_timeout_days === days;
+                            return (
+                              <button
+                                key={days}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                disabled={isBusy}
+                                onClick={() => void handleChangeGrantInactivity(grant, days)}
+                                className={`min-h-[32px] px-2 rounded-md border text-[11px] font-mono-tabular font-medium transition-colors ${
+                                  active
+                                    ? 'bg-primary/10 text-primary border-primary/40'
+                                    : 'bg-background text-muted-foreground border-border hover:text-foreground'
+                                }`}
+                              >
+                                {days}d
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                     </div>

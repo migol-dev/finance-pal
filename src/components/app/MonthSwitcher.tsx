@@ -24,14 +24,14 @@ export const MonthSwitcher = memo(function MonthSwitcher({ compact = false }: { 
   return (
     <>
       <div
-        className={`inline-flex items-center gap-1 rounded-xl bg-card border border-border-subtle ${
-          compact ? "px-1 py-0.5" : "px-1.5 py-1"
+        className={`inline-flex items-center gap-0.5 sm:gap-1 rounded-xl bg-card border border-border-subtle shrink-0 whitespace-nowrap ${
+          compact ? "px-0.5 py-0.5" : "px-1 sm:px-1.5 py-0.5 sm:py-1"
         }`}
       >
         <button
           type="button"
           onClick={prev}
-          className={`size-12 sm:size-9 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors duration-200 ${EASE} motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+          className={`size-9 sm:size-9 min-w-[36px] min-h-[40px] sm:min-h-[36px] rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors duration-200 ${EASE} motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
           aria-label="Mes anterior"
         >
           <ChevronLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
@@ -39,17 +39,21 @@ export const MonthSwitcher = memo(function MonthSwitcher({ compact = false }: { 
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={`px-3 h-12 sm:h-9 rounded-lg hover:bg-muted text-xs font-semibold font-mono-tabular flex items-center gap-1.5 transition-colors duration-200 ${EASE} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+          aria-label={`${MONTHS[activeMonth]} ${activeYear}`}
+          className={`px-1.5 sm:px-3 h-10 sm:h-9 rounded-lg hover:bg-muted text-xs font-semibold font-mono-tabular flex items-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors duration-200 ${EASE} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
         >
-          <CalIcon className="size-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
-          <span>
+          <CalIcon className="size-3.5 text-primary hidden sm:inline shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="sm:hidden">
+            {MONTHS[activeMonth].slice(0, 3)} &apos;{String(activeYear).slice(-2)}
+          </span>
+          <span className="hidden sm:inline">
             {MONTHS[activeMonth]} {activeYear}
           </span>
         </button>
         <button
           type="button"
           onClick={next}
-          className={`size-12 sm:size-9 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors duration-200 ${EASE} motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+          className={`size-9 sm:size-9 min-w-[36px] min-h-[40px] sm:min-h-[36px] rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors duration-200 ${EASE} motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
           aria-label="Mes siguiente"
         >
           <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden="true" />

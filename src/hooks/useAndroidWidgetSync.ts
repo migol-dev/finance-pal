@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useContext, useEffect, useRef } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { useAuth } from "@/context/AuthContext";
 import { useFinanceData } from "@/hooks/useFinanceData";
 import { useSystemTheme } from "@/hooks/useSystemTheme";
 import { buildWidgetDomainSnapshot, reconcilePendingWidgetActions } from "@/lib/widgets";
-import { isSupabaseEnabled } from "@/lib/supabase";
+import { financeKeys } from "@/lib/queryKeys";
+import type { Transaction } from "@/lib/finance";
+import { isSupabaseEnabled, supabaseAnonKey, supabaseUrl } from "@/lib/supabase";
+import { useFinance } from "@/store/finance-store";
 import { FinanceWidgets, clearAndroidWidgetSnapshotSafe } from "@/plugins/finance-widgets";
 
 const SYNC_DEBOUNCE_MS = 400;
@@ -20,14 +24,33 @@ export function isAndroidWidgetBridgeActive(): boolean {
  */
 export function useAndroidWidgetSync(): void {
   const finance = useFinanceData();
+  const queryClient = useContext(QueryClientContext);
   const { resolvedTheme } = useSystemTheme();
   const { session } = useAuth();
   const syncingRef = useRef(false);
   const financeRef = useRef(finance);
   financeRef.current = finance;
 
+  // Keep native WorkManager cloud auth aligned with the short-lived access_token ONLY (never refresh_token).
+  useEffect(() => {
+    if (!isAndroidWidgetBridgeActive()) return;
+    if (!isSupabaseEnabled || !session?.access_token || !session.user?.id || !session.expires_at) {
+      void FinanceWidgets.syncCloudAuth({ auth: null }).catch(() => {});
+      return;
+    }
+    void FinanceWidgets.syncCloudAuth({
+      auth: {
+        supabaseUrl,
+        anonKey: supabaseAnonKey,
+        userId: session.user.id,
+        accessToken: session.access_token,
+        expiresAtEpochSec: session.expires_at,
+      },
+    }).catch(() => {});
+  }, [session?.access_token, session?.user?.id, session?.expires_at]);
+
   const drainPendingActions = useCallback(async () => {
-    if (!isAndroidWidgetBridgeActive() || syncingRef.current) return;
+    if (!isAndroidWidgetBridgeActive() || syncingRef.current || !financeRef.current.isInitialDataReady) return;
     syncingRef.current = true;
     try {
       const { actions } = await FinanceWidgets.consumePendingActions();
@@ -38,6 +61,17 @@ export function useAndroidWidgetSync(): void {
         accounts: cur.accounts,
         fixedItems: cur.fixedItems,
         addTx: cur.addTx,
+        mirrorSyncedTx: (tx: Transaction) => {
+          const store = useFinance.getState();
+          if (!store.transactions.some((existing) => existing.id === tx.id)) {
+            useFinance.setState({ transactions: [tx, ...store.transactions] });
+          }
+          queryClient?.setQueryData<Transaction[]>(financeKeys.transactions(), (prev) => {
+            if (!prev) return [tx];
+            if (prev.some((existing) => existing.id === tx.id)) return prev;
+            return [tx, ...prev];
+          });
+        },
         contributeGoal: cur.contributeGoal,
         updateAccount: cur.updateAccount,
       });
@@ -50,7 +84,7 @@ export function useAndroidWidgetSync(): void {
     } finally {
       syncingRef.current = false;
     }
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     if (!isAndroidWidgetBridgeActive()) return;
@@ -110,4 +144,9 @@ export function useAndroidWidgetSync(): void {
       }
     };
   }, [drainPendingActions]);
+
+  useEffect(() => {
+    if (!isAndroidWidgetBridgeActive() || !finance.isInitialDataReady) return;
+    void drainPendingActions();
+  }, [finance.isInitialDataReady, drainPendingActions]);
 }

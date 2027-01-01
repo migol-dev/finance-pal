@@ -73,6 +73,7 @@ function pendingDebtSum(debts: Debt[], endOfMonth: Date, iOwe: boolean): number 
 
 export function useDashboardMetrics() {
   const {
+    isInitialDataReady,
     fixedItems,
     transactions,
     accounts,
@@ -472,6 +473,7 @@ export function useDashboardMetrics() {
       : Math.abs(wealthBreakdown.percentChange).toFixed(1);
 
   return {
+    isInitialDataReady,
     activeYear,
     activeMonth,
     profile,

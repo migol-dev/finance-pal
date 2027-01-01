@@ -25,6 +25,7 @@ import {
   isUserMcpEnabled,
   issueGrantTokenResponse,
   legacyRotateRefreshToken,
+  normalizeInactivityTimeoutDays,
   parseFormOrJsonBody,
   resolveRouteSegment,
   revokeRefreshFamilyAndGrant,
@@ -184,6 +185,7 @@ const consentDecisionSchema = z.object({
   resource: z.string().optional(),
   read_only: z.boolean().default(true),
   scopes: z.array(z.string().max(128)).max(64).default([]),
+  inactivity_timeout_days: z.union([z.literal(1), z.literal(7), z.literal(30)]).default(7),
 });
 
 async function handleConsentDecision(
@@ -268,10 +270,36 @@ async function handleConsentDecision(
     return jsonResponse({ redirectTo: denyTarget.toString() }, 200, sameOriginCors);
   }
 
-  const activeGrantsRes = await db.rest<Array<{ id: string }>>(
-    `mcp_oauth_grants?user_id=eq.${encodeURIComponent(user.id)}&revoked_at=is.null&select=id`,
+  const nowIso = new Date().toISOString();
+  const activeGrantsRes = await db.rest<
+    Array<{ id: string; inactivity_timeout_days?: number; last_used_at?: string | null; created_at?: string }>
+  >(
+    `mcp_oauth_grants?user_id=eq.${encodeURIComponent(user.id)}&revoked_at=is.null&select=id,inactivity_timeout_days,last_used_at,created_at`,
   );
-  if ((activeGrantsRes.data?.length ?? 0) >= MAX_ACTIVE_GRANTS_PER_USER) {
+  const stillActiveGrants: string[] = [];
+  const expiredGrantIds: string[] = [];
+  const nowMs = Date.now();
+  for (const row of activeGrantsRes.data ?? []) {
+    const days = normalizeInactivityTimeoutDays(row.inactivity_timeout_days);
+    const lastRef = row.last_used_at ?? row.created_at;
+    const lastMs = lastRef ? Date.parse(lastRef) : NaN;
+    if (Number.isFinite(lastMs) && lastMs + days * 86_400_000 <= nowMs) {
+      expiredGrantIds.push(row.id);
+    } else {
+      stillActiveGrants.push(row.id);
+    }
+  }
+  for (const expiredId of expiredGrantIds) {
+    await db.rest(`mcp_refresh_tokens?grant_id=eq.${encodeURIComponent(expiredId)}&revoked_at=is.null`, {
+      method: 'PATCH',
+      body: { revoked_at: nowIso, rotated_next_token_enc: null },
+    });
+    await db.rest(`mcp_oauth_grants?id=eq.${encodeURIComponent(expiredId)}&revoked_at=is.null`, {
+      method: 'PATCH',
+      body: { revoked_at: nowIso, updated_at: nowIso },
+    });
+  }
+  if (stillActiveGrants.length >= MAX_ACTIVE_GRANTS_PER_USER) {
     return jsonResponse(
       {
         error: 'max_connectors_reached',
@@ -284,7 +312,6 @@ async function handleConsentDecision(
   }
 
   const finalScopes = enforceReadOnlyScopes(filterValidMcpScopes(input.scopes), input.read_only);
-  const nowIso = new Date().toISOString();
 
   const grantRes = await db.rest<OAuthGrantRow[]>('mcp_oauth_grants', {
     method: 'POST',
@@ -297,6 +324,8 @@ async function handleConsentDecision(
       read_only: input.read_only,
       resource: env.mcpResource,
       aal2_verified_at: user.aal === 'aal2' ? nowIso : null,
+      inactivity_timeout_days: input.inactivity_timeout_days,
+      last_used_at: nowIso,
     },
   });
 
@@ -422,6 +451,8 @@ async function handleToken(
 
     const familyId = randomUUID();
     const rawRefresh = generateOpaqueToken(32);
+    const grantTimeoutDays = normalizeInactivityTimeoutDays(grant.inactivity_timeout_days);
+    const refreshTtlMs = Math.min(REFRESH_TOKEN_TTL_MS, grantTimeoutDays * 86_400_000);
     const insertRefreshRes = await db.rest('mcp_refresh_tokens', {
       method: 'POST',
       body: {
@@ -430,7 +461,7 @@ async function handleToken(
         user_id: grant.user_id,
         client_id: grant.client_id,
         family_id: familyId,
-        expires_at: new Date(Date.now() + REFRESH_TOKEN_TTL_MS).toISOString(),
+        expires_at: new Date(Date.now() + refreshTtlMs).toISOString(),
       },
     });
     if (insertRefreshRes.error) {
@@ -514,6 +545,9 @@ async function handleToken(
       case 'expired':
         await logLifecycle('oauth:token_refresh_error', 'denied', 'REFRESH_EXPIRED', 'expired');
         return jsonResponse({ error: 'invalid_grant', error_description: 'Refresh token expired or client mismatch' }, 400, corsOrigin);
+      case 'inactivity_expired':
+        await logLifecycle('oauth:inactivity_expired', 'denied', 'GRANT_EXPIRED_INACTIVITY', 'inactivity_expired');
+        return jsonResponse({ error: 'invalid_grant', error_description: 'Connector expired due to inactivity' }, 400, corsOrigin);
       case 'grant_revoked_or_disabled':
         await logLifecycle('oauth:token_refresh_error', 'denied', 'GRANT_REVOKED_OR_DISABLED', 'revoked');
         return jsonResponse({ error: 'invalid_grant', error_description: 'Grant is revoked or disabled' }, 400, corsOrigin);

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { createSettingsSlice, SettingsSlice } from "./slices/settings-slice";
 import { createAccountSlice, AccountSlice } from "./slices/account-slice";
@@ -401,6 +402,35 @@ export const useFinance = create<State>()(
     }
   )
 );
+
+export function useFinanceHydrated(): boolean {
+  const [hydrated, setHydrated] = useState<boolean>(() => {
+    try {
+      return useFinance.persist?.hasHydrated?.() ?? true;
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (useFinance.persist?.hasHydrated?.()) {
+        setHydrated(true);
+        return;
+      }
+      const unsub = useFinance.persist?.onFinishHydration?.(() => {
+        setHydrated(true);
+      });
+      return () => {
+        unsub?.();
+      };
+    } catch {
+      setHydrated(true);
+    }
+  }, []);
+
+  return hydrated;
+}
 
 
 

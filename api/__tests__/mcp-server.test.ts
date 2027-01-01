@@ -24,6 +24,8 @@ function makeMockMcpAdmin(options: {
   rateAllowed?: boolean;
   scheduledTxIds?: Set<string>;
   missingRpcName?: string;
+  grantActiveResult?: { active: boolean; reason?: string; inactivity_timeout_days?: number };
+  grantActiveError?: string;
 } = {}) {
   const rpcCalls: RpcCallRecord[] = [];
   const auditLogs: Array<Record<string, unknown>> = [];
@@ -53,6 +55,21 @@ function makeMockMcpAdmin(options: {
             message: `Could not find the function public.${fnName}(p_grant_id) in the schema cache (PGRST202)`,
           },
           status: 404,
+        };
+      }
+
+      if (fnName === 'mcp_touch_and_assert_grant_active') {
+        if (options.grantActiveError) {
+          return {
+            data: null,
+            error: { message: options.grantActiveError },
+            status: 500,
+          };
+        }
+        return {
+          data: (options.grantActiveResult ?? { active: true, inactivity_timeout_days: 7 }) as T,
+          error: null,
+          status: 200,
         };
       }
 
@@ -1330,5 +1347,29 @@ describe('Phase 3: Stateless Streamable HTTP MCP Server & Financial Tools', () =
     expect(
       mapRpcError(new Error('Could not find the function public.mcp_create_debt(x) in the schema cache')).message,
     ).toContain('mcp_create_debt');
+  });
+
+  it('fails closed (503) when mcp_touch_and_assert_grant_active errors and returns 401 on inactivity_expired', async () => {
+    const fullJwt = await mintTestJwt(MCP_ALL_SCOPES);
+    const errorMock = makeMockMcpAdmin({ grantActiveError: 'db temporarily unavailable' });
+    setSupabaseAdminForTests(errorMock.client);
+    const errRes = await postMcp(
+      { jsonrpc: '2.0', id: 301, method: 'tools/list' },
+      fullJwt,
+    );
+    expect(errRes.status).toBe(503);
+
+    const inactiveMock = makeMockMcpAdmin({
+      grantActiveResult: { active: false, reason: 'inactivity_expired', inactivity_timeout_days: 1 },
+    });
+    setSupabaseAdminForTests(inactiveMock.client);
+    const inactiveRes = await postMcp(
+      { jsonrpc: '2.0', id: 302, method: 'tools/list' },
+      fullJwt,
+    );
+    expect(inactiveRes.status).toBe(401);
+    const body = (await inactiveRes.json()) as { error?: string; error_description?: string };
+    expect(body.error).toBe('invalid_token');
+    expect(body.error_description).toMatch(/inactivity/i);
   });
 });

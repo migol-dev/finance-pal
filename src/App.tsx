@@ -33,8 +33,8 @@ import { AuthProvider, PASSWORD_RECOVERY_STORAGE_KEY, useAuth } from '@/context/
 import { isValidRedirectUri } from '@/pages/login/auth-helpers';
 import { isSupabaseEnabled, supabase } from '@/lib/supabase';
 import { setupSyncListener } from '@/lib/sync-engine';
-import { useFinance } from '@/store/finance-store';
-import { useSyncStore } from '@/store/sync-store';
+import { useFinance, useFinanceHydrated } from '@/store/finance-store';
+import { useNavigationTransition } from '@/store/ui-navigation-store';
 import { useSessionManager } from '@/hooks/useSessionManager';
 import { useCloudSyncMutations } from '@/hooks/mutations/useCloudSyncMutations';
 import { useRealtimeCloudSync } from '@/hooks/useRealtimeCloudSync';
@@ -49,13 +49,66 @@ const persister = createAsyncStoragePersister({
   storage: encryptedQueryStorage,
 });
 
-function PageFade({ children }: { children: React.ReactNode }) {
+const CLOUD_LINKED_UID_KEY = 'fp_cloud_linked_uid';
+
+function readLinkedCloudUid(): string | null {
+  try {
+    return localStorage.getItem(CLOUD_LINKED_UID_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeLinkedCloudUid(uid: string): void {
+  try {
+    localStorage.setItem(CLOUD_LINKED_UID_KEY, uid);
+  } catch {
+    // Ignore storage quota errors in restricted contexts.
+  }
+}
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = React.useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const a11yReduced = document.documentElement.classList.contains('a11y-reduce-motion');
+    const mediaReduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return a11yReduced || mediaReduced;
+  });
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => {
+      const a11yReduced = document.documentElement.classList.contains('a11y-reduce-motion');
+      setReduced(a11yReduced || mq.matches);
+    };
+    mq.addEventListener?.('change', sync);
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => {
+      mq.removeEventListener?.('change', sync);
+      observer.disconnect();
+    };
+  }, []);
+
+  return reduced;
+}
+
+function DirectionalPageTransition({ children }: { children: React.ReactNode }) {
+  const direction = useNavigationTransition((s) => s.direction);
+  const reducedMotion = usePrefersReducedMotion();
+  const offsetX = reducedMotion || direction === 0 ? 0 : direction * 24;
+  const exitX = reducedMotion || direction === 0 ? 0 : direction * -16;
+
   return (
     <motion.div
-      initial={{ opacity: 0, x: 10, filter: "blur(4px)" }}
-      animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
-      exit={{ opacity: 0, x: -10, filter: "blur(4px)" }}
-      transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+      initial={{ opacity: 0, x: offsetX }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: exitX, transition: { duration: reducedMotion ? 0.08 : 0.11, ease: [0.22, 1, 0.36, 1] } }}
+      transition={{ duration: reducedMotion ? 0.12 : 0.19, ease: [0.22, 1, 0.36, 1] }}
+      style={{ willChange: reducedMotion ? undefined : 'transform, opacity' }}
     >
       {children}
     </motion.div>
@@ -115,20 +168,20 @@ function AnimatedRoutes() {
 
   return (
     <AppShell>
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         <Suspense fallback={<PageSkeleton />}>
           <Routes location={location} key={location.pathname}>
-            <Route path="/" element={<PageFade><Dashboard /></PageFade>} />
-            <Route path="/movimientos" element={<PageFade><Movimientos /></PageFade>} />
-            <Route path="/metas" element={<PageFade><Metas /></PageFade>} />
-            <Route path="/deudas" element={<PageFade><Deudas /></PageFade>} />
-            <Route path="/presupuestos" element={<PageFade><Presupuestos /></PageFade>} />
-            <Route path="/cuentas" element={<PageFade><Cuentas /></PageFade>} />
-            <Route path="/fijos" element={<PageFade><Fijos /></PageFade>} />
-            <Route path="/anual" element={<PageFade><Anual /></PageFade>} />
-            <Route path="/historial" element={<PageFade><Historial /></PageFade>} />
-            <Route path="/ajustes" element={<PageFade><Ajustes /></PageFade>} />
-            <Route path="/migracion" element={<PageFade><MigracionNube /></PageFade>} />
+            <Route path="/" element={<DirectionalPageTransition><Dashboard /></DirectionalPageTransition>} />
+            <Route path="/movimientos" element={<DirectionalPageTransition><Movimientos /></DirectionalPageTransition>} />
+            <Route path="/metas" element={<DirectionalPageTransition><Metas /></DirectionalPageTransition>} />
+            <Route path="/deudas" element={<DirectionalPageTransition><Deudas /></DirectionalPageTransition>} />
+            <Route path="/presupuestos" element={<DirectionalPageTransition><Presupuestos /></DirectionalPageTransition>} />
+            <Route path="/cuentas" element={<DirectionalPageTransition><Cuentas /></DirectionalPageTransition>} />
+            <Route path="/fijos" element={<DirectionalPageTransition><Fijos /></DirectionalPageTransition>} />
+            <Route path="/anual" element={<DirectionalPageTransition><Anual /></DirectionalPageTransition>} />
+            <Route path="/historial" element={<DirectionalPageTransition><Historial /></DirectionalPageTransition>} />
+            <Route path="/ajustes" element={<DirectionalPageTransition><Ajustes /></DirectionalPageTransition>} />
+            <Route path="/migracion" element={<DirectionalPageTransition><MigracionNube /></DirectionalPageTransition>} />
           </Routes>
         </Suspense>
       </AnimatePresence>
@@ -188,14 +241,20 @@ function SessionModal({
 
 function AuthGuard() {
   const { session, loading, mfaRequired, isPasswordRecovery } = useAuth();
+  const isStoreHydrated = useFinanceHydrated();
   const { hasLocalData, appSettings, setConflictResolved } = useFinance();
   const cloudSync = useCloudSyncMutations();
   const [resolved, setResolved] = React.useState(appSettings.conflictResolved ?? false);
+  const linkedUid = session?.user?.id ? readLinkedCloudUid() : null;
+  const isLinkedSameUser = Boolean(session?.user?.id && linkedUid === session.user.id);
+  // Synchronous derivation prevents the 1-frame DataConflictDialog warning flash during hydration
+  const isConflictResolved = resolved || Boolean(appSettings.conflictResolved) || isLinkedSameUser;
+
   React.useEffect(() => {
-    if (appSettings.conflictResolved && !resolved) {
+    if ((appSettings.conflictResolved || isLinkedSameUser) && !resolved) {
       setResolved(true);
     }
-  }, [appSettings.conflictResolved, resolved]);
+  }, [appSettings.conflictResolved, isLinkedSameUser, resolved]);
   const [cloudHasData, setCloudHasData] = React.useState<boolean | null>(null);
   const { sessionState, otherDevice, resume, requestTakeover } = useSessionManager();
   useRealtimeCloudSync(session?.user?.id, !mfaRequired);
@@ -213,8 +272,8 @@ function AuthGuard() {
 
   // Safety timeout to prevent infinite loading
   React.useEffect(() => {
-    if (mfaRequired || isPasswordRecovery || !session?.user?.id) return;
-    if (!resolved && cloudHasData === null && hasLocalData()) {
+    if (!isStoreHydrated || mfaRequired || isPasswordRecovery || !session?.user?.id) return;
+    if (!isConflictResolved && cloudHasData === null && hasLocalData()) {
       resolveTimeoutRef.current = setTimeout(() => {
         console.warn('[AuthGuard] Cloud data check timed out - keeping conflict protection');
         // Never assume the cloud is empty on slow/offline networks.
@@ -224,11 +283,15 @@ function AuthGuard() {
     return () => {
       if (resolveTimeoutRef.current) clearTimeout(resolveTimeoutRef.current);
     };
-  }, [resolved, hasLocalData, cloudHasData, mfaRequired, isPasswordRecovery, session?.user?.id]);
+  }, [isStoreHydrated, isConflictResolved, hasLocalData, cloudHasData, mfaRequired, isPasswordRecovery, session?.user?.id]);
 
   React.useEffect(() => {
-    if (!session?.user?.id || mfaRequired || isPasswordRecovery) return;
-    cloudSync.loadSettingsFromCloud.mutateAsync().catch(() => {});
+    if (!isStoreHydrated || !session?.user?.id || mfaRequired || isPasswordRecovery) return;
+    // Skip blocking 7 COUNT requests when this device is already linked & conflict-resolved for this user
+    if (isConflictResolved) {
+      writeLinkedCloudUid(session.user.id);
+      return;
+    }
     if (checkingCloudRef.current) return;
     checkingCloudRef.current = true;
     // Check if cloud has data across ALL entity types (includes goal_folders and budgets)
@@ -246,15 +309,15 @@ function AuthGuard() {
         // If the query fails (e.g. network error), don't falsely assume cloud is empty.
         setCloudHasData(true);
       });
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- cloudSync.loadSettingsFromCloud mutates reference each render
-  }, [session?.user?.id, mfaRequired]);
+  }, [isStoreHydrated, isConflictResolved, session?.user?.id, mfaRequired, isPasswordRecovery]);
 
   // Auto-resolve conflict when we know cloud state
   React.useEffect(() => {
-    if (!session?.user?.id || mfaRequired || isPasswordRecovery || cloudHasData === null || resolved) return;
+    if (!isStoreHydrated || !session?.user?.id || mfaRequired || isPasswordRecovery || cloudHasData === null || isConflictResolved) return;
     if (hasLocalData() && !cloudHasData) {
       // Only local data exists → auto-upload
       setConflictResolved();
+      writeLinkedCloudUid(session.user.id);
       setResolved(true);
       if (localStorage.getItem('finance-pal-migration-skipped') !== 'true') {
         navigate('/migracion');
@@ -268,6 +331,7 @@ function AuthGuard() {
           handleError(e, 'Auto-download');
         } finally {
           setConflictResolved();
+          writeLinkedCloudUid(session.user.id);
           setResolved(true);
         }
       };
@@ -275,25 +339,12 @@ function AuthGuard() {
     } else if (!hasLocalData() && !cloudHasData) {
       // Neither has data → nothing to resolve
       setConflictResolved();
+      writeLinkedCloudUid(session.user.id);
       setResolved(true);
     }
     // Both have data → dialog will show (no action needed)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- cloudSync mutations recreate each render
-  }, [session?.user?.id, mfaRequired, cloudHasData, hasLocalData, resolved, navigate]);
-
-  // Background startup sync for multi-device harmony
-  React.useEffect(() => {
-    if (!session?.user?.id || mfaRequired || isPasswordRecovery || !cloudHasData) return;
-    
-    // If the local device has NO pending offline mutations, it's 100% safe to 
-    // overwrite local data with cloud data, ensuring we get the latest changes
-    // made by other devices while this device was closed/offline.
-    const { syncQueue, failedQueue } = useSyncStore.getState();
-    if (syncQueue.length === 0 && (failedQueue?.length ?? 0) === 0 && hasLocalData()) {
-      cloudSync.downloadFromCloud.mutateAsync().catch(() => {});
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- run startup sync once per session/cloudHasData transition
-  }, [session?.user?.id, mfaRequired, cloudHasData]);
+  }, [isStoreHydrated, session?.user?.id, mfaRequired, isPasswordRecovery, cloudHasData, hasLocalData, isConflictResolved, navigate]);
 
   useEffect(() => {
     if (!isSupabaseEnabled || !session || mfaRequired || isPasswordRecovery) return;
@@ -338,7 +389,20 @@ function AuthGuard() {
 
   if (isSupabaseEnabled) {
     if (loading) {
-      return <PageSkeleton />;
+      return session ? (
+        <AppShell>
+          <PageSkeleton />
+        </AppShell>
+      ) : (
+        <PageSkeleton />
+      );
+    }
+    if (session && !isStoreHydrated) {
+      return (
+        <AppShell>
+          <PageSkeleton />
+        </AppShell>
+      );
     }
     if (!session || mfaRequired || isPasswordRecovery) {
       if (typeof window !== 'undefined' && window.location.pathname === '/oauth/consent') {
@@ -357,22 +421,32 @@ function AuthGuard() {
         </Suspense>
       );
     }
-    // Show conflict dialog only when BOTH local and cloud have data
-    if (hasLocalData() && cloudHasData && !resolved) {
+    // Show conflict dialog ONLY when store is hydrated, unresolved, and BOTH local and cloud have data
+    if (isStoreHydrated && !isConflictResolved && hasLocalData() && cloudHasData === true) {
       return (
         <DataConflictDialog
-          onUpload={() => { setConflictResolved(); setResolved(true); navigate('/migracion'); }}
+          onUpload={() => {
+            setConflictResolved();
+            writeLinkedCloudUid(session.user.id);
+            setResolved(true);
+            navigate('/migracion');
+          }}
           onDownload={() => {
             // Snapshot already applied from cloud; never wipe it here.
             setConflictResolved();
+            writeLinkedCloudUid(session.user.id);
             setResolved(true);
           }}
         />
       );
     }
-    // While checking cloud data, show fallback with timeout safety
-    if (cloudHasData === null && hasLocalData()) {
-      return <PageSkeleton />;
+    // While checking cloud data for an unlinked device, keep skeleton inside AppShell frame
+    if (!isConflictResolved && cloudHasData === null && hasLocalData()) {
+      return (
+        <AppShell>
+          <PageSkeleton />
+        </AppShell>
+      );
     }
   }
 

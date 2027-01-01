@@ -47,6 +47,7 @@ import app.financepal.com.widgets.glance.components.openQuickCaptureAction
 import app.financepal.com.widgets.model.QuickCapturePreset
 import app.financepal.com.widgets.model.WidgetInstanceConfig
 import app.financepal.com.widgets.model.WidgetMoneyFormatter
+import app.financepal.com.widgets.theme.FP_RESPONSIVE_WIDGET_SIZES
 import app.financepal.com.widgets.theme.FpWidgetPalette
 import app.financepal.com.widgets.theme.WidgetSizeClass
 import app.financepal.com.widgets.theme.WidgetSizeClassResolver
@@ -94,7 +95,7 @@ private fun presetAction(preset: QuickCapturePreset): Action {
 }
 
 class QuickCaptureWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Exact
+    override val sizeMode: SizeMode = SizeMode.Responsive(FP_RESPONSIVE_WIDGET_SIZES)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
@@ -251,7 +252,7 @@ private fun QuickCaptureContent(
                         QuickBento2Plus1(context = context, palette = palette)
                     }
                     Spacer(GlanceModifier.width(10.dp))
-                    FpFluidVerticalDivider(palette = palette, height = 128.dp)
+                    FpFluidVerticalDivider(palette = palette, height = 88.dp)
                     Spacer(GlanceModifier.width(10.dp))
                     Column(modifier = GlanceModifier.defaultWeight()) {
                         Text(

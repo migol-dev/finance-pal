@@ -4,7 +4,9 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
+import androidx.work.WorkManager
 import app.financepal.com.widgets.model.PendingWidgetAction
+import app.financepal.com.widgets.model.WidgetCloudAuth
 import app.financepal.com.widgets.model.WidgetDomainSnapshot
 import app.financepal.com.widgets.model.WidgetInstanceConfig
 import com.google.gson.Gson
@@ -32,6 +34,8 @@ object WidgetEncryptedStore {
     private const val FILE_CONFIGS = "widget_configs.enc"
     private const val FILE_QUEUE = "widget_pending_queue.enc"
     private const val FILE_PENDING_PIN_CONFIG = "widget_pending_pin.enc"
+    private const val FILE_CLOUD_AUTH = "widget_cloud_auth.enc"
+    const val CLOUD_SYNC_WORK_NAME = "fp_widget_cloud_sync"
 
     private val gson = Gson()
     private val lock = Any()
@@ -126,8 +130,36 @@ object WidgetEncryptedStore {
         File(context.filesDir, FILE_SNAPSHOT).delete()
         File(context.filesDir, FILE_QUEUE).delete()
         File(context.filesDir, FILE_PENDING_PIN_CONFIG).delete()
+        File(context.filesDir, FILE_CLOUD_AUTH).delete()
+        try {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(CLOUD_SYNC_WORK_NAME)
+        } catch (_: Exception) {
+            // Ignore in unit tests without WorkManager initialization.
+        }
         cachedSnapshot = null
         snapshotLoaded = true
+    }
+
+    fun saveCloudAuth(context: Context, auth: WidgetCloudAuth) = synchronized(lock) {
+        writeEncrypted(context, FILE_CLOUD_AUTH, gson.toJson(auth))
+    }
+
+    fun loadCloudAuth(context: Context): WidgetCloudAuth? = synchronized(lock) {
+        val json = readEncrypted(context, FILE_CLOUD_AUTH) ?: return null
+        return try {
+            gson.fromJson(json, WidgetCloudAuth::class.java)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun clearCloudAuth(context: Context) = synchronized(lock) {
+        File(context.filesDir, FILE_CLOUD_AUTH).delete()
+        try {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(CLOUD_SYNC_WORK_NAME)
+        } catch (_: Exception) {
+            // Ignore in unit tests without WorkManager initialization.
+        }
     }
 
     fun loadAllConfigs(context: Context): Map<Int, WidgetInstanceConfig> {
@@ -196,9 +228,13 @@ object WidgetEncryptedStore {
     }
 
     fun enqueueAction(context: Context, action: PendingWidgetAction): WidgetDomainSnapshot? = synchronized(lock) {
-        val normalized = if (action.actionId.isBlank()) {
-            action.copy(actionId = UUID.randomUUID().toString())
-        } else action
+        val normalizedId = if (action.actionId.isBlank()) UUID.randomUUID().toString() else action.actionId
+        val normalizedPayload = if (action.kind == "create_transaction" && action.payload.txId.isNullOrBlank()) {
+            action.payload.copy(txId = normalizedId)
+        } else {
+            action.payload
+        }
+        val normalized = action.copy(actionId = normalizedId, payload = normalizedPayload)
         val queue = loadPendingActions(context).toMutableList()
         queue.add(normalized)
         writeEncrypted(context, FILE_QUEUE, gson.toJson(queue))
@@ -207,6 +243,14 @@ object WidgetEncryptedStore {
         val patched = OptimisticSnapshotPatcher.apply(cur, normalized)
         saveSnapshot(context, patched)
         return patched
+    }
+
+    fun markActionsSyncedToCloud(context: Context, actionIds: Set<String>) = synchronized(lock) {
+        if (actionIds.isEmpty()) return@synchronized
+        val updated = loadPendingActions(context).map { action ->
+            if (action.actionId in actionIds) action.copy(syncedToCloud = true) else action
+        }
+        writeEncrypted(context, FILE_QUEUE, gson.toJson(updated))
     }
 
     fun loadPendingActions(context: Context): List<PendingWidgetAction> = synchronized(lock) {

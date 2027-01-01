@@ -42,13 +42,14 @@ import app.financepal.com.widgets.glance.components.openAppAction
 import app.financepal.com.widgets.model.WidgetInstanceConfig
 import app.financepal.com.widgets.model.WidgetMoneyFormatter
 import app.financepal.com.widgets.model.WidgetSnapshotBudget
+import app.financepal.com.widgets.theme.FP_RESPONSIVE_WIDGET_SIZES
 import app.financepal.com.widgets.theme.FpWidgetPalette
 import app.financepal.com.widgets.theme.FpWidgetTheme
 import app.financepal.com.widgets.theme.WidgetSizeClass
 import app.financepal.com.widgets.theme.WidgetSizeClassResolver
 
 class BudgetsRadarWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Exact
+    override val sizeMode: SizeMode = SizeMode.Responsive(FP_RESPONSIVE_WIDGET_SIZES)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)

@@ -91,6 +91,47 @@ class WidgetPreviewXmlComplianceTest {
                 "${file.name} contains illegal RemoteViews tags: $illegal",
                 illegal.isEmpty(),
             )
+
+            // Guard against legacy emoji or visible "Mostrar"/"Ocultar" text inside preview layouts
+            val rawXml = file.readText()
+            assertFalse("${file.name} must not contain eye emoji", rawXml.contains("\uD83D\uDC41"))
+            val textValues = mutableListOf<String>()
+            fun collectVisibleText(node: Node) {
+                if (node is Element) {
+                    val textAttr = node.getAttributeNS("http://schemas.android.com/apk/res/android", "text")
+                    if (textAttr.isNotBlank()) textValues.add(textAttr)
+                }
+                val children = node.childNodes
+                for (i in 0 until children.length) {
+                    collectVisibleText(children.item(i))
+                }
+            }
+            collectVisibleText(doc.documentElement)
+            for (text in textValues) {
+                assertFalse(
+                    "${file.name} must not display visible privacy toggle text: '$text'",
+                    text.contains("Ocultar", ignoreCase = true) || text.contains("Mostrar", ignoreCase = true),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun roundedGlanceShapeDrawablesExist() {
+        val drawableDir = File(resolveResDir(), "drawable")
+        val required = listOf(
+            "fp_glance_surface_r24.xml",
+            "fp_glance_tile_r14.xml",
+            "fp_glance_btn_r12.xml",
+            "fp_glance_icon_r10.xml",
+            "fp_glance_badge_r7.xml",
+            "fp_glance_pill_full.xml",
+            "widget_preview_tile_expense.xml",
+            "widget_preview_tile_ok.xml",
+            "widget_preview_tile_transfer.xml",
+        )
+        for (name in required) {
+            assertTrue("Missing rounded drawable: $name", File(drawableDir, name).isFile)
         }
     }
 

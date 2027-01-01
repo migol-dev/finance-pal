@@ -1,8 +1,10 @@
 package app.financepal.com.widgets.glance.components
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -33,6 +35,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -52,6 +55,7 @@ import app.financepal.com.widgets.model.PendingWidgetActionPayload
 import app.financepal.com.widgets.model.WidgetDomainSnapshot
 import app.financepal.com.widgets.model.WidgetInstanceConfig
 import app.financepal.com.widgets.storage.WidgetEncryptedStore
+import app.financepal.com.widgets.worker.WidgetCloudSyncWorker
 import app.financepal.com.widgets.theme.FpWidgetPalette
 import app.financepal.com.widgets.theme.FpWidgetTheme
 import app.financepal.com.widgets.ui.WidgetQuickCaptureActivity
@@ -114,6 +118,24 @@ fun openQuickCaptureAction(
 }
 
 abstract class FpBaseWidgetReceiver : GlanceAppWidgetReceiver() {
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        WidgetRegistry.install()
+        val family = WidgetRegistry.detectFamilyForWidgetId(context, appWidgetId) ?: return
+        val wDp = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 184).coerceAtLeast(56)
+        val hDp = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 125).coerceAtLeast(56)
+        val current = WidgetEncryptedStore.getConfig(context, appWidgetId, family)
+        if (current.widthDp != wDp || current.heightDp != hDp) {
+            WidgetEncryptedStore.saveConfig(context, current.copy(widthDp = wDp, heightDp = hDp))
+        }
+        WidgetUpdateDispatcher.refreshSingleHandler?.invoke(context, appWidgetId, family)
+    }
+
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
         for (id in appWidgetIds) {
@@ -155,6 +177,7 @@ class FpQuickGoalContributeAction : ActionCallback {
             payload = PendingWidgetActionPayload(goalId = goalId, amountCents = amountCents),
         )
         WidgetEncryptedStore.enqueueAction(context, action)
+        WidgetCloudSyncWorker.enqueue(context)
         WidgetUpdateDispatcher.refreshAllHandler?.invoke(context)
         WidgetUpdateDispatcher.notifyActionQueued(WidgetEncryptedStore.loadPendingActions(context).size)
     }
@@ -176,6 +199,7 @@ class FpMarkFixedPaidAction : ActionCallback {
             payload = PendingWidgetActionPayload(fixedId = fixedId, dueISO = dueISO),
         )
         WidgetEncryptedStore.enqueueAction(context, action)
+        WidgetCloudSyncWorker.enqueue(context)
         WidgetUpdateDispatcher.refreshAllHandler?.invoke(context)
         WidgetUpdateDispatcher.notifyActionQueued(WidgetEncryptedStore.loadPendingActions(context).size)
     }
@@ -198,6 +222,7 @@ class FpCreditYieldAction : ActionCallback {
             payload = PendingWidgetActionPayload(accountId = accountId, amountCents = amountCents),
         )
         WidgetEncryptedStore.enqueueAction(context, action)
+        WidgetCloudSyncWorker.enqueue(context)
         WidgetUpdateDispatcher.refreshAllHandler?.invoke(context)
         WidgetUpdateDispatcher.notifyActionQueued(WidgetEncryptedStore.loadPendingActions(context).size)
     }
@@ -230,6 +255,7 @@ class FpQuickPresetAction : ActionCallback {
             ),
         )
         WidgetEncryptedStore.enqueueAction(context, action)
+        WidgetCloudSyncWorker.enqueue(context)
         WidgetUpdateDispatcher.refreshAllHandler?.invoke(context)
         WidgetUpdateDispatcher.notifyActionQueued(WidgetEncryptedStore.loadPendingActions(context).size)
     }
@@ -247,7 +273,11 @@ fun FpWidgetSurface(
     val baseMod = GlanceModifier
         .fillMaxSize()
         .cornerRadius(24.dp)
-        .background(backgroundColor)
+        .background(
+            imageProvider = ImageProvider(R.drawable.fp_glance_surface_r24),
+            contentScale = ContentScale.FillBounds,
+            colorFilter = ColorFilter.tint(ColorProvider(backgroundColor)),
+        )
         .padding(padding)
     val finalMod = if (onClick != null) baseMod.clickable(onClick) else baseMod
     Column(modifier = finalMod, verticalAlignment = verticalAlignment, content = content)
@@ -265,7 +295,11 @@ fun FpPrivacyIconButton(
         modifier = GlanceModifier
             .size(size)
             .cornerRadius(10.dp)
-            .background(palette.surfaceSubtle)
+            .background(
+                imageProvider = ImageProvider(R.drawable.fp_glance_icon_r10),
+                contentScale = ContentScale.FillBounds,
+                colorFilter = ColorFilter.tint(ColorProvider(palette.surfaceSubtle)),
+            )
             .clickable(
                 actionRunCallback<FpPrivacyToggleAction>(
                     actionParametersOf(
@@ -306,7 +340,11 @@ fun FpCompactIconButton(
         modifier = GlanceModifier
             .size(size)
             .cornerRadius(10.dp)
-            .background(bg)
+            .background(
+                imageProvider = ImageProvider(R.drawable.fp_glance_icon_r10),
+                contentScale = ContentScale.FillBounds,
+                colorFilter = ColorFilter.tint(ColorProvider(bg)),
+            )
             .clickable(action),
         contentAlignment = Alignment.Center,
     ) {
@@ -331,9 +369,15 @@ fun FpIconActionTile(
     compact: Boolean = false,
     modifier: GlanceModifier = GlanceModifier,
 ) {
+    val radius = if (compact) 10.dp else 14.dp
+    val bgRes = if (compact) R.drawable.fp_glance_icon_r10 else R.drawable.fp_glance_tile_r14
     val tileMod = modifier
-        .cornerRadius(if (compact) 11.dp else 14.dp)
-        .background(bg)
+        .cornerRadius(radius)
+        .background(
+            imageProvider = ImageProvider(bgRes),
+            contentScale = ContentScale.FillBounds,
+            colorFilter = ColorFilter.tint(ColorProvider(bg)),
+        )
         .clickable(action)
         .padding(
             horizontal = if (compact) 4.dp else 10.dp,
@@ -410,7 +454,11 @@ fun FpStatusPill(
     Box(
         modifier = GlanceModifier
             .cornerRadius(999.dp)
-            .background(bg)
+            .background(
+                imageProvider = ImageProvider(R.drawable.fp_glance_pill_full),
+                contentScale = ContentScale.FillBounds,
+                colorFilter = ColorFilter.tint(ColorProvider(bg)),
+            )
             .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
         Text(
@@ -437,7 +485,11 @@ fun FpActionButton(
     Box(
         modifier = modifier
             .cornerRadius(12.dp)
-            .background(bg)
+            .background(
+                imageProvider = ImageProvider(R.drawable.fp_glance_btn_r12),
+                contentScale = ContentScale.FillBounds,
+                colorFilter = ColorFilter.tint(ColorProvider(bg)),
+            )
             .clickable(action)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,

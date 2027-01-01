@@ -55,6 +55,7 @@ import app.financepal.com.widgets.model.WidgetDomainSnapshot
 import app.financepal.com.widgets.model.WidgetMoneyFormatter
 import app.financepal.com.widgets.model.WidgetSnapshotAccount
 import app.financepal.com.widgets.storage.WidgetEncryptedStore
+import app.financepal.com.widgets.worker.WidgetCloudSyncWorker
 import app.financepal.com.widgets.theme.FpWidgetPalette
 import app.financepal.com.widgets.theme.FpWidgetTheme
 import java.time.Instant
@@ -123,6 +124,7 @@ class WidgetQuickCaptureActivity : ComponentActivity() {
                 onDismiss = { finish() },
                 onSubmit = { action ->
                     WidgetEncryptedStore.enqueueAction(this, action)
+                    WidgetCloudSyncWorker.enqueue(this)
                     WidgetUpdateDispatcher.refreshAllHandler?.invoke(this)
                     WidgetUpdateDispatcher.notifyActionQueued(WidgetEncryptedStore.loadPendingActions(this).size)
                     finish()

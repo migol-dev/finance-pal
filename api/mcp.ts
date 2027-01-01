@@ -212,6 +212,42 @@ export async function handleMcpRequest(request: Request): Promise<Response> {
   }
 
   const admin = getSupabaseAdmin();
+
+  // Enforce sliding inactivity timeout and revocation status even while the short-lived JWT is unexpired
+  const grantCheck = await admin.rpc<{ active?: boolean; reason?: string }>('mcp_touch_and_assert_grant_active', {
+    p_grant_id: tokenPayload.grantId,
+  });
+  if (grantCheck.error) {
+    return jsonResponse(
+      {
+        jsonrpc: '2.0',
+        error: { code: -32000, message: 'Grant verification unavailable.' },
+        id: null,
+      },
+      503,
+      corsOrigin,
+    );
+  }
+  if (grantCheck.data && grantCheck.data.active === false) {
+    const isInactive = grantCheck.data.reason === 'inactivity_expired';
+    return jsonResponse(
+      {
+        error: 'invalid_token',
+        error_description: isInactive
+          ? 'Connector expired due to inactivity. Please re-authorize in Finance Pal.'
+          : 'Connector grant is revoked or disabled.',
+      },
+      401,
+      corsOrigin,
+      {
+        'WWW-Authenticate': buildWwwAuthenticate(env, {
+          error: 'invalid_token',
+          description: isInactive ? 'Connector expired due to inactivity' : 'Connector revoked',
+        }),
+      },
+    );
+  }
+
   const generalRate = await admin.rpc<{ allowed: boolean; reset_at?: string }>('mcp_check_rate_limit', {
     p_key: `mcp:grant:${tokenPayload.grantId}:all`,
     p_window_seconds: 60,

@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         WidgetRegistry.INSTANCE.install();
+        WidgetRegistry.INSTANCE.syncSystemWidgetPreviews(getApplicationContext());
         registerPlugin(FinanceWidgetsPlugin.class);
         super.onCreate(savedInstanceState);
         WidgetMidnightRefreshWorker.Companion.schedule(getApplicationContext());

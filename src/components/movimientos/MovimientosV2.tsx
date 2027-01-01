@@ -39,24 +39,26 @@ function MovimientosActions({
   onNew: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap shrink-0">
       <Button
         type="button"
         variant="outline"
         onClick={onExport}
         aria-label="Exportar vista"
-        className="min-h-[48px] sm:min-h-[40px] px-2.5 sm:px-3 rounded-lg border-border-subtle text-xs font-medium gap-1.5"
+        title="Exportar vista"
+        className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 px-2.5 sm:px-3 rounded-lg border-border-subtle text-xs font-medium gap-1.5 shrink-0"
       >
-        <Download className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-        <span className="hidden sm:inline">Exportar</span>
+        <Download className="size-4 sm:size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <span className="hidden md:inline">Exportar</span>
       </Button>
       <Button
         onClick={onNew}
-        className="min-h-[48px] sm:min-h-[40px] px-2.5 sm:px-3.5 rounded-lg text-xs font-medium gap-1.5"
+        aria-label="Nuevo movimiento"
+        title="Nuevo movimiento"
+        className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 px-2.5 sm:px-3.5 rounded-lg text-xs font-medium gap-1.5 shrink-0"
       >
-        <Plus className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-        <span className="hidden sm:inline">Nuevo movimiento</span>
-        <span className="sm:hidden">Movimiento</span>
+        <Plus className="size-4 sm:size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <span className="hidden md:inline">Nuevo movimiento</span>
       </Button>
     </div>
   );

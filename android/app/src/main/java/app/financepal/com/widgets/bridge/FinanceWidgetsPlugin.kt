@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
+import app.financepal.com.widgets.glance.WidgetRegistry
+import app.financepal.com.widgets.model.WidgetCloudAuth
 import app.financepal.com.widgets.model.WidgetDomainSnapshot
 import app.financepal.com.widgets.model.WidgetInstanceConfig
 import app.financepal.com.widgets.storage.WidgetEncryptedStore
@@ -51,6 +53,7 @@ class FinanceWidgetsPlugin : Plugin() {
     override fun load() {
         super.load()
         WidgetUpdateDispatcher.attachPlugin(this)
+        WidgetRegistry.syncSystemWidgetPreviews(context)
     }
 
     override fun handleOnDestroy() {
@@ -91,6 +94,25 @@ class FinanceWidgetsPlugin : Plugin() {
             WidgetEncryptedStore.clearAllFinancialData(context)
             WidgetUpdateDispatcher.refreshAllHandler?.invoke(context)
             call.resolve()
+        }
+    }
+
+    @PluginMethod
+    fun syncCloudAuth(call: PluginCall) {
+        val authObj = call.getObject("auth")
+        ioScope.launch {
+            if (authObj == null) {
+                WidgetEncryptedStore.clearCloudAuth(context)
+                call.resolve()
+                return@launch
+            }
+            try {
+                val auth = gson.fromJson(authObj.toString(), WidgetCloudAuth::class.java)
+                WidgetEncryptedStore.saveCloudAuth(context, auth)
+                call.resolve()
+            } catch (err: Exception) {
+                call.reject("Failed to persist cloud auth: ${err.message}")
+            }
         }
     }
 

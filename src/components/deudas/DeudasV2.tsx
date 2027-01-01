@@ -33,11 +33,12 @@ function DeudasHeader({ onNew }: { onNew: () => void }) {
       actions={
         <Button
           onClick={onNew}
-          className="min-h-[48px] sm:min-h-[40px] rounded-lg text-xs sm:text-sm px-2.5 sm:px-4 font-medium gap-1.5"
+          aria-label="Nueva deuda"
+          title="Nueva deuda"
+          className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 rounded-lg text-xs sm:text-sm px-2.5 sm:px-4 font-medium gap-1.5 shrink-0"
         >
-          <Plus className="size-3.5 sm:size-4" strokeWidth={1.75} aria-hidden="true" />
+          <Plus className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span className="hidden sm:inline">Nueva Deuda</span>
-          <span className="sm:hidden">Deuda</span>
         </Button>
       }
     />

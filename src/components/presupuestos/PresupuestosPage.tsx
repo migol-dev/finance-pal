@@ -26,15 +26,21 @@ function PresupuestosHeader({
       subtitle={`Control mensual por categoría · ${MONTHS[activeMonth]} ${activeYear}`}
       showMonthSwitcher
       actions={
-        <div className="flex items-center gap-2">
-          <PinToHomeButton family="budgets_radar" label="Fijar widget" />
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap shrink-0">
+          <PinToHomeButton
+            family="budgets_radar"
+            label="Widget"
+            hideWhenUnsupported
+          />
           <Button
             type="button"
             onClick={onNewBudget}
-            className="min-h-[48px] sm:min-h-[40px] rounded-lg gap-2 text-xs font-semibold"
+            aria-label="Nuevo presupuesto"
+            title="Nuevo presupuesto"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 px-2.5 sm:px-3.5 rounded-lg gap-1.5 text-xs font-semibold shrink-0"
           >
-            <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
-            Nuevo presupuesto
+            <Plus className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span className="hidden md:inline">Nuevo presupuesto</span>
           </Button>
         </div>
       }

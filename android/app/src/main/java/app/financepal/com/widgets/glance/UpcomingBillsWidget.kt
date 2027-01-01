@@ -23,6 +23,7 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
@@ -52,12 +53,13 @@ import app.financepal.com.widgets.glance.components.openAppAction
 import app.financepal.com.widgets.model.WidgetInstanceConfig
 import app.financepal.com.widgets.model.WidgetMoneyFormatter
 import app.financepal.com.widgets.model.WidgetSnapshotUpcomingBill
+import app.financepal.com.widgets.theme.FP_RESPONSIVE_WIDGET_SIZES
 import app.financepal.com.widgets.theme.FpWidgetPalette
 import app.financepal.com.widgets.theme.WidgetSizeClass
 import app.financepal.com.widgets.theme.WidgetSizeClassResolver
 
 class UpcomingBillsWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Exact
+    override val sizeMode: SizeMode = SizeMode.Responsive(FP_RESPONSIVE_WIDGET_SIZES)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
@@ -340,7 +342,11 @@ private fun BillLooseRow(
         modifier = GlanceModifier
             .fillMaxWidth()
             .cornerRadius(12.dp)
-            .background(palette.surfaceSubtle)
+            .background(
+                imageProvider = ImageProvider(R.drawable.fp_glance_btn_r12),
+                contentScale = ContentScale.FillBounds,
+                colorFilter = ColorFilter.tint(ColorProvider(palette.surfaceSubtle)),
+            )
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

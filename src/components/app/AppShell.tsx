@@ -5,6 +5,7 @@ import { DesktopSidebarV2 } from "./DesktopSidebarV2";
 import { CommandPalette } from "./CommandPalette";
 import { QuickTransactionSheet } from "./QuickTransactionSheet";
 import { MOBILE_SWIPE_ROUTES } from "./nav-items";
+import { useNavigationTransition } from "@/store/ui-navigation-store";
 import { useFinanceData } from "@/hooks/useFinanceData";
 import { useSystemTheme } from "@/hooks/useSystemTheme";
 import { useNotificationScheduler } from "@/hooks/useNotificationScheduler";
@@ -73,8 +74,40 @@ export function AppShell({ children }: { children: ReactNode }) {
   const didInit = useRef(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const touchRef = useRef<{ x: number; y: number; t: number } | null>(null);
+  const touchRef = useRef<{ x: number; y: number; t: number; blocked: boolean } | null>(null);
   const lastBackPressRef = useRef<number | null>(null);
+  const prevPathRef = useRef<string>(location.pathname);
+
+  // Record route transition direction for smooth GPU-only swipe/tab transitions
+  useEffect(() => {
+    const prev = prevPathRef.current;
+    if (prev !== location.pathname) {
+      const store = useNavigationTransition.getState();
+      if (store.source !== "swipe") {
+        store.recordNavigation(prev, location.pathname, "tap");
+      }
+      prevPathRef.current = location.pathname;
+    }
+  }, [location.pathname]);
+
+  // Idle-prefetch primary swipe route chunks so swipes never fall back to skeleton
+  useEffect(() => {
+    const prefetch = () => {
+      void import("@/pages/Dashboard");
+      void import("@/pages/Movimientos");
+      void import("@/pages/Presupuestos");
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const id = win.requestIdleCallback(prefetch, { timeout: 1500 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetch, 600);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (didInit.current) return;
@@ -173,22 +206,35 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const onTouchStart = (e: React.TouchEvent) => {
     const t = e.touches[0];
-    touchRef.current = { x: t.clientX, y: t.clientY, t: Date.now() };
+    const target = e.target as HTMLElement | null;
+    const blocked = Boolean(
+      target?.closest('input,textarea,select,[role="dialog"],.no-swipe,[data-horizontal-scroll]'),
+    ) || Boolean(
+      (() => {
+        const scrollParent = target?.closest('.overflow-x-auto') as HTMLElement | null;
+        return scrollParent && scrollParent.scrollWidth > scrollParent.clientWidth + 4;
+      })(),
+    );
+    touchRef.current = { x: t.clientX, y: t.clientY, t: Date.now(), blocked };
   };
   const onTouchEnd = (e: React.TouchEvent) => {
     const start = touchRef.current; touchRef.current = null;
-    if (!start) return;
+    if (!start || start.blocked) return;
     const t = e.changedTouches[0];
     const dx = t.clientX - start.x;
     const dy = t.clientY - start.y;
-    const dt = Date.now() - start.t;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5 || dt > 600) return;
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('input,textarea,select,[role="dialog"],.no-swipe')) return;
+    const dt = Math.max(1, Date.now() - start.t);
+    const velocity = Math.abs(dx) / dt;
+    const passedDistance = Math.abs(dx) >= 56;
+    const passedFlick = Math.abs(dx) >= 34 && velocity >= 0.45;
+    if ((!passedDistance && !passedFlick) || Math.abs(dx) < Math.abs(dy) * 1.5 || dt > 600) return;
     const idx = activeSwipeRoutes.indexOf(location.pathname);
     if (idx === -1) return;
     const next = dx < 0 ? idx + 1 : idx - 1;
     if (next < 0 || next >= activeSwipeRoutes.length) return;
+    const direction = next > idx ? 1 : -1;
+    useNavigationTransition.getState().setPendingDirection(direction, "swipe");
+    prevPathRef.current = activeSwipeRoutes[next];
     navigate(activeSwipeRoutes[next]);
   };
 

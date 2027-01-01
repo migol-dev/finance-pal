@@ -17,12 +17,23 @@ export interface RotateRefreshRpcResult {
     | 'not_found'
     | 'client_mismatch'
     | 'expired'
+    | 'inactivity_expired'
     | 'grant_revoked_or_disabled';
   rotated_next_token_enc?: string | null;
   grant_id?: string;
   user_id?: string;
   client_id?: string;
   grant?: OAuthGrantRow;
+}
+
+export type McpInactivityTimeoutDays = 1 | 7 | 30;
+
+export function normalizeInactivityTimeoutDays(
+  value: unknown,
+  fallback: McpInactivityTimeoutDays = 30,
+): McpInactivityTimeoutDays {
+  if (value === 1 || value === 7 || value === 30) return value;
+  return fallback;
 }
 
 export interface OAuthGrantRow {
@@ -35,6 +46,9 @@ export interface OAuthGrantRow {
   resource: string;
   aal2_verified_at: string | null;
   revoked_at: string | null;
+  inactivity_timeout_days?: McpInactivityTimeoutDays;
+  last_used_at?: string | null;
+  created_at?: string;
 }
 
 export interface OAuthCodeRow {

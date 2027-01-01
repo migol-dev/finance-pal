@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Bot,
   Check,
+  Clock,
   ExternalLink,
   Eye,
   KeyRound,
@@ -15,7 +16,9 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { MCP_INACTIVITY_OPTIONS } from '@/lib/mcp-inactivity';
 import { supabase } from '@/lib/supabase';
+import type { McpInactivityTimeoutDays } from '@/services/mcpConnectors.service';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
@@ -152,6 +155,7 @@ export default function OAuthConsent() {
 
   // Safety default: always open in Solo Lectura unless user explicitly unlocks writing
   const [readOnly, setReadOnly] = useState(true);
+  const [inactivityDays, setInactivityDays] = useState<McpInactivityTimeoutDays>(7);
   const [selectedScopes, setSelectedScopes] = useState<Set<string>>(() => {
     const initialReads = DEFAULT_READ_IDS.filter((id) =>
       requestedSet.size > 0 ? requestedSet.has(id) : true,
@@ -304,6 +308,7 @@ export default function OAuthConsent() {
           ...(resource ? { resource } : {}),
           read_only: readOnly,
           scopes: effectiveScopes,
+          inactivity_timeout_days: inactivityDays,
         }),
       });
 
@@ -422,6 +427,51 @@ export default function OAuthConsent() {
           </div>
         </section>
 
+        {/* Inactivity Expiration Selector */}
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Clock className="w-4 h-4 text-primary" strokeWidth={1.5} aria-hidden="true" />
+            <h2 className="text-xs uppercase tracking-[0.14em] text-muted-foreground font-mono-tabular">
+              Expiración por inactividad
+            </h2>
+          </div>
+          <div
+            role="radiogroup"
+            aria-label="Tiempo de expiración por inactividad"
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+          >
+            {MCP_INACTIVITY_OPTIONS.map((option) => {
+              const active = inactivityDays === option.days;
+              return (
+                <button
+                  key={option.days}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setInactivityDays(option.days)}
+                  className={`min-h-[56px] rounded-lg border px-3.5 py-2.5 text-left transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    active
+                      ? 'border-primary bg-primary/10 text-foreground'
+                      : 'border-border-subtle bg-card text-muted-foreground hover:text-foreground hover:bg-muted/40'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold font-mono-tabular">{option.label}</span>
+                    {option.recommended && (
+                      <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-primary">
+                        Rec.
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-0.5 font-mono-tabular">
+                    {option.sublabel}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Inline AAL2 MFA Step-up Gate */}
         {!mfaLoading && requiresAal2 && (
           <section className="border border-amber-500/40 bg-amber-500/5 rounded-[6px] p-5 space-y-4">
@@ -458,8 +508,8 @@ export default function OAuthConsent() {
             <h2 className="text-xs uppercase tracking-[0.14em] text-muted-foreground font-mono-tabular">
               Permisos solicitados ({selectedScopes.size} activos)
             </h2>
-            <span className="text-xs text-muted-foreground">
-              Expira tras inactividad o revocación manual
+            <span className="text-xs text-muted-foreground font-mono-tabular">
+              Expira tras {inactivityDays === 1 ? '1 día' : `${inactivityDays} días`} de inactividad
             </span>
           </div>
 

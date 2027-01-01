@@ -126,6 +126,10 @@ function createE2ESupabaseAdmin(state: E2EDbState): SupabaseAdminClient {
     },
 
     async rpc<T>(fnName: string, params: Record<string, unknown> = {}) {
+      if (fnName === 'mcp_touch_and_assert_grant_active') {
+        return { data: { active: true, inactivity_timeout_days: 7 } as T, error: null, status: 200 };
+      }
+
       if (fnName === 'mcp_check_rate_limit') {
         return { data: { allowed: true, remaining: 50 } as T, error: null, status: 200 };
       }

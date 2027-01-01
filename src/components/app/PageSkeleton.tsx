@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type ComponentType } from "react";
 import { useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
@@ -21,95 +21,313 @@ function Shimmer({
   );
 }
 
-// Cabecera Editorial Estándar
-function SkeletonHeader({ titleWidth = "w-48", subtitleWidth = "w-32" }: { titleWidth?: string; subtitleWidth?: string }) {
+// Cabecera Editorial Estándar (una sola fila en todas las resoluciones)
+function SkeletonHeader({
+  titleWidth = "w-36 sm:w-48",
+  subtitleWidth = "w-44",
+  showMonthSwitcher = false,
+  actionsCount = 2,
+}: {
+  titleWidth?: string;
+  subtitleWidth?: string;
+  showMonthSwitcher?: boolean;
+  actionsCount?: number;
+}) {
   return (
-    <div className="pb-6 border-b border-border-subtle flex items-center justify-between">
-      <div className="space-y-2">
-        <Shimmer className={`h-7 ${titleWidth}`} />
-        <Shimmer className={`h-3.5 ${subtitleWidth}`} />
-      </div>
-      <div className="flex gap-2">
-        <Shimmer className="h-9 w-24 hidden sm:block" />
-        <Shimmer className="h-9 w-9" />
+    <div className="px-4 sm:px-6 lg:px-0 pt-4 pb-5 border-b border-border-subtle">
+      <div className="flex items-center justify-between gap-2 sm:gap-3 flex-nowrap min-w-0">
+        <div className="space-y-1.5 min-w-0 flex-1">
+          <Shimmer className={`h-6 sm:h-7 ${titleWidth} max-w-full`} />
+          <Shimmer className={`h-3.5 ${subtitleWidth} hidden sm:block`} />
+        </div>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap">
+          {showMonthSwitcher && <Shimmer className="h-11 sm:h-9 w-[124px] sm:w-[172px] rounded-xl" />}
+          {Array.from({ length: actionsCount }).map((_, idx) => (
+            <Shimmer key={idx} className="size-11 sm:size-10 rounded-lg" />
+          ))}
+        </div>
       </div>
     </div>
   );
 }
 
-export const PageSkeleton = memo(function PageSkeleton() {
-  const location = useLocation();
-  const path = location.pathname;
+// 1. DASHBOARD / INICIO (/) — 1:1 con DashboardV2 (de-boxed col-span-7 + col-span-5)
+const DashboardSkeleton = memo(function DashboardSkeleton() {
+  return (
+      <div className="w-full space-y-6 lg:space-y-8" role="status" aria-label="Cargando panel patrimonial">
+        <SkeletonHeader titleWidth="w-32 sm:w-44" subtitleWidth="w-52" showMonthSwitcher actionsCount={2} />
 
-  // 1. DASHBOARD / INICIO (/)
-  if (path === "/" || path === "/dashboard") {
-    return (
-      <div className="p-4 sm:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto" role="status" aria-label="Cargando panel patrimonial">
-        {/* Cabecera y fecha */}
-        <SkeletonHeader titleWidth="w-56" subtitleWidth="w-36" />
+        <div className="px-4 sm:px-6 lg:px-0 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Columna Principal (7 cols) */}
+          <div className="lg:col-span-7 space-y-8 min-w-0">
+            {/* BalanceHeroCard de-boxed directamente sobre el canvas */}
+            <div className="pt-2 space-y-4">
+              <div className="flex items-baseline justify-between gap-4">
+                <div className="space-y-2 min-w-0">
+                  <Shimmer className="h-3.5 w-32" />
+                  <Shimmer className="h-3 w-40" />
+                  <div className="flex flex-wrap items-baseline gap-3 pt-1">
+                    <Shimmer className="h-10 sm:h-12 lg:h-14 w-52 sm:w-64 rounded-md" />
+                    <Shimmer className="h-6 w-28 rounded-lg" />
+                  </div>
+                </div>
+                <div className="hidden sm:flex flex-col items-end gap-1 shrink-0">
+                  <Shimmer className="h-3 w-16" />
+                  <Shimmer className="h-3.5 w-20" />
+                </div>
+              </div>
 
-        {/* Hero de Liquidez */}
-        <div className="p-6 rounded-md bg-surface-subtle border border-border-subtle space-y-3">
-          <Shimmer className="h-3.5 w-32" />
-          <Shimmer className="h-12 w-64" />
-          <div className="pt-2 flex gap-4">
-            <Shimmer className="h-4 w-28" />
-            <Shimmer className="h-4 w-32" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 border-t border-border-subtle pt-3 gap-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="flex items-center justify-between gap-2 py-1">
+                    <Shimmer className="h-3.5 w-24" />
+                    <Shimmer className="h-4 w-16" />
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-between py-2">
+                <Shimmer className="h-3.5 w-32" />
+                <Shimmer className="size-4 rounded-sm" />
+              </div>
+            </div>
+
+            {/* MonthlyStatsGrid — exactamente 3 columnas */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Shimmer className="h-5 w-28" />
+                <Shimmer className="h-3.5 w-32" />
+              </div>
+              <div className="grid grid-cols-3 gap-4 pt-1">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="border-l-2 border-border-subtle pl-3 py-1 space-y-1.5">
+                    <Shimmer className="h-3.5 w-16" />
+                    <Shimmer className="h-5 w-20 sm:w-24" />
+                  </div>
+                ))}
+              </div>
+              <Shimmer className="h-1.5 w-full rounded-full" />
+            </div>
+
+            {/* RecentTransactionsSection */}
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center justify-between">
+                <Shimmer className="h-5 w-40" />
+                <Shimmer className="h-4 w-20" />
+              </div>
+              <div className="divide-y divide-border-subtle border-y border-border-subtle">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="py-3 flex items-center gap-3.5 px-1">
+                    <Shimmer className="size-9 rounded-xl shrink-0" />
+                    <div className="flex-1 space-y-1.5 min-w-0">
+                      <Shimmer className="h-4 w-36 max-w-full" />
+                      <Shimmer className="h-3 w-24" />
+                    </div>
+                    <Shimmer className="h-4 w-20 shrink-0" />
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
 
-        {/* Rejilla de 4 KPIs con divisores hairline */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-md bg-background border border-border-subtle">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="space-y-2 p-2">
-              <Shimmer className="h-3 w-20" />
-              <Shimmer className="h-6 w-28" />
-            </div>
-          ))}
-        </div>
-
-        {/* Asymmetric Split: 7 Cols (Libro Mayor) + 5 Cols (Metas y Deudas) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-7 space-y-4">
-            <div className="flex justify-between items-center pb-2 border-b border-border-subtle">
-              <Shimmer className="h-4 w-36" />
-              <Shimmer className="h-4 w-20" />
-            </div>
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-center justify-between py-3 border-b border-border-subtle">
-                <div className="flex items-center gap-3">
-                  <Shimmer className="size-8 rounded-full" />
-                  <div className="space-y-1.5">
-                    <Shimmer className="h-4 w-32" />
+          {/* Columna Lateral (5 cols) */}
+          <div className="lg:col-span-5 space-y-6 min-w-0">
+            <div className="border border-border-subtle rounded-xl p-4 bg-card space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Shimmer className="size-9 rounded-xl" />
+                  <div className="space-y-1">
+                    <Shimmer className="h-4 w-28" />
                     <Shimmer className="h-3 w-20" />
                   </div>
                 </div>
-                <Shimmer className="h-4 w-24" />
+                <Shimmer className="h-3.5 w-14" />
+              </div>
+              <div className="flex justify-between">
+                <Shimmer className="h-3.5 w-20" />
+                <Shimmer className="h-3.5 w-24" />
+              </div>
+              <Shimmer className="h-2 w-full rounded-full" />
+              <div className="flex justify-between">
+                <Shimmer className="h-3 w-24" />
+                <Shimmer className="h-3 w-24" />
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Shimmer className="h-4 w-32" />
+                <Shimmer className="h-3.5 w-24" />
+              </div>
+              <div className="divide-y divide-border-subtle border-y border-border-subtle">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="py-2.5 flex items-center gap-3">
+                    <Shimmer className="size-9 rounded-xl shrink-0" />
+                    <div className="flex-1 space-y-1">
+                      <Shimmer className="h-3.5 w-28" />
+                      <Shimmer className="h-3 w-16" />
+                    </div>
+                    <div className="space-y-1 text-right">
+                      <Shimmer className="h-3.5 w-16 ml-auto" />
+                      <Shimmer className="h-3 w-10 ml-auto" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="border border-border-subtle rounded-xl p-4 bg-card space-y-3">
+              <div className="flex items-center justify-between">
+                <Shimmer className="h-4 w-40" />
+                <Shimmer className="h-3.5 w-16" />
+              </div>
+              {[1, 2].map((i) => (
+                <div key={i} className="space-y-1.5">
+                  <div className="flex justify-between">
+                    <Shimmer className="h-3.5 w-28" />
+                    <Shimmer className="h-3.5 w-20" />
+                  </div>
+                  <Shimmer className="h-1.5 w-full rounded-full" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+});
+
+// 2. PRESUPUESTOS (/presupuestos)
+const PresupuestosSkeleton = memo(function PresupuestosSkeleton() {
+  return (
+      <div className="w-full space-y-6" role="status" aria-label="Cargando presupuestos">
+        <SkeletonHeader titleWidth="w-32 sm:w-44" subtitleWidth="w-48" showMonthSwitcher actionsCount={1} />
+        <div className="px-4 sm:px-6 lg:px-0 pt-2 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-4 space-y-4">
+            <div className="border border-border-subtle rounded-xl p-5 bg-card space-y-3">
+              <Shimmer className="h-3.5 w-28" />
+              <Shimmer className="h-8 w-40" />
+              <Shimmer className="h-2 w-full rounded-full" />
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <Shimmer className="h-10 rounded-lg" />
+                <Shimmer className="h-10 rounded-lg" />
+              </div>
+            </div>
+            <Shimmer className="h-10 w-full rounded-lg" />
+          </div>
+          <div className="lg:col-span-8 divide-y divide-border-subtle border-y border-border-subtle">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="py-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <Shimmer className="size-9 rounded-xl" />
+                    <div className="space-y-1">
+                      <Shimmer className="h-4 w-32" />
+                      <Shimmer className="h-3 w-20" />
+                    </div>
+                  </div>
+                  <Shimmer className="h-4 w-24" />
+                </div>
+                <Shimmer className="h-2 w-full rounded-full" />
               </div>
             ))}
           </div>
+        </div>
+      </div>
+    );
+});
 
-          <div className="lg:col-span-5 space-y-6">
-            <div className="p-5 rounded-md bg-surface-subtle border border-border-subtle space-y-4">
-              <Shimmer className="h-4 w-32" />
-              <div className="space-y-3">
-                <Shimmer className="h-3 w-full" />
-                <Shimmer className="h-2 w-full rounded-full" />
+// 3. CUENTAS (/cuentas)
+const CuentasSkeleton = memo(function CuentasSkeleton() {
+  return (
+      <div className="w-full space-y-6" role="status" aria-label="Cargando cuentas">
+        <SkeletonHeader titleWidth="w-28 sm:w-36" subtitleWidth="w-56" actionsCount={1} />
+        <div className="px-4 sm:px-6 lg:px-0 space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 py-4 border-b border-border-subtle">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="space-y-1.5">
+                <Shimmer className="h-3 w-20" />
+                <Shimmer className="h-6 w-28" />
               </div>
-              <div className="space-y-3 pt-2">
-                <Shimmer className="h-3 w-full" />
-                <Shimmer className="h-2 w-full rounded-full" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-7 space-y-3">
+              <div className="flex gap-2">
+                {[1, 2, 3, 4].map((i) => (
+                  <Shimmer key={i} className="h-9 w-20 rounded-lg" />
+                ))}
+              </div>
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="p-4 rounded-xl border border-border-subtle bg-card flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <Shimmer className="size-10 rounded-xl" />
+                    <div className="space-y-1.5">
+                      <Shimmer className="h-4 w-32" />
+                      <Shimmer className="h-3 w-20" />
+                    </div>
+                  </div>
+                  <Shimmer className="h-5 w-24" />
+                </div>
+              ))}
+            </div>
+            <div className="hidden lg:block lg:col-span-5">
+              <div className="p-6 rounded-xl border border-border-subtle bg-card space-y-4">
+                <Shimmer className="h-5 w-40" />
+                <Shimmer className="h-10 w-48" />
+                <Shimmer className="h-28 w-full rounded-lg" />
               </div>
             </div>
           </div>
         </div>
       </div>
     );
-  }
+});
 
-  // 2. MOVIMIENTOS (/movimientos)
-  if (path === "/movimientos") {
-    return (
+// 4. CONCEPTOS FIJOS (/fijos)
+const FijosSkeleton = memo(function FijosSkeleton() {
+  return (
+      <div className="w-full space-y-6" role="status" aria-label="Cargando conceptos fijos">
+        <SkeletonHeader titleWidth="w-36 sm:w-48" subtitleWidth="w-56" actionsCount={1} />
+        <div className="px-4 sm:px-6 lg:px-0 space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 py-4 border-b border-border-subtle">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="space-y-1.5">
+                <Shimmer className="h-3 w-24" />
+                <Shimmer className="h-6 w-28" />
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-7 space-y-3">
+              <Shimmer className="h-10 w-full rounded-lg" />
+              {[1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="py-3.5 border-b border-border-subtle flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <Shimmer className="size-9 rounded-xl" />
+                    <div className="space-y-1">
+                      <Shimmer className="h-4 w-32" />
+                      <Shimmer className="h-3 w-24" />
+                    </div>
+                  </div>
+                  <Shimmer className="h-4 w-20" />
+                </div>
+              ))}
+            </div>
+            <div className="hidden lg:block lg:col-span-5">
+              <div className="p-6 rounded-xl border border-border-subtle bg-card space-y-4">
+                <Shimmer className="h-5 w-36" />
+                <Shimmer className="h-24 w-full rounded-lg" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+});
+
+// 5. MOVIMIENTOS (/movimientos)
+const MovimientosSkeleton = memo(function MovimientosSkeleton() {
+  return (
       <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto" role="status" aria-label="Cargando libro mayor">
         <SkeletonHeader titleWidth="w-52" subtitleWidth="w-40" />
 
@@ -150,11 +368,11 @@ export const PageSkeleton = memo(function PageSkeleton() {
         </div>
       </div>
     );
-  }
+});
 
-  // 3. DEUDAS Y PASIVOS (/deudas)
-  if (path === "/deudas") {
-    return (
+// 6. DEUDAS Y PASIVOS (/deudas)
+const DeudasSkeleton = memo(function DeudasSkeleton() {
+  return (
       <div className="p-4 sm:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto" role="status" aria-label="Cargando pasivos">
         <SkeletonHeader titleWidth="w-48" subtitleWidth="w-44" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -184,11 +402,11 @@ export const PageSkeleton = memo(function PageSkeleton() {
         </div>
       </div>
     );
-  }
+});
 
-  // 4. METAS DE AHORRO (/metas)
-  if (path === "/metas") {
-    return (
+// 7. METAS DE AHORRO (/metas)
+const MetasSkeleton = memo(function MetasSkeleton() {
+  return (
       <div className="p-4 sm:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto" role="status" aria-label="Cargando metas de ahorro">
         <SkeletonHeader titleWidth="w-52" subtitleWidth="w-36" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -222,11 +440,11 @@ export const PageSkeleton = memo(function PageSkeleton() {
         </div>
       </div>
     );
-  }
+});
 
-  // 5. PANORAMA ANUAL (/anual)
-  if (path === "/anual") {
-    return (
+// 8. PANORAMA ANUAL (/anual)
+const AnualSkeleton = memo(function AnualSkeleton() {
+  return (
       <div className="p-4 sm:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto" role="status" aria-label="Cargando panorama anual">
         <SkeletonHeader titleWidth="w-44" subtitleWidth="w-36" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -247,11 +465,11 @@ export const PageSkeleton = memo(function PageSkeleton() {
         </div>
       </div>
     );
-  }
+});
 
-  // 6. HISTORIAL MENSUAL (/historial)
-  if (path === "/historial") {
-    return (
+// 9. HISTORIAL MENSUAL (/historial)
+const HistorialSkeleton = memo(function HistorialSkeleton() {
+  return (
       <div className="p-4 sm:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto" role="status" aria-label="Cargando archivo histórico">
         <SkeletonHeader titleWidth="w-48" subtitleWidth="w-36" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -275,11 +493,11 @@ export const PageSkeleton = memo(function PageSkeleton() {
         </div>
       </div>
     );
-  }
+});
 
-  // 7. AJUSTES (/ajustes)
-  if (path.startsWith("/ajustes")) {
-    return (
+// 10. AJUSTES (/ajustes)
+const AjustesSkeleton = memo(function AjustesSkeleton() {
+  return (
       <div className="p-4 sm:p-6 lg:p-8 space-y-8 max-w-5xl mx-auto" role="status" aria-label="Cargando configuración">
         <SkeletonHeader titleWidth="w-40" subtitleWidth="w-52" />
         <div className="space-y-6">
@@ -301,9 +519,10 @@ export const PageSkeleton = memo(function PageSkeleton() {
         </div>
       </div>
     );
-  }
+});
 
-  // 8. FALLBACK / LOGIN / MIGRACIÓN
+// 11. FALLBACK / LOGIN / MIGRACIÓN
+const DefaultSkeleton = memo(function DefaultSkeleton() {
   return (
     <div className="min-h-[70vh] flex flex-col items-center justify-center p-6" role="status" aria-label="Cargando">
       <div className="w-full max-w-md p-8 rounded-md bg-surface-subtle border border-border-subtle space-y-6">
@@ -320,4 +539,26 @@ export const PageSkeleton = memo(function PageSkeleton() {
       </div>
     </div>
   );
+});
+
+const ROUTE_SKELETONS: Record<string, ComponentType> = {
+  "/": DashboardSkeleton,
+  "/dashboard": DashboardSkeleton,
+  "/presupuestos": PresupuestosSkeleton,
+  "/cuentas": CuentasSkeleton,
+  "/fijos": FijosSkeleton,
+  "/movimientos": MovimientosSkeleton,
+  "/deudas": DeudasSkeleton,
+  "/metas": MetasSkeleton,
+  "/anual": AnualSkeleton,
+  "/historial": HistorialSkeleton,
+  "/ajustes": AjustesSkeleton,
+};
+
+export const PageSkeleton = memo(function PageSkeleton() {
+  const { pathname } = useLocation();
+  const SkeletonView = pathname.startsWith("/ajustes")
+    ? AjustesSkeleton
+    : (ROUTE_SKELETONS[pathname] ?? DefaultSkeleton);
+  return <SkeletonView />;
 });

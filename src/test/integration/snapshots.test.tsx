@@ -34,6 +34,7 @@ vi.mock("@/store/finance-store", () => {
   };
   return {
     useFinance: (selector: any) => (selector ? selector(state) : state),
+    useFinanceHydrated: () => true,
   };
 });
 

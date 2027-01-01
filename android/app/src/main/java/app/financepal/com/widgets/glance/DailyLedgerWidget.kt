@@ -22,6 +22,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
@@ -53,12 +54,13 @@ import app.financepal.com.widgets.model.WidgetDailyPulse
 import app.financepal.com.widgets.model.WidgetInstanceConfig
 import app.financepal.com.widgets.model.WidgetMoneyFormatter
 import app.financepal.com.widgets.model.WidgetSnapshotRecentTx
+import app.financepal.com.widgets.theme.FP_RESPONSIVE_WIDGET_SIZES
 import app.financepal.com.widgets.theme.FpWidgetPalette
 import app.financepal.com.widgets.theme.WidgetSizeClass
 import app.financepal.com.widgets.theme.WidgetSizeClassResolver
 
 class DailyLedgerWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Exact
+    override val sizeMode: SizeMode = SizeMode.Responsive(FP_RESPONSIVE_WIDGET_SIZES)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
@@ -386,7 +388,7 @@ private fun DailySplitContent(
             }
         }
         Spacer(GlanceModifier.width(10.dp))
-        FpFluidVerticalDivider(palette = palette, height = 124.dp)
+        FpFluidVerticalDivider(palette = palette, height = 88.dp)
         Spacer(GlanceModifier.width(10.dp))
         Column(modifier = GlanceModifier.defaultWeight()) {
             FpHeaderRow("Recientes", palette) {
@@ -417,7 +419,11 @@ private fun TxIconBadge(tx: WidgetSnapshotRecentTx, palette: FpWidgetPalette, si
         modifier = GlanceModifier
             .size(sizeDp.dp)
             .cornerRadius(7.dp)
-            .background(bg),
+            .background(
+                imageProvider = ImageProvider(R.drawable.fp_glance_badge_r7),
+                contentScale = ContentScale.FillBounds,
+                colorFilter = ColorFilter.tint(ColorProvider(bg)),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -499,8 +505,12 @@ private fun TxListRow(
                 Spacer(GlanceModifier.height(2.dp))
                 Box(
                     modifier = GlanceModifier
-                        .cornerRadius(6.dp)
-                        .background(palette.primaryContainer)
+                        .cornerRadius(7.dp)
+                        .background(
+                            imageProvider = ImageProvider(R.drawable.fp_glance_badge_r7),
+                            contentScale = ContentScale.FillBounds,
+                            colorFilter = ColorFilter.tint(ColorProvider(palette.primaryContainer)),
+                        )
                         .padding(horizontal = 5.dp, vertical = 1.dp),
                 ) {
                     Text(

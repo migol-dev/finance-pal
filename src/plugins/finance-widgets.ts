@@ -1,6 +1,7 @@
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import type {
   PendingWidgetAction,
+  WidgetCloudAuthPayload,
   WidgetDomainSnapshot,
   WidgetFamilyId,
   WidgetInstanceConfig,
@@ -8,6 +9,7 @@ import type {
 
 export interface FinanceWidgetsPluginInterface {
   syncSnapshot(options: { snapshot: WidgetDomainSnapshot }): Promise<{ updatedCount: number }>;
+  syncCloudAuth(options: { auth: WidgetCloudAuthPayload | null }): Promise<void>;
   clearSnapshot(): Promise<void>;
   listActiveWidgets(): Promise<{ widgets: WidgetInstanceConfig[]; pinSupported: boolean }>;
   updateWidgetConfig(options: { config: WidgetInstanceConfig }): Promise<void>;
@@ -33,6 +35,7 @@ const webFallbackHandle: PluginListenerHandle = {
 
 const webFallback: FinanceWidgetsPluginInterface = {
   syncSnapshot: async () => ({ updatedCount: 0 }),
+  syncCloudAuth: async () => {},
   clearSnapshot: async () => {},
   listActiveWidgets: async () => ({ widgets: [], pinSupported: false }),
   updateWidgetConfig: async () => {},
@@ -57,6 +60,7 @@ function getPlugin(): FinanceWidgetsPluginInterface {
 
 export const FinanceWidgets: FinanceWidgetsPluginInterface = {
   syncSnapshot: (options) => getPlugin().syncSnapshot(options),
+  syncCloudAuth: (options) => getPlugin().syncCloudAuth(options),
   clearSnapshot: () => getPlugin().clearSnapshot(),
   listActiveWidgets: () => getPlugin().listActiveWidgets(),
   updateWidgetConfig: (options) => getPlugin().updateWidgetConfig(options),

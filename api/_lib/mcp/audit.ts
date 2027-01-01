@@ -187,6 +187,12 @@ const RPC_ERROR_MAP: Array<{ pattern: RegExp; code: string; message: string; sta
     status: 'denied',
   },
   {
+    pattern: /GRANT_EXPIRED_INACTIVITY/,
+    code: 'GRANT_EXPIRED_INACTIVITY',
+    message: 'Este conector expiró por inactividad según la política configurada. Vuelve a enlazarlo desde Finance Pal.',
+    status: 'denied',
+  },
+  {
     pattern: /MCP_DISABLED_BY_USER/,
     code: 'MCP_DISABLED_BY_USER',
     message: 'El interruptor maestro (Kill Switch) de MCP está desactivado en Finance Pal. Actívalo en Ajustes › Conectores IA.',

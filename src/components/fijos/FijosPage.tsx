@@ -65,10 +65,12 @@ function FijosHeader({ onNew }: { onNew: () => void }) {
         <Button
           type="button"
           onClick={onNew}
-          className="min-h-[48px] sm:min-h-[40px] rounded-lg text-sm font-medium gap-2"
+          aria-label="Nuevo concepto"
+          title="Nuevo concepto"
+          className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 px-2.5 sm:px-3.5 rounded-lg text-sm font-medium gap-2 shrink-0"
         >
-          <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          Nuevo concepto
+          <Plus className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="hidden sm:inline">Nuevo concepto</span>
         </Button>
       }
     />

@@ -205,38 +205,38 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
     class="w-full space-y-6 lg:space-y-8"
   >
     <header
-      class="px-4 sm:px-6 lg:px-0 pt-4 pb-5 border-b border-border-subtle"
+      class="@container/header px-4 sm:px-6 lg:px-0 pt-4 pb-4 sm:pb-5 border-b border-border-subtle"
     >
       <div
-        class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+        class="flex items-center justify-between gap-2 sm:gap-3 flex-nowrap min-w-0"
       >
         <div
-          class="flex items-start gap-2 min-w-0"
+          class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1"
         >
           <div
-            class="min-w-0"
+            class="min-w-0 flex-1"
           >
             <h1
-              class="font-display text-xl sm:text-2xl lg:text-[1.75rem] font-semibold tracking-tight text-foreground leading-tight break-words"
+              class="font-display text-lg sm:text-2xl lg:text-[1.75rem] font-semibold tracking-tight text-foreground leading-tight truncate"
             >
               Hola, Test
             </h1>
             <div
-              class="text-xs sm:text-sm text-muted-foreground mt-1 leading-snug"
+              class="hidden sm:block text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug truncate"
             >
               Resumen de tus cuentas en Diciembre 2026
             </div>
           </div>
         </div>
         <div
-          class="flex flex-wrap items-center gap-2 shrink-0"
+          class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap"
         >
           <div
-            class="inline-flex items-center gap-1 rounded-xl bg-card border border-border-subtle px-1.5 py-1"
+            class="inline-flex items-center gap-0.5 sm:gap-1 rounded-xl bg-card border border-border-subtle shrink-0 whitespace-nowrap px-1 sm:px-1.5 py-0.5 sm:py-1"
           >
             <button
               aria-label="Mes anterior"
-              class="size-12 sm:size-9 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              class="size-9 sm:size-9 min-w-[36px] min-h-[40px] sm:min-h-[36px] rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               type="button"
             >
               <svg
@@ -258,12 +258,13 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
               </svg>
             </button>
             <button
-              class="px-3 h-12 sm:h-9 rounded-lg hover:bg-muted text-xs font-semibold font-mono-tabular flex items-center gap-1.5 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label="Diciembre 2026"
+              class="px-1.5 sm:px-3 h-10 sm:h-9 rounded-lg hover:bg-muted text-xs font-semibold font-mono-tabular flex items-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               type="button"
             >
               <svg
                 aria-hidden="true"
-                class="lucide lucide-calendar size-3.5 text-primary"
+                class="lucide lucide-calendar size-3.5 text-primary hidden sm:inline shrink-0"
                 fill="none"
                 height="24"
                 stroke="currentColor"
@@ -291,7 +292,16 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
                   d="M3 9h18"
                 />
               </svg>
-              <span>
+              <span
+                class="sm:hidden"
+              >
+                Dic
+                 '
+                26
+              </span>
+              <span
+                class="hidden sm:inline"
+              >
                 Diciembre
                  
                 2026
@@ -299,7 +309,7 @@ exports[`UI Snapshots (V2) > renders DashboardV2 snapshot 1`] = `
             </button>
             <button
               aria-label="Mes siguiente"
-              class="size-12 sm:size-9 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              class="size-9 sm:size-9 min-w-[36px] min-h-[40px] sm:min-h-[36px] rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               type="button"
             >
               <svg

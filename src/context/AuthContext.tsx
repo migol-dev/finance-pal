@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import { Session, User } from '@supabase/supabase-js';
+import { Capacitor } from '@capacitor/core';
 import { supabase, isSupabaseEnabled } from '@/lib/supabase';
 import { toast } from 'sonner';
 import { ErrorCodes, logger } from '@/lib/app-error';
@@ -166,6 +167,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         localStorage.removeItem('finance-pal-client-id');
         localStorage.removeItem('finance-pal-device-id');
         localStorage.removeItem('fp-theme-pref');
+        localStorage.removeItem('fp_cloud_linked_uid');
         for (let i = localStorage.length - 1; i >= 0; i--) {
           const key = localStorage.key(i);
           if (key?.startsWith('sb-')) {
@@ -280,6 +282,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const resetInactivityTimer = useCallback(() => {
     if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+    // On native mobile apps (Android/iOS), device-level biometric/PIN lock protects the app;
+    // firing a 30-min inactivity logout when a widget wakes the shared process wipes local
+    // state and causes false cloud migration prompts.
+    if (Capacitor.isNativePlatform()) return;
     inactivityTimer.current = setTimeout(() => {
       if (sessionRef.current && isSupabaseEnabled) {
         signOutRef.current?.();

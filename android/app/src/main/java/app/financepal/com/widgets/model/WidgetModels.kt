@@ -158,7 +158,16 @@ data class WidgetDomainSnapshot(
     val incomeCategories: List<String>? = null,
 )
 
+data class WidgetCloudAuth(
+    val supabaseUrl: String = "",
+    val anonKey: String = "",
+    val userId: String = "",
+    val accessToken: String = "",
+    val expiresAtEpochSec: Long = 0L,
+)
+
 data class PendingWidgetActionPayload(
+    val txId: String? = null,
     val type: String? = null,
     val amountCents: Long? = null,
     val concept: String? = null,
@@ -178,6 +187,7 @@ data class PendingWidgetAction(
     val actionId: String = "",
     val createdAt: String = "",
     val kind: String = "",
+    val syncedToCloud: Boolean = false,
     val payload: PendingWidgetActionPayload = PendingWidgetActionPayload(),
 )
 

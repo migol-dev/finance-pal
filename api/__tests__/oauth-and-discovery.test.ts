@@ -582,9 +582,10 @@ describe('Phase 2: Discovery, Security Guards & OAuth 2.1 + PKCE + DCR/CIMD', ()
     );
     expect(replayCode.status).toBe(400);
 
-    // 5. Refresh rotation & 90-day sliding TTL
+    // 5. Refresh rotation & default 7-day inactivity-capped TTL
     const initialRefreshExpiryMs = new Date(String(dbState.refreshTokens[0].expires_at)).getTime() - Date.now();
-    expect(initialRefreshExpiryMs).toBeGreaterThan(89 * 24 * 60 * 60 * 1000);
+    expect(initialRefreshExpiryMs).toBeGreaterThan(6 * 24 * 60 * 60 * 1000);
+    expect(initialRefreshExpiryMs).toBeLessThanOrEqual(7 * 24 * 60 * 60 * 1000 + 5_000);
 
     const refresh1 = new URLSearchParams({
       grant_type: 'refresh_token',
